@@ -7,12 +7,14 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Platform.Storage;
 using Wonder.Workspace;
+using Wonder.Desktop.Components;
 
 namespace Wonder.Desktop;
 
 public sealed partial class WorkspaceView
 {
     private static readonly FilePickerFileType PresetFileType = new("Wonder 布局预设") { Patterns = ["*.wonderlayout"] };
+    private static readonly FilePickerFileType DesktopPackageType = new("Wonder 桌面布局包") { Patterns = ["*" + DesktopLayoutPackage.Extension] };
     private bool _choosingPreset;
 
     private async Task ChooseLaunchPresetAsync()
@@ -45,13 +47,15 @@ public sealed partial class WorkspaceView
         finally { _choosingPreset = false; }
     }
 
-    private async Task ChoosePresetFileAsync(bool export)
+    private async Task ChoosePresetFileAsync(bool export, bool desktop = false)
     {
         if (_choosingPreset || TopLevel.GetTopLevel(this) is not Window owner) return;
         _choosingPreset = true;
         ContextMenu?.Close();
         CancelGesture();
+        EndPanelEditing();
         var source = Document;
+        var displayName = desktop ? "桌面布局包" : "布局预设";
         bool StillOpen() => !_disposed && owner.IsVisible && Document == source && TopLevel.GetTopLevel(this) == owner;
         try
         {
@@ -59,30 +63,34 @@ public sealed partial class WorkspaceView
             {
                 using var file = await owner.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
                 {
-                    Title = "导出布局预设", SuggestedFileName = "我的工作区.wonderlayout", DefaultExtension = "wonderlayout",
-                    FileTypeChoices = [PresetFileType], ShowOverwritePrompt = true
+                    Title = "导出" + displayName, SuggestedFileName = desktop ? "我的工作区.wonderdesktop" : "我的工作区.wonderlayout",
+                    DefaultExtension = desktop ? "wonderdesktop" : "wonderlayout",
+                    FileTypeChoices = [desktop ? DesktopPackageType : PresetFileType], ShowOverwritePrompt = true
                 });
                 if (file is null || !StillOpen()) return;
                 var path = file.TryGetLocalPath() ?? throw new IOException("请选择本机或已挂载目录中的文件。");
-                await ExportPresetAsync(path, owner);
+                if (desktop) await ExportDesktopPackageAsync(path, owner);
+                else await ExportPresetAsync(path, owner);
                 return;
             }
 
             var files = await owner.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
             {
-                Title = "导入布局预设", FileTypeFilter = [PresetFileType], AllowMultiple = false
+                Title = "导入" + displayName, FileTypeFilter = [desktop ? DesktopPackageType : PresetFileType], AllowMultiple = false
             });
             using var selected = files.FirstOrDefault();
             if (selected is null || !StillOpen()) return;
             await using var stream = await selected.OpenReadAsync();
-            if (StillOpen()) await ImportPresetAsync(stream, owner);
+            if (!StillOpen()) return;
+            if (desktop) await ImportDesktopPackageAsync(stream, owner);
+            else await ImportPresetAsync(stream, owner);
         }
         catch (OperationCanceledException) { }
         catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException or
             ArgumentException or InvalidOperationException or NotSupportedException or System.Security.SecurityException)
         {
             if (!StillOpen()) return;
-            var dialog = PresetDialog(owner, export ? "导出布局预设失败" : "导入布局预设失败");
+            var dialog = PresetDialog(owner, (export ? "导出" : "导入") + displayName + "失败");
             var close = PageStyles.Button("关闭", "关闭预设错误提示", () => dialog.Close());
             close.IsCancel = close.IsDefault = true;
             dialog.Height = 220;
@@ -168,19 +176,21 @@ public sealed partial class WorkspaceView
         }
     }
 
-    internal async Task ConfirmPresetAsync(WorkspacePreset preset, Window owner, string titleText = "导入布局预设")
+    internal async Task ConfirmPresetAsync(WorkspacePreset? preset, Window owner, string titleText = "导入布局预设",
+        DesktopLayoutPackage? package = null)
     {
         var source = Document;
         var dialog = PresetDialog(owner, titleText);
         var grid = new Grid { Margin = new Thickness(20), RowDefinitions = new RowDefinitions("Auto,*,Auto"), RowSpacing = 12 };
         var title = new StackPanel { Spacing = 6 };
-        title.Children.Add(PageStyles.DialogTitle(preset.Name));
-        title.Children.Add(PageStyles.Hint($"应用后替换当前布局，共 {preset.Areas.Count} 个功能区、{preset.Areas.Sum(a => a.ApplicationReferences.Count)} 个快捷方式。组件库保留已有应用和内容。"));
+        title.Children.Add(PageStyles.DialogTitle(package?.Name ?? preset!.Name));
+        if (preset is not null)
+            title.Children.Add(PageStyles.Hint($"应用后替换当前布局，共 {preset.Areas.Count} 个功能区、{preset.Areas.Sum(a => a.ApplicationReferences.Count)} 个快捷方式。"));
         grid.Children.Add(title);
 
         var fields = new StackPanel { Spacing = 8 };
         AppearanceChoices? appearance = null;
-        if (preset.Appearance is { } visual)
+        if (preset?.Appearance is { } visual)
         {
             if (owner is MainWindow main && main.GetPresetAppearance(this) is not null)
             {
@@ -194,6 +204,18 @@ public sealed partial class WorkspaceView
                     : "此窗口仅应用布局。要应用预设外观，请在启动器主窗口导入。"));
             }
         }
+        PersonalizationChoices? personalization = null;
+        if (package is { Personalization.Count: > 0 })
+        {
+            if (owner is MainWindow main && main.GetDesktopPersonalization(this) is { } current)
+                personalization = new PersonalizationChoices(fields, DesktopPersonalization.Apply(current, package.Personalization),
+                    DesktopPersonalization.Fields.Where(field => package.Personalization.ContainsKey(field.Key)));
+            else
+                fields.Children.Add(PageStyles.Hint("当前窗口无法应用包内的个性化设置。"));
+        }
+        var importBackgrounds = package is { Backgrounds.Count: > 0 }
+            ? CheckField(fields, $"面板背景图 · {package.Backgrounds.Count} 张", Components.DataDirectory is not null) : null;
+        if (importBackgrounds is not null) importBackgrounds.IsEnabled = Components.DataDirectory is not null;
         var locations = source.Areas.SelectMany(area => area.Components.Select(item => (item.ApplicationId, area.Title)))
             .ToLookup(pair => pair.ApplicationId, pair => pair.Title);
         var options = source.Library.GroupBy(item => item.DefinitionId).ToDictionary(group => group.Key,
@@ -202,11 +224,12 @@ public sealed partial class WorkspaceView
                 var areas = string.Join("、", locations[item.Id].Distinct());
                 return new PresetBindingOption(item.Id, $"库中应用 {i + 1} · {(areas.Length == 0 ? "仅在组件库" : areas)}");
             }).Prepend(new PresetBindingOption(null, "创建空白应用")).ToArray());
-        var references = preset.Applications.ToLookup(reference => reference.DefinitionId);
-        var areaByReference = preset.Areas.SelectMany(area => area.ApplicationReferences.Select(id => (Id: id, area.Title)))
+        var applications = preset?.Applications ?? [];
+        var references = applications.ToLookup(reference => reference.DefinitionId);
+        var areaByReference = (preset?.Areas ?? []).SelectMany(area => area.ApplicationReferences.Select(id => (Id: id, area.Title)))
             .ToLookup(pair => pair.Id, pair => pair.Title);
         var inputs = new Dictionary<string, ComboBox>();
-        foreach (var reference in preset.Applications)
+        foreach (var reference in applications)
         {
             var definition = Components.Registry.Find(reference.DefinitionId)?.Definition;
             var label = $"{definition?.Title ?? reference.DefinitionId} · {reference.Id} · {string.Join("、", areaByReference[reference.Id].Distinct())}";
@@ -230,42 +253,83 @@ public sealed partial class WorkspaceView
         var cancel = PageStyles.Button("取消", "取消导入布局预设", () => dialog.Close());
         cancel.IsCancel = true;
         var validation = PageStyles.Hint("");
-        var apply = PageStyles.Button("应用布局", "应用布局预设", () =>
+        var applying = false;
+        var apply = new Button { Content = "应用布局" };
+        AutomationProperties.SetName(apply, "应用布局预设");
+        apply.Click += (_, _) => UiOperation.Start(ApplyAsync);
+        async Task ApplyAsync()
         {
+            if (applying) return;
             if (!CanConfirm(source, owner)) { dialog.Close(); return; }
             var selected = inputs.Where(pair => pair.Value.SelectedItem is PresetBindingOption { Id: not null })
                 .ToDictionary(pair => pair.Key, pair => ((PresetBindingOption)pair.Value.SelectedItem!).Id!);
-            WorkspaceDocument candidate;
-            try { candidate = preset.Prepare(source, selected, useLocalAssociations: false); }
-            catch (InvalidDataException invalidBinding)
+            var appearanceSelection = appearance?.Selected;
+            var personalizationSelection = personalization?.Selected;
+            var includeImages = importBackgrounds?.IsChecked == true;
+            string[] installed = [];
+            applying = true;
+            apply.IsEnabled = cancel.IsEnabled = fields.IsEnabled = false;
+            try
             {
-                validation.Text = invalidBinding.Message;
-                validation.IsVisible = true;
-                return;
+                var candidate = preset?.Prepare(source, selected, useLocalAssociations: false);
+                if (includeImages && candidate is not null && package is not null)
+                    installed = await package.InstallBackgroundsAsync(candidate, Components.DataDirectory);
+                if (!dialog.IsVisible || !CanConfirm(source, owner))
+                {
+                    applying = false;
+                    if (dialog.IsVisible) dialog.Close();
+                    return;
+                }
+                if (owner is MainWindow main)
+                {
+                    var error = appearanceSelection is null ? null : main.ApplyPresetAppearance(this, appearanceSelection);
+                    if (error is null && personalizationSelection is { Count: > 0 })
+                        error = main.ApplyDesktopPersonalization(this, personalizationSelection);
+                    if (error is not null) throw new InvalidDataException(error);
+                }
+                if (candidate is not null) ReplaceDocument(candidate);
+                installed = [];
+                applying = false;
+                dialog.Close();
             }
-            if (appearance?.Selected is { } requested && owner is MainWindow main &&
-                main.ApplyPresetAppearance(this, requested) is { } error)
+            catch (Exception error) when (error is InvalidDataException or IOException or UnauthorizedAccessException or InvalidOperationException)
             {
-                validation.Text = error;
+                validation.Text = error.Message;
                 validation.IsVisible = true;
-                return;
             }
-            ReplaceDocument(candidate);
-            dialog.Close();
-        });
+            finally
+            {
+                DesktopLayoutPackage.RemoveBackgrounds(Components.DataDirectory, installed);
+                applying = false;
+                cancel.IsEnabled = fields.IsEnabled = true;
+                apply.IsEnabled = CanApply();
+            }
+        }
+        dialog.Closing += (_, args) =>
+        {
+            if (applying && args.CloseReason == WindowCloseReason.WindowClosing) args.Cancel = true;
+        };
+        bool CanApply()
+        {
+            var selected = inputs.Values.Select(input => input.SelectedItem as PresetBindingOption).ToArray();
+            var ids = selected.Where(option => option?.Id is not null).Select(option => option!.Id).ToArray();
+            return selected.All(option => option is not null) && ids.Distinct().Count() == ids.Length &&
+                (preset is not null || personalization?.HasSelection == true);
+        }
         void Validate()
         {
             var selected = inputs.Values.Select(input => input.SelectedItem as PresetBindingOption).ToArray();
             var ids = selected.Where(option => option?.Id is not null).Select(option => option!.Id);
             var complete = selected.All(option => option is not null);
             var distinct = ids.Distinct().Count() == ids.Count();
-            apply.IsEnabled = complete && distinct;
-            apply.Content = appearance?.Selected is null ? "应用布局" : "应用布局和外观";
+            apply.IsEnabled = !applying && CanApply();
+            apply.Content = package is not null ? "应用桌面布局包" : appearance?.Selected is null ? "应用布局" : "应用布局和外观";
             validation.Text = !complete ? "请选择每个引用使用的本机应用。" : !distinct ? "独立引用需要绑定到不同的应用。" : null;
             validation.IsVisible = !apply.IsEnabled;
         }
         foreach (var input in inputs.Values) input.SelectionChanged += (_, _) => Validate();
         if (appearance is not null) appearance.Changed += Validate;
+        if (personalization is not null) personalization.Changed += Validate;
         Validate();
         actions.Children.Add(cancel);
         actions.Children.Add(apply);

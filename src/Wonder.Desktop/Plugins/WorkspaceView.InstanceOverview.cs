@@ -37,8 +37,8 @@ public sealed partial class WorkspaceView
             for (var i = 0; i < pending.Length; i++)
             {
                 var shortcut = pending[i];
-                shortcut.X = positions[i].X - area.CenterX;
-                shortcut.Y = positions[i].Y - area.CenterY;
+                StoreComponentOffset(shortcut, area, bounds, sizes[i],
+                    new Vector(positions[i].X - area.CenterX, positions[i].Y - area.CenterY));
                 area.Components.Add(shortcut);
             }
             Rebuild(); NotifyChanged();
@@ -63,11 +63,15 @@ public sealed partial class WorkspaceView
         UpdateLayout();
         var target = _areas[targetArea.Id].Components.Values.First(item => item.Item.DefinitionId == focusDefinitionId);
         var targetBounds = GetAreaBounds(targetArea.Id);
-        var visible = PlacementOffset(target.Item, targetArea, targetBounds, target.Footprint,
-            target.Item.X + targetArea.CenterX, target.Item.Y + targetArea.CenterY);
-        if (target.Item.X != visible.X - targetArea.CenterX || target.Item.Y != visible.Y - targetArea.CenterY)
+        var current = ComponentBounds(_areas[targetArea.Id], target, targetBounds);
+        var offsetX = current.Center.X - targetBounds.X - targetBounds.Width / 2;
+        var offsetY = current.Center.Y - targetBounds.Y - targetBounds.Height / 2;
+        var visible = PlacementOffset(target.Item, targetArea, targetBounds, current.Size, offsetX, offsetY);
+        if (target.Item.LayoutMode == ComponentLayoutMode.Free &&
+            (Math.Abs(offsetX - visible.X) > .001 || Math.Abs(offsetY - visible.Y) > .001))
         {
-            target.Item.X = visible.X - targetArea.CenterX; target.Item.Y = visible.Y - targetArea.CenterY;
+            StoreComponentOffset(target.Item, targetArea, targetBounds, current.Size,
+                new Vector(visible.X - targetArea.CenterX, visible.Y - targetArea.CenterY));
             InvalidateArrange(); NotifyChanged();
         }
         foreach (var view in _areas.Values.SelectMany(item => item.Components.Values)) view.SetSelected(false);

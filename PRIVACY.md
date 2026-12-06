@@ -1,6 +1,6 @@
 # 隐私说明 / Privacy statement
 
-适用于 Wonder Launcher 0.9.0，更新于 2026-12-03。维护者为 TouristH。关于个人数据或凭据的问题，请通过邮件联系。[维护者](https://github.com/TouristH) · [radiafidw@gmail.com](mailto:radiafidw@gmail.com)
+适用于 Wonder Launcher 0.9.1，更新于 2026-12-07。维护者为 TouristH。关于个人数据或凭据的问题，请通过邮件联系。[维护者](https://github.com/TouristH) · [radiafidw@gmail.com](mailto:radiafidw@gmail.com)
 
 Wonder 将设置、工作区与账户库保存在本机。项目没有自建云账户、同步服务或遥测上传。登录、下载、查看外观及使用在线插件仓库会访问相应服务，接收方和发送内容见下文。
 
@@ -10,7 +10,7 @@ Windows 和 Linux 的 `WonderData/` 位于可执行文件旁，macOS 的位于 `
 
 | 文件或位置 | 内容和用途 |
 | --- | --- |
-| `settings.json`、`workspace.json` | 主题、个性化、交互设置，以及功能区、组件快捷方式、便笺等工作区状态。 |
+| `settings.json`、`workspace.json` | 主题、个性化、交互设置，以及功能区、组件快捷方式、便笺等工作区状态。面板背景图另存于 `appearance/shortcuts/`。导出 `.wonderdesktop` 时，勾选的背景图、布局和个性化选项会随文件分享。便笺正文、登录凭据和应用私有状态留在本机。 |
 | `instances.json` | 用户登记的游戏路径、启动参数、所选实例及离线用户名。 |
 | 实例内的 `.minecraft/wonder.instance.json` | Wonder 创建署名、实例身份和启动参数。实例内部路径使用相对位置，文件不含账户令牌。 |
 | `downloads.json` | 下载任务、资源元数据、安装目标和恢复状态，不含账户凭据。Java、游戏文件、资源及未完成的下载片段保存在所选安装或下载目录附近。 |
@@ -94,7 +94,7 @@ CurseForge 入口暂时隐藏。继续旧任务时，API 密钥只随 API 请求
 
 ## English summary
 
-Wonder 0.9.0 stores settings, workspace data and encrypted accounts in `WonderData/` beside the executable or the macOS app bundle. There is no project telemetry, cloud account service or automatic log upload. Windows uses CurrentUser DPAPI. Linux and macOS use AES-GCM with keys held by Secret Service and Keychain, respectively. An unavailable key store blocks account access. Copying the directory leaves system keys behind. Removing it also leaves the system key entry in place.
+Wonder 0.9.1 stores settings, workspace data and encrypted accounts in `WonderData/` beside the executable or the macOS app bundle. There is no project telemetry, cloud account service or automatic log upload. Windows uses CurrentUser DPAPI. Linux and macOS use AES-GCM with keys held by Secret Service and Keychain, respectively. An unavailable key store blocks account access. Copying the directory leaves system keys behind. Removing it also leaves the system key entry in place.
 
 Microsoft device-code login uses the built-in public client ID. Enter your password and multifactor credentials on Microsoft's website. Yggdrasil discovery sends no credentials and asks you to confirm the HTTPS endpoint. Only that service receives its password, which Wonder does not store. Manual profile refresh validates the service's access token and client token, rotating only after an explicit invalid-token response. Online launch refreshes the selected session and stops on failure. Offline accounts do not verify game ownership. Wonder does not import other launchers' tokens.
 

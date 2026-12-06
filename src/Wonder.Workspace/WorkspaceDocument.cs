@@ -11,6 +11,9 @@ public enum SidebarEdge { None, Left, Right, Top, Bottom }
 public enum ComponentVariant { Compact, Icon, Bar, Card, Panel }
 public enum ComponentLayoutMode { Free, Fill }
 
+/// <summary>Fractions of the space available to move a shortcut inside both pairs of borders.</summary>
+public readonly record struct ComponentBorderPosition([property: JsonRequired] double X, [property: JsonRequired] double Y);
+
 public sealed class ComponentItem
 {
     private ComponentItem? application;
@@ -21,6 +24,13 @@ public sealed class ComponentItem
     public string? ApplicationId { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ComponentVariant? RequestedVariant { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ComponentBorderPosition? BorderPosition { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? OpacityPercent { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Dictionary<string, PanelControlPosition>? PanelLayout { get; set; }
+    [JsonIgnore] internal bool HasPresentationProperties => BorderPosition.HasValue || OpacityPercent.HasValue || PanelLayout is not null;
     // A saved fill slot survives temporary loss of its presenter.
     [JsonIgnore] public ComponentLayoutMode LayoutMode => RequestedVariant == ComponentVariant.Panel
         ? ComponentLayoutMode.Fill : ComponentLayoutMode.Free;
@@ -95,7 +105,20 @@ public sealed class WorkspaceDocument
     [JsonRequired] public LayoutNode? Root { get; set; }
     public List<ComponentItem> Library { get; set; } = [];
     [JsonIgnore] public IEnumerable<Area> Areas => Nodes(Root).Where(node => node.Area is not null).Select(node => node.Area!);
-    [JsonIgnore] public int StorageVersion => Areas.Any(area => area.Components.Any(item => item.RequestedVariant.HasValue)) ? 4 : 3;
+    [JsonIgnore] public int StorageVersion
+    {
+        get
+        {
+            var version = 3;
+            foreach (var item in Areas.SelectMany(area => area.Components))
+            {
+                if (item.PanelLayout is not null) return 6;
+                if (item.HasPresentationProperties) version = 5;
+                else if (item.RequestedVariant.HasValue && version < 4) version = 4;
+            }
+            return version;
+        }
+    }
     public static WorkspaceDocument CreateEmpty()
     {
         var document = new WorkspaceDocument();
@@ -114,7 +137,8 @@ public sealed class WorkspaceDocument
         {
             if (source is null || string.IsNullOrWhiteSpace(source.Id) || source.Id.Length > 80 ||
                 !ComponentIds.IsValid(source.DefinitionId) || !source.IsStateValid() ||
-                source.ApplicationId is not null || !ReferenceEquals(source.Application, source) || !byId.TryAdd(source.Id, source))
+                source.ApplicationId is not null || source.HasPresentationProperties ||
+                !ReferenceEquals(source.Application, source) || !byId.TryAdd(source.Id, source))
                 throw new InvalidDataException("工作区组件库的应用标识、种类或引用无效。");
             byDefinition.TryAdd(source.DefinitionId, source);
         }

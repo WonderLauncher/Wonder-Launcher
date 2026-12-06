@@ -55,10 +55,13 @@ public sealed partial class WorkspaceView : Panel
         settings.Validate();
         var previous = _settings;
         _settings = settings;
+        if (previous.ComponentOpacityPercent != settings.ComponentOpacityPercent)
+            foreach (var area in _areas.Values) area.ApplyComponentOpacity(settings.ComponentOpacityPercent);
         if (previous.HoldDelayMilliseconds == settings.HoldDelayMilliseconds &&
             previous.SidebarCloseDelayMilliseconds == settings.SidebarCloseDelayMilliseconds &&
             previous.SidebarExtent == settings.SidebarExtent &&
             previous.ComponentScalePercent == settings.ComponentScalePercent &&
+            previous.ComponentPositionMode == settings.ComponentPositionMode &&
             previous.WorkspacePadding == settings.WorkspacePadding &&
             previous.SnapComponentsToGrid == settings.SnapComponentsToGrid &&
             previous.ShowAreaNumbers == settings.ShowAreaNumbers)
@@ -66,8 +69,15 @@ public sealed partial class WorkspaceView : Panel
         CancelGesture();
         ClearLibraryDrop();
         FinishSidebarAnimation();
+        if (settings.ComponentPositionMode == ComponentPositionMode.BorderProportional && _centerAreaId is not null)
+            EditCenter(null);
+        var returningToCenter = previous.ComponentPositionMode != settings.ComponentPositionMode &&
+            settings.ComponentPositionMode == ComponentPositionMode.CenterDistance;
+        var convertedPositions = false;
         foreach (var area in _areas.Values)
         {
+            if (returningToCenter) convertedPositions |= area.ReturnToCenterOffsets();
+            area.PositionMode = settings.ComponentPositionMode;
             area.ShowNumber(settings.ShowAreaNumbers);
             area.ShowGrid(false);
             area.SetScale(settings.ComponentScalePercent / 100d);
@@ -77,6 +87,7 @@ public sealed partial class WorkspaceView : Panel
         _sidebarCloseTimer.Interval = TimeSpan.FromMilliseconds(settings.SidebarCloseDelayMilliseconds);
         ScheduleSidebarClose();
         InvalidateArrange();
+        if (convertedPositions) NotifyChanged();
     }
 
     public WorkspaceView(WorkspaceDocument document) : this(document, null) { }
@@ -128,6 +139,7 @@ public sealed partial class WorkspaceView : Panel
     {
         _disposed = true;
         CancelGesture();
+        EndPanelEditing();
         ClearLibraryDrop();
         foreach (var area in _areas.Values) area.Dispose();
         Components.Dispose();
@@ -148,6 +160,7 @@ public sealed partial class WorkspaceView : Panel
     public void ReplaceDocument(WorkspaceDocument document)
     {
         CancelGesture();
+        EndPanelEditing();
         document.EnsureLibrary();
         var requestedApplications = document.Library.ToArray();
         var requestedIds = document.Areas.SelectMany(area => area.Components).Select(item => item.ApplicationId).ToHashSet();
@@ -210,6 +223,12 @@ public sealed partial class WorkspaceView : Panel
             if (area.Components.FirstOrDefault(c => c.Id == componentId) is { } shortcut)
             {
                 items.Add(VariantMenu(area, shortcut));
+                items.Add(Menu("组件背景不透明度…", () => UiOperation.Start(() => EditComponentOpacityAsync(shortcut), () => _disposed)));
+                if (FindPanelEditor(area, shortcut) is { } panel)
+                {
+                    items.Add(Menu(panel.IsEditing ? "结束面板编辑" : "编辑面板布局", () => TogglePanelEditing(area, shortcut)));
+                    items.Add(Menu("恢复面板默认布局", panel.ResetLayout, shortcut.PanelLayout is not null));
+                }
             }
             items.Add(Menu("移除这个组件", () =>
             {
@@ -220,9 +239,12 @@ public sealed partial class WorkspaceView : Panel
         if (area != null)
         {
             items.Add(Menu("重命名功能区…", () => UiOperation.Start(() => RenameAreaAsync(area), () => _disposed)));
+            if (componentId is null && PanelEditors(area) is { Count: > 0 } panelEntries)
+                items.Add(new MenuItem { Header = "编辑功能区中的面板", ItemsSource = panelEntries });
             items.Add(Menu("整理组件到可见范围", () => RecoverComponents(area)));
-            items.Add(Menu(_centerAreaId == area.Id ? "结束中心拖动" : "拖动工作区中心", () => EditCenter(_centerAreaId == area.Id ? null : area)));
-            items.Add(Menu("重置工作区中心", () => ResetCenter(area)));
+            var useCenter = _settings.ComponentPositionMode == ComponentPositionMode.CenterDistance;
+            items.Add(Menu(_centerAreaId == area.Id ? "结束中心拖动" : "拖动工作区中心", () => EditCenter(_centerAreaId == area.Id ? null : area), useCenter));
+            items.Add(Menu("重置工作区中心", () => ResetCenter(area), useCenter));
             if (BuildSidebarMenu(area) is { } sidebarMenu) items.Add(sidebarMenu);
             items.Add(new Separator());
             items.Add(Menu("左右拆分功能区", () => AddArea(area.Id, SplitAxis.Horizontal)));
@@ -243,6 +265,8 @@ public sealed partial class WorkspaceView : Panel
         }
         items.Add(Menu("导出布局预设…", () => UiOperation.Start(() => ChoosePresetFileAsync(export: true), () => _disposed), !_choosingPreset));
         items.Add(Menu("导入布局预设…", () => UiOperation.Start(() => ChoosePresetFileAsync(export: false), () => _disposed), !_choosingPreset));
+        items.Add(Menu("导出桌面布局包…", () => UiOperation.Start(() => ChoosePresetFileAsync(export: true, desktop: true), () => _disposed), !_choosingPreset));
+        items.Add(Menu("导入桌面布局包…", () => UiOperation.Start(() => ChoosePresetFileAsync(export: false, desktop: true), () => _disposed), !_choosingPreset));
         if (Components.Registry.Find(ComponentIds.Launch) is not null && Components.Registry.Find(ComponentIds.Instances) is not null)
             items.Add(Menu("内置布局 · 启动与实例…", () => UiOperation.Start(ChooseLaunchPresetAsync, () => _disposed), !_choosingPreset));
         items.Add(Menu("恢复默认布局", RestoreDefaultLayout));
@@ -443,10 +467,12 @@ public sealed partial class WorkspaceView : Panel
         return true;
     }
 
-    internal ComponentView CreateLibraryPreview(ComponentItem application)
+    internal ComponentView CreateLibraryPreview(ComponentItem item)
     {
-        var preview = new ComponentView(application, Components, preview: true, livePreview: true)
-            { Opacity = .85, ZIndex = 400, UseLayoutRounding = false };
+        var preview = new ComponentView(item, Components, preview: true, livePreview: true)
+            { ZIndex = 400, UseLayoutRounding = false };
+        preview.ApplyOpacity(_settings.ComponentOpacityPercent);
+        preview.SetDragOpacity(.85);
         preview.SetScale(ComponentScale);
         preview.SetSelected(true);
         return preview;
@@ -469,7 +495,7 @@ public sealed partial class WorkspaceView : Panel
         }
         var desktop = Components.GetDefinition(item).Desktop;
         var rect = AreaView.ComponentRect(new Size(area.Width, area.Height), size, stored.X + (target?.CenterX ?? 0), stored.Y + (target?.CenterY ?? 0),
-            selection.Entry is not null ? AreaView.Inset + 1 : desktop.StretchToAreaWidth ? desktop.HorizontalMargin : null);
+            AreaView.ShortcutMargin(selection.Variant, desktop));
         return (rect.Translate(new Vector(area.X, area.Y)), stored);
     }
 
@@ -494,8 +520,7 @@ public sealed partial class WorkspaceView : Panel
         var definition = Components.GetDefinition(item);
         var bounds = GetAreaBounds(area.Id);
         var placed = ComponentLanding(item, point, data.Anchor, area, bounds);
-        item.X = placed.Offset.X;
-        item.Y = placed.Offset.Y;
+        StoreComponentOffset(item, area, bounds, placed.Bounds.Size, placed.Offset);
         if (data.Source != area)
         {
             data.Source?.Components.Remove(item);
@@ -528,9 +553,10 @@ public sealed partial class WorkspaceView : Panel
         foreach (var view in _areas[area.Id].Components.Values)
         {
             if (view.Item.LayoutMode == ComponentLayoutMode.Fill) continue;
-            var position = PlacementOffset(view.Item, area, bounds, view.Footprint, view.Item.X + area.CenterX, view.Item.Y + area.CenterY);
-            view.Item.X = position.X - area.CenterX;
-            view.Item.Y = position.Y - area.CenterY;
+            var current = ComponentBounds(_areas[area.Id], view, bounds);
+            var position = PlacementOffset(view.Item, area, bounds, current.Size,
+                current.Center.X - bounds.X - bounds.Width / 2, current.Center.Y - bounds.Y - bounds.Height / 2);
+            StoreComponentOffset(view.Item, area, bounds, current.Size, new Vector(position.X - area.CenterX, position.Y - area.CenterY));
         }
         InvalidateArrange();
         NotifyChanged();
@@ -575,6 +601,8 @@ public sealed partial class WorkspaceView : Panel
             if (view is null)
             {
                 view = new AreaView(area, index, Components, _settings.ShowAreaNumbers);
+                view.PositionMode = _settings.ComponentPositionMode;
+                view.ApplyComponentOpacity(_settings.ComponentOpacityPercent);
                 _areas.Add(area.Id, view);
                 Children.Insert(index, view);
             }
@@ -659,6 +687,7 @@ public sealed partial class WorkspaceView : Panel
             UpdateAreaDrop(areaGesture);
             UpdateHighlights();
         }
+        var seededPositions = false;
         foreach (var (id, view) in _areas)
         {
             var rect = ToRect(snapshot.Areas[id]);
@@ -666,7 +695,7 @@ public sealed partial class WorkspaceView : Panel
             view.SetRuntimeVisible(_runtimeVisible && view.IsVisible);
             view.Opacity = view.Area.SidebarEdge == SidebarEdge.None ? 1 : SidebarContentOpacity(id);
             view.ZIndex = id == _expandedSidebarId ? 200 : 0;
-            view.PositionComponents(rect.Size);
+            seededPositions |= view.PositionComponents(rect.Size);
             // Divider movement and sidebar animation can change a partition during arrange alone.
             if (view.BoardView is not null) view.Measure(rect.Size);
             view.Arrange(rect);
@@ -691,6 +720,7 @@ public sealed partial class WorkspaceView : Panel
             _dragLabel.Arrange(new Rect(Math.Clamp(_libraryPointer.X + 18, 0, Math.Max(0, finalSize.Width - size.Width)),
                 Math.Clamp(_libraryPointer.Y + 18, 0, Math.Max(0, finalSize.Height - size.Height)), size.Width, size.Height));
         }
+        if (seededPositions) NotifyChanged();
         return finalSize;
     }
 
@@ -774,7 +804,7 @@ public sealed partial class WorkspaceView : Panel
                 _dragPreview = CreateLibraryPreview(_gesture.Component);
                 Children.Insert(Children.Count - 1, _dragPreview);
             }
-            _areas[_gesture.AreaId!].Components[_gesture.Component.Id].Opacity = _gesture.Motion == null ? .2 : 0;
+            _areas[_gesture.AreaId!].Components[_gesture.Component.Id].SetDragOpacity(_gesture.Motion == null ? .2 : 0);
             _gesture.TargetAreaId = _gesture.AreaId;
             if (_gesture.Motion != null) _componentDragTimer.Start();
         }
@@ -954,14 +984,14 @@ public sealed partial class WorkspaceView : Panel
             var placed = ComponentLanding(gesture.Component, gesture.Motion?.Position ?? gesture.Last, gesture.Anchor, target, bounds);
             gesture.TargetAreaId = targetId;
             if (source == target && ((gesture.Motion?.Position ?? gesture.Last) == gesture.Start ||
-                (gesture.OriginalX == placed.Offset.X && gesture.OriginalY == placed.Offset.Y)))
+                (_settings.ComponentPositionMode == ComponentPositionMode.CenterDistance &&
+                    gesture.OriginalX == placed.Offset.X && gesture.OriginalY == placed.Offset.Y)))
             {
                 ObserveGesture(gesture, "end", target.Title);
                 EndGesture();
                 return;
             }
-            gesture.Component.X = placed.Offset.X;
-            gesture.Component.Y = placed.Offset.Y;
+            StoreComponentOffset(gesture.Component, target, bounds, placed.Bounds.Size, placed.Offset);
             if (source != target)
             {
                 source.Components.Remove(gesture.Component);
@@ -998,7 +1028,7 @@ public sealed partial class WorkspaceView : Panel
         var pointer = _gesture?.Pointer;
         _gesture?.CapturedLibrary?.ClearCapturedWorkspaceDrag();
         if (_gesture?.Component != null && _gesture.AreaId != null)
-            _areas[_gesture.AreaId].Components[_gesture.Component.Id].Opacity = 1;
+            _areas[_gesture.AreaId].Components[_gesture.Component.Id].SetDragOpacity(1);
         if (_dragPreview != null) { Children.Remove(_dragPreview); _dragPreview.Dispose(); _dragPreview = null; }
         _floatingPreview?.Dispose();
         _floatingPreview = null;
@@ -1040,6 +1070,12 @@ public sealed partial class WorkspaceView : Panel
     {
         if (e.Key == Key.Escape)
         {
+            if (_gesture is null && _editingPanel is { IsEditing: true } panel)
+            {
+                if (!panel.CancelMove()) EndPanelEditing();
+                e.Handled = true;
+                return;
+            }
             if (_gesture is null && _centerAreaId is null && e.Source is Visual source &&
                 (source is PluginBoardView || source.FindAncestorOfType<PluginBoardView>() is not null)) return;
             CancelGesture();
@@ -1049,7 +1085,7 @@ public sealed partial class WorkspaceView : Panel
         else if (e.Key == Key.F1) { HelpRequested?.Invoke(this, EventArgs.Empty); e.Handled = true; }
         else if (e.Key == Key.F10 && e.KeyModifiers.HasFlag(KeyModifiers.Shift))
         {
-            if (IsTextInput(e.Source as Visual)) return;
+            if (IsTextInput(e.Source as Visual) && !InPanelEditor(e.Source as Visual)) return;
             var context = ContextFor(e.Source as Visual);
             ContextMenu = CreateWorkspaceMenu(context.AreaId, context.ComponentId);
             ContextMenu.Open(this);
@@ -1060,7 +1096,7 @@ public sealed partial class WorkspaceView : Panel
 
     private void OpenContextMenu(object? sender, ContextRequestedEventArgs e)
     {
-        if (IsTextInput(e.Source as Visual)) return;
+        if (IsTextInput(e.Source as Visual) && !InPanelEditor(e.Source as Visual)) return;
         CancelGesture();
         var context = ContextFor(e.Source as Visual);
         var hasPosition = e.TryGetPosition(this, out var position);
@@ -1144,10 +1180,12 @@ public sealed partial class WorkspaceView : Panel
         var unit = ComponentGrid.Unit * ComponentScale;
         var left = area.Width / 2 + clamped.X - size.Width / 2;
         var top = area.Height / 2 + clamped.Y - size.Height / 2;
+        var fromBorder = _settings.ComponentPositionMode == ComponentPositionMode.BorderProportional &&
+            target?.SidebarEdge is null or SidebarEdge.None;
         left = SnapWithin(left, AreaView.Inset + 1, Math.Max(AreaView.Inset + 1, area.Width - AreaView.Inset - 1 - size.Width),
-            area.Width / 2 + (target?.CenterX ?? 0), unit);
+            fromBorder ? AreaView.Inset + 1 : area.Width / 2 + (target?.CenterX ?? 0), unit);
         top = SnapWithin(top, AreaView.HeaderHeight + 1, Math.Max(AreaView.HeaderHeight + 1, area.Height - AreaView.Inset - 1 - size.Height),
-            area.Height / 2 + (target?.CenterY ?? 0), unit);
+            fromBorder ? AreaView.HeaderHeight + 1 : area.Height / 2 + (target?.CenterY ?? 0), unit);
         return WorkspaceLayout.ToCenterOffset(area.Width, area.Height, size.Width, size.Height, left, top);
     }
 
@@ -1172,9 +1210,14 @@ public sealed partial class WorkspaceView : Panel
             {
                 // Version 1 did not store the viewport. Convert its visible position
                 // once at the first real layout, using the same former clamping rule.
-                var scale = Math.Min(1, Math.Min(width / view.Footprint.Width, height / view.Footprint.Height));
-                var oldWidth = view.Footprint.Width * scale;
-                var oldHeight = view.Footprint.Height * scale;
+                // V1 saved a top-left corner. Recover the old center before applying
+                // today's card dimensions, including for cards clamped at an edge.
+                var footprint = view.Item.DefinitionId == ComponentIds.Settings
+                    ? new Size(160, 160) * ComponentScale
+                    : view.Footprint;
+                var scale = Math.Min(1, Math.Min(width / footprint.Width, height / footprint.Height));
+                var oldWidth = footprint.Width * scale;
+                var oldHeight = footprint.Height * scale;
                 var oldPosition = WorkspaceLayout.ClampComponent(view.Item.X, view.Item.Y, oldWidth, oldHeight, width, height);
                 var offset = WorkspaceLayout.ToCenterOffset(bounds.Width, bounds.Height, oldWidth, oldHeight,
                     AreaView.Inset + 1 + oldPosition.X, AreaView.HeaderHeight + 1 + oldPosition.Y);
@@ -1209,8 +1252,9 @@ public sealed partial class WorkspaceView : Panel
         var bounds = GetAreaBounds(target.Id);
         var selection = Components.Registry.ResolveVariant(item.DefinitionId, item.RequestedVariant, target.SidebarEdge != SidebarEdge.None);
         var options = Components.GetDefinition(item).Desktop;
-        if (selection.Variant != gesture.Anchor.Variant || item.LayoutMode == ComponentLayoutMode.Fill ||
-            selection.Entry is not null || options.StretchToAreaWidth || (_settings.SnapComponentsToGrid && options.SnapToGrid))
+        if (_settings.ComponentPositionMode == ComponentPositionMode.BorderProportional ||
+            selection.Variant != gesture.Anchor.Variant || item.LayoutMode == ComponentLayoutMode.Fill ||
+            selection.Variant == ComponentVariant.Compact || options.StretchToAreaWidth || (_settings.SnapComponentsToGrid && options.SnapToGrid))
             return ComponentLanding(item, pointer, gesture.Anchor, target, bounds).Bounds;
 
         var size = ComponentFootprint(item, target, bounds.Width);

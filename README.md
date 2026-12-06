@@ -2,27 +2,27 @@
 
 Wonder 是一款面向 Minecraft Java 版的独立桌面启动器。你可以把常用实例、启动按钮、日志和便笺摆在同一个工作区，也可以单独打开组件库，临时使用其中的工具。
 
-右键桌面组件，选择「快捷方式形态」即可调整这一处入口。启动按钮可显示为图标或横条，便笺和实例管理可铺满功能区。在实例面板里就能浏览目录、重新扫描、选择启动版本和管理实例资源。组件库会标明每个应用在桌面上的快捷方式数量。搜索时，仍在结果中的便笺会保留编辑选区。同区多个面板会平铺，空间不足时通过区标题上的页码切换。[组件形态与共享状态](Guides/16-component-system.md)
+右键桌面组件，选择「快捷方式形态」即可调整这一处入口。所有内置组件都可缩成图标或横条，便笺、实例管理、启动游戏、启动日志和下载可铺满功能区；折成侧栏时，每个组件显示带状态的紧凑入口。内置卡片使用统一尺寸。实例面板右下的快速实例选择器和管理按钮与同档卡片等宽，便于上下对齐。左上角菜单可切换目录、重新扫描，也可直接打开所选实例的启动设置或资源管理窗口。账户图标和下载图标一样大，点头像即可切换账户。面板可以各自设置一张本机背景图。组件库会标明每个应用在桌面上的快捷方式数量。搜索时，仍在结果中的便笺会保留编辑选区。同区多个面板会平铺，空间不足时通过区标题上的页码切换。小面板会优先保留便笺编辑区，或保留打开完整启动状态和下载中心的按钮。[组件形态与共享状态](Guides/16-component-system.md)
 
-当前版本为 **0.9.0 开发预览**。可以在启动时修复缺失的游戏文件，为正在玩的实例备份或更新整合包，也可以在下载中心选好数据包并直接装进指定世界。[下载及完整发行说明](https://github.com/WonderLauncher/Wonder-Launcher/releases/tag/v0.9.0) · [第一次启动游戏](Wonder.md) · [按主题查找帮助](Guides/README.md)
+当前版本为 **0.9.1 开发预览**。可以自定义面板控件的位置、背景和不透明度，并用桌面布局包分享选中的外观与布局。[下载及完整发行说明](https://github.com/WonderLauncher/Wonder-Launcher/releases/tag/v0.9.1) · [第一次启动游戏](Wonder.md) · [按主题查找帮助](Guides/README.md)
 
 ## 下载哪个文件
 
 | 使用环境 | 便携版（自带 .NET） | 轻量版（按需下载 .NET） |
 | --- | --- | --- |
-| Windows x64 | 双击 `Wonder-0.9.0-win-x64.exe` | 双击 `Wonder-0.9.0-win-x64-lightweight.exe` |
-| Linux x64 | 为 `Wonder-0.9.0-linux-x64` 添加执行权限后运行 | 为 `Wonder-0.9.0-linux-x64-lightweight` 添加执行权限后运行 |
+| Windows x64 | 双击 `Wonder-0.9.1-win-x64.exe` | 双击 `Wonder-0.9.1-win-x64-lightweight.exe` |
+| Linux x64 | 为 `Wonder-0.9.1-linux-x64` 添加执行权限后运行 | 为 `Wonder-0.9.1-linux-x64-lightweight` 添加执行权限后运行 |
 | macOS Intel / Apple Silicon | 从源码构建对应架构的 `.app`，在 Mac 上完成本地签名后试用 | — |
 
 便携版自带 .NET 运行时，适合首次离线使用。轻量版提供相同功能。首次打开时，它会查找兼容的 .NET 10 x64；缺少时自动从微软下载，校验 SHA-512 后安装到当前用户目录，再打开 Wonder。整个过程使用普通用户权限。更新时退出 Wonder，将新版应用放回原来的 `WonderData/` 旁。Linux 需要图形桌面，保存账户还需要已解锁的系统密钥环。[原生发行说明](Guides/32-native-cross-platform.md) · [Linux 帮助](Guides/31-linux-trial.md) · [轻量版帮助](Guides/37-lightweight-distribution.md)
 
 首次打开 Wonder，点击左上角 **WONDER → 组件库**。从「下载」安装游戏，或从「实例管理」添加已有游戏目录。接着在「账户管理」选择身份，点击「启动游戏」。[完整启动步骤与常见问题](Wonder.md)
 
-右键工作区可选择内置布局「启动与实例」，左侧管理实例，右侧放置启动条和设置图标。自定义的桌面也可导出为 `.wonderlayout` 文件。可按需附带主题、强调色和界面风格。导入时可逐项选用外观，绑定本机已有应用，保留便笺等组件内容。[工作区预设](Guides/13-wonder-ui-foundation.md#导入和导出布局预设)
+右键工作区可选择内置布局「启动与实例」，左侧管理实例，右侧放置启动条和设置图标。通过「导出桌面布局包」可把功能区、面板自定义布局、背景图和勾选的个性化设置保存为一个文件，再从「导入桌面布局包」恢复或分享。[桌面布局包](Guides/13-wonder-ui-foundation.md#导入和导出桌面布局包)
 
 ## 在工作区里做什么
 
-- **布置自己的桌面。** 拆分功能区，把工具拖到手边，把暂时不用的区域收成侧栏。「界面风格」提供默认的**磨砂玻璃**和**扁平纯色**，两种都可搭配明暗主题和强调色。个性化设置支持减少动态、关闭动画和调节动画速度。[工作区操作](Guides/13-wonder-ui-foundation.md) · [外观设置](Guides/14-settings-component.md)
+- **布置自己的桌面。** 拆分功能区、收成侧栏，或右键编辑面板内各个控件的位置。个性化设置可选择按中心点距离或按边框比例布局。组件背景的不透明度可全局统一调整，也可从快捷方式右键菜单单独调整。两套界面风格都可搭配明暗主题和强调色。[工作区操作](Guides/13-wonder-ui-foundation.md) · [外观设置](Guides/14-settings-component.md)
 - **管理实例和资源。** 登记已有目录、安装游戏和加载器，为实例单独指定 Java、内存和游戏目录。在实例详情中管理模组、资源包、光影、存档和截图。Wonder 默认在每次启动前校验本地游戏文件。遇到缺失或损坏时，点「修复并继续启动」，Wonder 会修复当前实例，重新校验通过后继续启动。[实例与启动](Guides/18-instance-management-and-launch.md) · [下载中心](Guides/33-download-center.md)
 - **按分类找资源。** 下载中心可按内容分类、关键词和 Minecraft 版本筛选模组、整合包、资源包、光影包和数据包。下载数据包时可以直接安装到选中的世界，也可以只保存发布文件。[资源筛选与数据包安装](Guides/33-download-center.md#按内容分类查找资源)
 - **选择游戏身份。** 账户中心支持微软、离线和第三方 Yggdrasil 账户。把认证网站的「拖动导入」入口拖进 Wonder，核对地址后即可保存服务器。登录后，Wonder 自动加载该服务提供的第三方皮肤和披风。微软登录检查玩家的游戏权限。维护者已在 0.5 用真实账户验证正版登录及 Minecraft Services AppID 访问。离线身份用于本地启动，不能证明微软游戏所有权。[账户与认证](Guides/26-account-management.md) · [0.7.2 README 勘误](Guides/26-account-management.md#版本记录) · [隐私说明](PRIVACY.md)
@@ -59,7 +59,7 @@ pwsh -File packaging/Wonder.Publish.ps1 -Runtime win-x64
 & ./packaging/Wonder.Publish.ps1 -Runtime @('win-x64','linux-x64') -IncludeLightweight
 ```
 
-对应的源码包为 `Wonder-0.9.0-source.tar.gz`，校验清单为 `Wonder-0.9.0-SHA256SUMS`。已有源码包时，也可以用 `packaging/Wonder.PublishLightweight.ps1` 单独重建轻量版。[轻量版构建与校验](Guides/37-lightweight-distribution.md)
+对应的源码包为 `Wonder-0.9.1-source.tar.gz`，校验清单为 `Wonder-0.9.1-SHA256SUMS`。已有源码包时，也可以用 `packaging/Wonder.PublishLightweight.ps1` 单独重建轻量版。[轻量版构建与校验](Guides/37-lightweight-distribution.md)
 
 ## 许可与联系
 

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Additional terms: see ADDITIONAL_TERMS.md in the repository root.
 using System.Linq;
+using Avalonia;
 using Wonder.Extensibility;
 using Wonder.Extensibility.Contracts;
 using Wonder.Workspace;
@@ -83,8 +84,7 @@ public sealed partial class WorkspaceView
             var position = PlacementOffset(shortcut, area, bounds, size,
                 center.X - bounds.X - bounds.Width / 2,
                 center.Y - bounds.Y - bounds.Height / 2);
-            shortcut.X = position.X - area.CenterX;
-            shortcut.Y = position.Y - area.CenterY;
+            StoreComponentOffset(shortcut, area, bounds, size, new Vector(position.X - area.CenterX, position.Y - area.CenterY));
             area.Components.Add(shortcut);
             occupied[areaId].Add(new(bounds.X + bounds.Width / 2 + position.X - size.Width / 2,
                 bounds.Y + bounds.Height / 2 + position.Y - size.Height / 2, size.Width, size.Height));

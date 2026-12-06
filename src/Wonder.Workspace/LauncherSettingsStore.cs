@@ -21,9 +21,11 @@ public sealed class LauncherSettingsStore
         TypeInfoResolver = new DefaultJsonTypeInfoResolver().WithAddedModifier(info =>
         {
             if (info.Type != typeof(LauncherSettings)) return;
-            // Older Wonder versions reject unknown properties. Keep their format at standard speed.
+            // Older Wonder versions reject unknown properties. Omit settings that use their default values.
             var speed = info.Properties.Single(property => property.Name == "motionSpeedPercent");
             speed.ShouldSerialize = (_, value) => value is int percent && percent != MotionPolicy.DefaultSpeedPercent;
+            var opacity = info.Properties.Single(property => property.Name == "componentOpacityPercent");
+            opacity.ShouldSerialize = (_, value) => value is int percent && percent != 100;
         })
     };
 

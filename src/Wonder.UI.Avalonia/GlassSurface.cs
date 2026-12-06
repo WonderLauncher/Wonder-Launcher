@@ -12,6 +12,8 @@ namespace Wonder.UI.Avalonia;
 /// <summary>A soft reflection beneath the content, brightest along the edge nearest the pointer.</summary>
 public sealed class GlassSurface : Decorator
 {
+    static GlassSurface() => AffectsRender<GlassSurface>(ShortcutBackground.OpacityProperty);
+
     private readonly Control _input;
     private readonly MotionClock _clock;
     private readonly Geometry? _outline;
@@ -108,7 +110,7 @@ public sealed class GlassSurface : Decorator
         if (!_lit || _materials?.IsGlass != true) return;
         var rect = new Rect(Bounds.Size).Deflate(1);
         if (rect.Width <= 0 || rect.Height <= 0) return;
-        using (context.PushOpacity(.09))
+        using (context.PushOpacity(.09 * GetValue(ShortcutBackground.OpacityProperty)))
             Draw(_light, null);
         using (context.PushOpacity(.7))
             Draw(null, _edge);

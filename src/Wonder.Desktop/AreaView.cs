@@ -16,6 +16,7 @@ internal sealed class AreaView : Border, IDisposable
 {
     public const double HeaderHeight = 46;
     public const double Inset = 14;
+    private const int EditingPanelZIndex = 1000;
     public Area Area { get; }
     public Dictionary<string, ComponentView> Components { get; } = new();
     private readonly Canvas _canvas;
@@ -32,6 +33,8 @@ internal sealed class AreaView : Border, IDisposable
     private ComponentItem[] _panels = [];
     private string? _activePanelId;
     private double _scale = 1;
+    private int _componentOpacityPercent = 100;
+    internal ComponentPositionMode PositionMode { get; set; }
 
     public AreaView(Area area, int index, ComponentHost host, bool showNumber = false)
     {
@@ -134,6 +137,7 @@ internal sealed class AreaView : Border, IDisposable
             {
                 view = new ComponentView(item, _host);
                 view.SetScale(_scale);
+                view.ApplyOpacity(_componentOpacityPercent);
                 view.SetAreaPresentation(Area.SidebarEdge != SidebarEdge.None, Bounds.Width > 0 ? Bounds.Width : double.NaN);
                 Components.Add(item.Id, view);
                 _canvas.Children.Insert(i, view);
@@ -144,6 +148,12 @@ internal sealed class AreaView : Border, IDisposable
     }
 
     public void ShowNumber(bool visible) => _number.IsVisible = visible;
+
+    internal void ApplyComponentOpacity(int percent)
+    {
+        _componentOpacityPercent = percent;
+        foreach (var view in Components.Values) view.ApplyOpacity(percent);
+    }
 
     internal IEnumerable<ComponentView> ComponentsInHitOrder() =>
         _canvas.Children.OfType<ComponentView>().Reverse().OrderByDescending(view => view.ZIndex);
@@ -234,9 +244,13 @@ internal sealed class AreaView : Border, IDisposable
         var panel = PanelBounds(view.Item, areaSize);
         view.SetAreaPresentation(Area.SidebarEdge != SidebarEdge.None, areaSize.Width, panel?.Size);
         if (panel.HasValue) return panel.Value;
-        var desktop = _host.GetDefinition(view.Item).Desktop;
-        return ComponentRect(areaSize, view.Footprint, view.Item.X + Area.CenterX, view.Item.Y + Area.CenterY,
-            view.IsSidebarButton ? Inset + 1 : desktop.StretchToAreaWidth ? desktop.HorizontalMargin : null);
+        var margin = ShortcutMargin(view.EffectiveVariant, _host.GetDefinition(view.Item).Desktop);
+        var footprint = view.Footprint;
+        var centerRect = ComponentRect(areaSize, footprint, view.Item.X + Area.CenterX, view.Item.Y + Area.CenterY, margin);
+        if (!UsesBorderPosition(view.Item)) return centerRect;
+        var travel = BorderTravel(areaSize, footprint, margin);
+        var border = view.Item.BorderPosition ?? ToBorderPosition(travel, centerRect.Position);
+        return new Rect(travel.X + travel.Width * border.X, travel.Y + travel.Height * border.Y, footprint.Width, footprint.Height);
     }
 
     internal static Rect ComponentRect(Size areaSize, Size size, double offsetX, double offsetY, double? horizontalMargin)
@@ -250,12 +264,53 @@ internal sealed class AreaView : Border, IDisposable
         return new Rect(position.X, position.Y, size.Width, size.Height);
     }
 
+    internal static double? ShortcutMargin(ComponentVariant variant, ComponentDesktopOptions desktop) =>
+        variant == ComponentVariant.Compact ? Inset + 1 : desktop.StretchToAreaWidth ? desktop.HorizontalMargin : null;
+
     public Size GetComponentFootprint(ComponentItem item) => PanelBounds(item, Bounds.Size)?.Size ??
         ComponentView.GetFootprint(_host, item, Bounds.Width, _scale, Area.SidebarEdge != SidebarEdge.None);
 
-    public void PositionComponents(Size size)
+    private bool UsesBorderPosition(ComponentItem item) => PositionMode == ComponentPositionMode.BorderProportional &&
+        Area.SidebarEdge == SidebarEdge.None && item.LayoutMode == ComponentLayoutMode.Free;
+
+    private static Rect BorderTravel(Size area, Size footprint, double? horizontalMargin)
     {
-        _gridOverlay.Origin = new Point(size.Width / 2 + Area.CenterX - Inset - 1, size.Height / 2 + Area.CenterY - HeaderHeight - 1);
+        var left = horizontalMargin ?? Inset + 1;
+        var top = HeaderHeight + 1;
+        return new Rect(left, top, Math.Max(0, area.Width - 2 * left - footprint.Width),
+            Math.Max(0, area.Height - top - Inset - 1 - footprint.Height));
+    }
+
+    private static ComponentBorderPosition ToBorderPosition(Rect travel, Point position, ComponentBorderPosition? previous = null) =>
+        new(travel.Width > 0 ? Math.Clamp((position.X - travel.X) / travel.Width, 0, 1) : previous?.X ?? .5,
+            travel.Height > 0 ? Math.Clamp((position.Y - travel.Y) / travel.Height, 0, 1) : previous?.Y ?? .5);
+
+    internal static ComponentBorderPosition MakeBorderPosition(Size areaSize, Rect rect, double? horizontalMargin,
+        ComponentBorderPosition? previous = null) =>
+        ToBorderPosition(BorderTravel(areaSize, rect.Size, horizontalMargin), rect.Position, previous);
+
+    internal bool ReturnToCenterOffsets()
+    {
+        var changed = false;
+        foreach (var view in Components.Values)
+        {
+            if (view.Item.BorderPosition is null) continue;
+            if (UsesBorderPosition(view.Item) && Bounds.Width > 0 && Bounds.Height > 0)
+            {
+                var rect = ComponentRect(view, Bounds.Size);
+                view.Item.X = rect.Center.X - Bounds.Width / 2 - Area.CenterX;
+                view.Item.Y = rect.Center.Y - Bounds.Height / 2 - Area.CenterY;
+            }
+            view.Item.BorderPosition = null;
+            changed = true;
+        }
+        return changed;
+    }
+
+    public bool PositionComponents(Size size)
+    {
+        _gridOverlay.Origin = PositionMode == ComponentPositionMode.BorderProportional && Area.SidebarEdge == SidebarEdge.None
+            ? new Point() : new Point(size.Width / 2 + Area.CenterX - Inset - 1, size.Height / 2 + Area.CenterY - HeaderHeight - 1);
         _gridOverlay.InvalidateVisual();
         _centerOverlay.Origin = new Point(size.Width / 2 + Area.CenterX - 1, size.Height / 2 + Area.CenterY - HeaderHeight - 1);
         _centerOverlay.InvalidateVisual();
@@ -276,18 +331,29 @@ internal sealed class AreaView : Border, IDisposable
             board.Margin = hasPanels ? new Thickness(slot.X - 1, 0, Math.Max(0, size.Width - 1 - slot.X - slot.Width),
                 Math.Max(0, size.Height - 1 - slot.Y - slot.Height)) : default;
         }
+        var seededPositions = false;
         foreach (var view in Components.Values)
         {
             var index = hasPanels ? Array.IndexOf(_panels, view.Item) : -1;
             // Free shortcuts retain their own transient emphasis z-order above the fill layer.
-            if (index >= 0) view.ZIndex = -1;
-            else if (view.ZIndex == -1) view.ZIndex = 0;
-            view.IsVisible = index < 0 || !paged || index + BoardSlots == active;
+            var visible = index < 0 || !paged || index + BoardSlots == active;
+            if (!visible && view.PanelEditor is { IsEditing: true } editor) editor.SetEditing(false);
+            if (index >= 0) view.ZIndex = view.PanelEditor?.IsEditing == true ? EditingPanelZIndex : -1;
+            else if (view.ZIndex is -1 or EditingPanelZIndex) view.ZIndex = 0;
+            view.IsVisible = visible;
             var rect = ComponentRect(view, size);
+            if (UsesBorderPosition(view.Item) && view.Item.BorderPosition is null &&
+                size.Width > 2 * (Inset + 1) && size.Height > HeaderHeight + Inset + 2)
+            {
+                var margin = ShortcutMargin(view.EffectiveVariant, _host.GetDefinition(view.Item).Desktop);
+                view.Item.BorderPosition = MakeBorderPosition(size, rect, margin);
+                seededPositions = true;
+            }
             view.Width = rect.Width;
             view.Height = rect.Height;
             Canvas.SetLeft(view, rect.X - Inset - 1);
             Canvas.SetTop(view, rect.Y - HeaderHeight - 1);
         }
+        return seededPositions;
     }
 }

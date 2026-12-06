@@ -46,9 +46,8 @@ internal sealed class ComponentRegistry
     {
         var registration = Find(definitionId) ?? throw new ArgumentException("请先注册组件定义。", nameof(definitionId));
         ArgumentNullException.ThrowIfNull(presenter);
-        if (!Enum.IsDefined(level) || level == ComponentVariant.Card ||
-            level == ComponentVariant.Compact && registration.SidebarEntry is not null)
-            throw new ArgumentException("组件形态无效或已由定义注册。", nameof(level));
+        if (!Enum.IsDefined(level) || level == ComponentVariant.Card)
+            throw new ArgumentException("请通过 Register 登记卡片，其他形态须属于 ComponentVariant。", nameof(level));
         if (!double.IsFinite(naturalSize.Width) || !double.IsFinite(naturalSize.Height)
             || naturalSize.Width is <= 0 or > 4096 || naturalSize.Height is <= 0 or > 4096)
             throw new ArgumentOutOfRangeException(nameof(naturalSize));
@@ -87,10 +86,9 @@ internal sealed record ComponentRegistration(ComponentDefinition Definition,
 {
     private static readonly ComponentSidebarEntry DefaultDetailsEntry = new();
     internal Dictionary<ComponentVariant, ComponentVariantPresentation> Variants { get; } = [];
-    // Single-presentation registrations keep their original sidebar control. Variant-aware
-    // registrations can always open their default presenter from a compact host entry.
-    internal ComponentSidebarEntry? CompactEntry => SidebarEntry ??
-        (Variants.Count > 0 && !Variants.ContainsKey(ComponentVariant.Compact) ? DefaultDetailsEntry : null);
+    // A component can replace the generated sidebar entry with its own Compact presenter.
+    internal ComponentSidebarEntry? CompactEntry => Variants.ContainsKey(ComponentVariant.Compact) ? null
+        : SidebarEntry ?? (Variants.Count > 0 ? DefaultDetailsEntry : null);
     internal ComponentOutline? GetOutline(ComponentVariant variant) =>
         variant == ComponentVariant.Card ? Outline : Variants.GetValueOrDefault(variant)?.Outline;
 

@@ -95,7 +95,7 @@ public sealed class ShapeButton : Button, ICustomHitTest
     {
         if (_surface is null || WonderThemeResources.Find(this) is not { } theme) return;
         var emphasized = _selected || IsPressed || IsFocused;
-        _surface.Fill = IsPressed || _selected ? theme.Pressed : IsPointerOver || IsFocused ? theme.Hover : theme.Materials.GlassFace;
+        ShortcutBackground.Set(_surface, IsPressed || _selected ? theme.Pressed : IsPointerOver || IsFocused ? theme.Hover : theme.Materials.GlassFace);
         _surface.Stroke = emphasized ? theme.Materials.ActiveGlassRim : IsPointerOver ? theme.Materials.HoverRim : theme.Materials.GlassRim;
         _surface.StrokeThickness = emphasized ? 2.6 : IsPointerOver ? 1.8 : 1.2;
     }

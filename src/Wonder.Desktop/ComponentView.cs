@@ -6,6 +6,8 @@ using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
+using Avalonia.Controls.Templates;
+using Avalonia.Data;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -27,6 +29,7 @@ internal sealed class ComponentView : Viewbox, IDisposable, ICustomHitTest
     private readonly bool _preview;
     private ComponentSession? _session;
     private ComponentContent? _content;
+    private ComponentPresentationContext? _presentationContext;
     private ComponentDefinition _definition;
     private ComponentOutline? _outline;
     private Geometry? _presentationOutline;
@@ -58,10 +61,11 @@ internal sealed class ComponentView : Viewbox, IDisposable, ICustomHitTest
     private ComponentVariantSelection Selection => _host.Registry.ResolveVariant(Item.DefinitionId,
         _useDefault ? null : Item.RequestedVariant, _sidebar);
     public ComponentVariant EffectiveVariant => Selection.Variant;
-    public bool IsSidebarButton => Selection.Entry is not null;
+    public bool IsCompact => EffectiveVariant == ComponentVariant.Compact;
+    internal EditablePanel? PanelEditor => _content?.Panel;
     public Size Footprint => _fillSize ?? MeasureVariant(_host, _definition, EffectiveVariant, _areaWidth, _scale);
-    private Size NativeSize => _fillSize is { } slot
-        ? EffectiveVariant == ComponentVariant.Panel ? slot : new Size(_definition.Width, _definition.Height)
+    private Size NativeSize => EffectiveVariant == ComponentVariant.Panel ? Footprint
+        : _fillSize is not null ? new Size(_definition.Width, _definition.Height)
         : Footprint / _scale;
 
     internal static Size GetFootprint(ComponentHost host, ComponentItem item, double areaWidth, double scale, bool sidebar) =>
@@ -234,7 +238,14 @@ internal sealed class ComponentView : Viewbox, IDisposable, ICustomHitTest
         _scale = factor;
         _scaleApplied = true;
         UpdateSize();
+        // Fill presentations can adjust the sizes of their own controls while the slot stays the same.
+        _presentationContext?.RaiseScaleChanged();
     }
+
+    internal void ApplyOpacity(int globalOpacityPercent) =>
+        SetValue(ShortcutBackground.OpacityProperty, globalOpacityPercent * (Item.OpacityPercent ?? 100) / 10_000d);
+
+    internal void SetDragOpacity(double opacity) => Opacity = opacity;
 
     private void UpdateSize()
     {
@@ -300,6 +311,8 @@ internal sealed class ComponentView : Viewbox, IDisposable, ICustomHitTest
         if (_disposed || !IsHitAt(local) || Child is null) return false;
         try
         {
+            if (_content?.Panel is { } panel)
+                return this.TranslatePoint(local, panel) is { } at && panel.CanStartDrag(at);
             var point = this.TranslatePoint(local, Child);
             return point.HasValue && (_content?.CanStartDrag(point.Value) ?? true);
         }
@@ -364,11 +377,14 @@ internal sealed class ComponentView : Viewbox, IDisposable, ICustomHitTest
             _presentationOutline = _outline is null ? null : WonderGeometry.AtSize(_outline.Geometry, NativeSize);
             var context = new ComponentPresentationContext(visualDefinition, _preview,
                 () => _session?.Values ?? new ReadOnlyDictionary<string, string>(Item.Application.State),
-                (action, value) => _session?.Invoke(action, value), _presentationOutline, OpenDetails);
+                (action, value) => _session?.Invoke(action, value), _presentationOutline, OpenDetails,
+                _preview ? null : Item.Id, _host.DataDirectory, () => _scale);
+            _presentationContext = context;
             _content = Selection.Entry is { } entry ? BuildSidebarEntry(context, entry) : (variant?.Create ?? registration.CreatePresentation)(context);
             _failure = FailureSource.None;
             Child = new Grid { Width = NativeSize.Width, Height = NativeSize.Height, Children = { _content.Control },
                 Clip = _outline is { ClipContent: true } ? _presentationOutline : null };
+            _content.Panel?.BindLayout(Item, _preview ? null : _host.NotifyLayoutChanged);
             _content.SetSelected(_selected);
             _content.Refresh();
         }
@@ -381,14 +397,29 @@ internal sealed class ComponentView : Viewbox, IDisposable, ICustomHitTest
     private ComponentContent BuildSidebarEntry(ComponentPresentationContext context, ComponentSidebarEntry entry)
     {
         var title = entry.Title ?? _definition.Title;
+        // The folded-sidebar entry is a small glass tile: a centred title, an accent rim while selected, and the
+        // same press feedback as the shortcut surfaces. It stays one plain button, so the title remains its Content.
+        var presenter = new ContentPresenter
+        {
+            HorizontalContentAlignment = HorizontalAlignment.Center,
+            VerticalContentAlignment = VerticalAlignment.Center,
+            [!ContentPresenter.ContentProperty] = new TemplateBinding(Button.ContentProperty)
+        };
+        var surface = new Border { CornerRadius = new CornerRadius(9), ClipToBounds = true };
+        surface.Child = new GlassSurface(surface, WonderMotion.Clock) { Padding = new Thickness(8, 0), Child = presenter };
+        // Keep pointer hits stable while the painted surface shrinks during a press.
+        var hitTarget = new Border { Background = Brushes.Transparent, CornerRadius = surface.CornerRadius, Child = surface };
         var button = new Button
         {
-            Content = title, FontSize = 11, Padding = new Thickness(10, 3),
+            Content = title, FontSize = 11.5, FontWeight = FontWeight.Medium, Padding = new Thickness(0),
             HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch,
             HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center,
-            Background = Palette.Active, Foreground = Palette.Text, BorderBrush = Palette.Line,
-            BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), IsEnabled = !_preview
+            // The inner surface owns press feedback; Fluent must not scale the hit target too.
+            RenderTransform = new MatrixTransform(Matrix.Identity),
+            Template = new FuncControlTemplate<Button>((_, _) => hitTarget),
+            IsEnabled = !_preview
         };
+        SurfaceFeedback.Attach(surface, WonderMotion.Clock, button);
         AutomationProperties.SetName(button, "打开" + title);
         ToolTip.SetTip(button, "打开" + title + " · 长按移动");
         button.Click += (_, _) =>
@@ -397,7 +428,30 @@ internal sealed class ComponentView : Viewbox, IDisposable, ICustomHitTest
             else if (entry.ActionId is not null) context.Invoke(entry.ActionId);
             else context.OpenDetails();
         };
-        return new ComponentContent(button, select: selected => button.BorderBrush = selected ? Palette.Emphasis : Palette.Line);
+        var selected = false;
+        var theme = Palette.Root;
+        void Paint()
+        {
+            ShortcutBackground.Set(surface, button.IsPressed ? theme.Pressed : button.IsPointerOver ? theme.Hover
+                : selected ? theme.Active : theme.Materials.GlassFace);
+            surface.BorderBrush = selected || button.IsFocused ? theme.Materials.ActiveGlassRim
+                : button.IsPointerOver ? theme.Materials.HoverRim : theme.Materials.GlassRim;
+            surface.BorderThickness = new Thickness(selected || button.IsFocused ? 2 : 1);
+            button.Foreground = selected || button.IsPointerOver || button.IsFocused ? theme.Text : theme.Muted;
+            surface.Opacity = button.IsEnabled || _preview ? 1 : .55;
+        }
+        button.PropertyChanged += (_, args) =>
+        {
+            if (args.Property == Button.IsPressedProperty || args.Property == Button.IsPointerOverProperty ||
+                args.Property == Button.IsFocusedProperty || args.Property == Button.IsEnabledProperty) Paint();
+        };
+        button.ResourcesChanged += (_, _) =>
+        {
+            theme = WonderThemeResources.Find(button) ?? Palette.Root;
+            Paint();
+        };
+        Paint();
+        return new ComponentContent(button, select: value => { selected = value; Paint(); });
     }
 
     private void OpenDetails()
@@ -478,6 +532,8 @@ internal sealed class ComponentView : Viewbox, IDisposable, ICustomHitTest
         FinishSurfaceMotion();
         var content = _content;
         _content = null;
+        _presentationContext = null;
+        content?.Panel?.SetEditing(false);
         // A faulty native presenter must still release its session and leave other components usable.
         try { content?.Dispose(); }
         catch (Exception error) { Wonder.Core.LauncherDiagnostics.Warn("DisposeComponentContent", error); }

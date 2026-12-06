@@ -11,6 +11,7 @@ public enum LauncherTheme { System, Dark, Light }
 public enum InterfaceStyle { FrostedGlass, Flat }
 public enum AccentColor { Mint, Blue, Amber, Rose }
 public enum InstanceLayout { Grid, List }
+public enum ComponentPositionMode { CenterDistance, BorderProportional }
 public enum StartupLogoAnimation { SettledTwinkle = 0, FragmentRelease = 1 }
 
 public sealed record LauncherSettings
@@ -31,6 +32,9 @@ public sealed record LauncherSettings
     public DateOnly? LastStartupLogoDate { get; init; }
     [JsonRequired] public int WorkspacePadding { get; init; } = 22;
     public int ComponentScalePercent { get; init; } = 100;
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public ComponentPositionMode ComponentPositionMode { get; init; }
+    public int ComponentOpacityPercent { get; init; } = 100;
     public bool ShowAreaNumbers { get; init; }
     public bool SnapComponentsToGrid { get; init; }
     public InstanceLayout InstanceLayout { get; init; } = InstanceLayout.Grid;
@@ -63,6 +67,8 @@ public sealed record LauncherSettings
             throw new InvalidDataException("下载源或下载并发参数无效。");
         if (ComponentScalePercent is < 50 or > 200)
             throw new InvalidDataException("组件大小必须在 50% 到 200% 之间。");
+        if (!Enum.IsDefined(ComponentPositionMode) || ComponentOpacityPercent is < 0 or > 100)
+            throw new InvalidDataException("组件布局方式或不透明度无效。");
         if (WorkspacePadding is < 0 or > 40 ||
             HoldDelayMilliseconds is < MinimumHoldDelayMilliseconds or > MaximumHoldDelayMilliseconds ||
             SidebarExtent is < 200 or > 600 || SidebarCloseDelayMilliseconds is < 100 or > 1000)

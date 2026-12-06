@@ -40,7 +40,8 @@ internal sealed class SettingsWindow : ToolWindow
     private readonly ToggleSwitch _showDailyStartupLogo;
     private readonly ComboBox _startupLogoAnimation;
     private StartupLogoPreviewWindow? _startupLogoPreview;
-    private readonly Slider _padding, _componentScale, _hold, _extent, _closeDelay;
+    private readonly ComboBox _componentPositionMode;
+    private readonly Slider _padding, _componentScale, _componentOpacity, _hold, _extent, _closeDelay;
     private readonly StatusTextBlock _status;
     private readonly TextBlock _error, _resetDescription;
     private readonly Border _errorBanner, _confirmation;
@@ -167,8 +168,17 @@ internal sealed class SettingsWindow : ToolWindow
         AutomationProperties.SetName(_snapComponentsToGrid, "组件网格对齐");
         _snapComponentsToGrid.IsCheckedChanged += (_, _) => Change(_settings with { SnapComponentsToGrid = _snapComponentsToGrid.IsChecked == true });
         workspace.Children.Add(ChoiceRow("组件网格对齐", _snapComponentsToGrid));
-        workspace.Children.Add(PageStyles.Hint("以功能区坐标原点划分 20 DIP 方格，随组件整体大小缩放；拖放时对齐组件边缘，现有位置保持不变。特殊自由拖动组件可不吸附。"));
-        _componentScale = Range(workspace, "组件整体大小", "统一缩放桌面与侧边栏中的组件内容；100% 为原始大小", 50, 200, 10, "%", value => _settings with { ComponentScalePercent = value });
+        workspace.Children.Add(PageStyles.Hint("拖放时按 20 DIP 方格对齐组件边缘，方格随组件大小缩放。"));
+        _componentPositionMode = Choice("组件布局方式", ["按中心点距离", "按边框比例"]);
+        _componentPositionMode.SelectionChanged += (_, _) =>
+        {
+            if (_componentPositionMode.SelectedIndex >= 0)
+                Change(_settings with { ComponentPositionMode = (ComponentPositionMode)_componentPositionMode.SelectedIndex });
+        };
+        workspace.Children.Add(ChoiceRow("组件布局方式", _componentPositionMode));
+        workspace.Children.Add(PageStyles.Hint("按中心点距离保留组件与中心点的间距。按边框比例时，缩放功能区会等比例改变组件到边框的距离。"));
+        _componentScale = Range(workspace, "组件整体大小", "统一缩放桌面与侧边栏中的组件内容，100% 为原始大小", 50, 200, 10, "%", value => _settings with { ComponentScalePercent = value });
+        _componentOpacity = Range(workspace, "组件整体背景不透明度", "与每处快捷方式的背景不透明度相乘，文字和边框保持清晰。", 0, 100, 1, "%", value => _settings with { ComponentOpacityPercent = value });
         _padding = Range(workspace, "工作区留白", "功能区与窗口边缘之间的距离", 0, 40, 2, "DIP", value => _settings with { WorkspacePadding = value });
         _personalizationPage.Children.Add(PageStyles.Card(workspace));
         var interaction = Section("工作区交互", "调整组件和功能区的移动手感。");
@@ -274,6 +284,8 @@ internal sealed class SettingsWindow : ToolWindow
             _snapComponentsToGrid.IsChecked = settings.SnapComponentsToGrid;
             _padding.Value = settings.WorkspacePadding;
             _componentScale.Value = settings.ComponentScalePercent;
+            _componentPositionMode.SelectedIndex = (int)settings.ComponentPositionMode;
+            _componentOpacity.Value = settings.ComponentOpacityPercent;
             _hold.Value = settings.HoldDelayMilliseconds;
             _extent.Value = settings.SidebarExtent;
             _closeDelay.Value = settings.SidebarCloseDelayMilliseconds;

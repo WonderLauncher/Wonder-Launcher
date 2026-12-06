@@ -157,7 +157,7 @@ public sealed partial class WorkspaceView
         if (_libraryPreview != null)
         {
             ConfigureComponentPreview(_libraryPreview, target);
-            _libraryPreview.Opacity = allowed ? .85 : .55;
+            _libraryPreview.SetDragOpacity(allowed ? .85 : .55);
             _libraryPreview.Arrange(landing);
         }
         if (allowed) _landingOutline.Show(landing, LandingGeometry(item, target));

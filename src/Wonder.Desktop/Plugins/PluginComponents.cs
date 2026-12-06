@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Additional terms: see ADDITIONAL_TERMS.md in the repository root.
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -12,23 +13,104 @@ namespace Wonder.Desktop.Components;
 
 internal static class PluginComponents
 {
-    public static void Register(ComponentRegistry registry, PluginManager manager, Action openManager) =>
-        registry.Register(new(ComponentIds.Plugins, "插件", "管理本地插件、修改配置，并从在线仓库下载安装。", 14 * ComponentGrid.Unit, 7 * ComponentGrid.Unit),
+    public static void Register(ComponentRegistry registry, PluginManager manager, Action openManager)
+    {
+        registry.Register(new(ComponentIds.Plugins, "插件", "管理本地插件、修改配置，并从在线仓库下载安装。", ShortcutMetrics.Card.Width, ShortcutMetrics.Card.Height),
             _ => new Runtime(manager, openManager), Present, new("open"));
+        registry.RegisterVariant(ComponentIds.Plugins, ComponentVariant.Bar, ShortcutMetrics.Bar, PresentBar);
+        // Icon: utility shape, error badge matches the Bar's error state.
+        registry.RegisterVariant(ComponentIds.Plugins, ComponentVariant.Icon, ShortcutMetrics.Icon,
+            context => ComponentShortcuts.DrawnIconShortcut(context, "打开插件管理",
+                _ => ShortcutGlyph.Plugin, _ => context.Invoke("open"),
+                values => HasError(values) ? ShortcutStatus.Error : ShortcutStatus.None,
+                Help),
+            shape: ShortcutMetrics.UtilityShape);
+        registry.RegisterVariant(ComponentIds.Plugins, ComponentVariant.Compact, CompactEntry.Size, context =>
+            CompactEntry.Create(context, "打开插件管理",
+                values => HasError(values) ? "插件出错" : EnabledCount(values) > 0 ? $"插件 · {EnabledCount(values)}" : "插件",
+                _ => ShortcutGlyph.Plugin, _ => context.Invoke("open"),
+                values => HasError(values) ? ShortcutStatus.Error : ShortcutStatus.None, Help));
+    }
 
+    private static ComponentContent PresentBar(ComponentPresentationContext context) =>
+        ComponentContent.FeatureBar(context, "打开插件管理", ShortcutGlyph.Plugin,
+            values => HasError(values) ? "插件管理出错 · 点击查看" : Summary(values),
+            _ => context.Invoke("open"),
+            description: Help,
+            state: values => HasError(values) ? ShortcutStatus.Error : EnabledCount(values) > 0 ? ShortcutStatus.Active : ShortcutStatus.None,
+            stateWord: values => HasError(values) ? "错误" : EnabledCount(values) > 0 ? ShortcutText.Value(values, "enabled") : "");
+
+    private static bool HasError(IReadOnlyDictionary<string, string> values) => !string.IsNullOrWhiteSpace(ShortcutText.Value(values, "error"));
+
+    private static int EnabledCount(IReadOnlyDictionary<string, string> values) =>
+        int.TryParse(values.GetValueOrDefault("enabled-count"), out var count) ? count : 0;
+
+    private static string Summary(IReadOnlyDictionary<string, string> values) =>
+        values.GetValueOrDefault("count") is { Length: > 0 } count ? count : "0 个本地插件 · 0 个已启用";
+
+    private static string Help(IReadOnlyDictionary<string, string> values) =>
+        HasError(values) ? ShortcutText.Value(values, "error") : Summary(values);
+
+    /// <summary>
+    /// Plugin card: a 34-DIP glass glyph tile beside an eyebrow and the installed total, a hairline, then the
+    /// enabled count and the status line. A failure gets its own Error pill instead of mixing into the status text.
+    /// </summary>
     private static ComponentContent Present(ComponentPresentationContext context)
     {
-        var body = new StackPanel { Spacing = 6, VerticalAlignment = VerticalAlignment.Center };
-        body.Children.Add(new TextBlock { Text = "插件", FontSize = 14, FontWeight = FontWeight.SemiBold, Foreground = Palette.Accent });
-        var count = new TextBlock { Foreground = Palette.Text, FontSize = 12 };
-        var status = new TextBlock { Foreground = Palette.Muted, FontSize = 11, TextWrapping = TextWrapping.Wrap, MaxLines = 2 };
-        body.Children.Add(count);
-        body.Children.Add(status);
+        var tile = new Border { Width = 34, Height = 34, CornerRadius = new CornerRadius(9), BorderThickness = new Thickness(1),
+            VerticalAlignment = VerticalAlignment.Center };
+        var glyph = new ContentControl { Content = ComponentGlyphs.Create(ShortcutGlyph.Plugin, 18), IsHitTestVisible = false,
+            HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+            HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center };
+        tile.Child = glyph;
+        var eyebrow = new TextBlock { Text = "插件", FontSize = 8.5, LineHeight = 11, LetterSpacing = 1.0, MaxLines = 1 };
+        var total = new TextBlock { FontSize = 13, LineHeight = 17, FontWeight = FontWeight.SemiBold, MaxLines = 1,
+            TextTrimming = TextTrimming.CharacterEllipsis };
+        var heading = new StackPanel { Spacing = 1, VerticalAlignment = VerticalAlignment.Center, Children = { eyebrow, total } };
+        var pillDot = new Avalonia.Controls.Shapes.Ellipse { Width = 6, Height = 6, VerticalAlignment = VerticalAlignment.Center };
+        var pillWord = new TextBlock { Text = "错误", FontSize = 9.5, LineHeight = 12, MaxLines = 1, VerticalAlignment = VerticalAlignment.Center };
+        var pill = new Border { CornerRadius = new CornerRadius(8), Padding = new Thickness(8, 3, 9, 3), BorderThickness = new Thickness(1),
+            VerticalAlignment = VerticalAlignment.Top, IsVisible = false,
+            Child = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5, Children = { pillDot, pillWord } } };
+        var header = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,10,*,Auto") };
+        header.Children.Add(tile);
+        Grid.SetColumn(heading, 2); header.Children.Add(heading);
+        Grid.SetColumn(pill, 3); header.Children.Add(pill);
+        var hairline = new Border { Height = 1, Margin = new Thickness(0, 8, 0, 6), Opacity = .55, IsHitTestVisible = false };
+        var enabled = new TextBlock { FontSize = 11, LineHeight = 15, MaxLines = 1, TextTrimming = TextTrimming.CharacterEllipsis };
+        var status = new TextBlock { FontSize = 10.5, LineHeight = 14, TextWrapping = TextWrapping.Wrap, MaxLines = 2,
+            TextTrimming = TextTrimming.CharacterEllipsis };
+        var body = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { header, hairline, enabled, status } };
+        var theme = Palette.Root;
+        var failed = false;
+        var active = false;
+        void Paint()
+        {
+            var m = theme.Materials;
+            tile.Background = active ? m.ActiveGlassRim : m.GlassFace;
+            tile.BorderBrush = active ? theme.AccentLine : m.GlassRim;
+            glyph.Foreground = theme.Accent;
+            eyebrow.Foreground = theme.Muted;
+            total.Foreground = theme.Text;
+            hairline.Background = theme.AccentLine;
+            enabled.Foreground = theme.Text;
+            status.Foreground = theme.Muted;
+            pillDot.Fill = theme.Error;
+            pillWord.Foreground = theme.Error;
+            pill.BorderBrush = theme.Error;
+            pill.IsVisible = failed;
+        }
+        body.ResourcesChanged += (_, _) => { theme = WonderThemeResources.Find(body) ?? Palette.Root; Paint(); };
         return ComponentContent.ActionCard(context, body, "打开插件管理", "open", () =>
         {
-            count.Text = context.Get("count", "0 个本地插件 · 0 个已启用");
-            status.Text = context.Get("status", "本地管理与在线仓库");
-        });
+            var values = context.Values;
+            failed = HasError(values);
+            active = !failed && EnabledCount(values) > 0;
+            total.Text = context.Get("total", "0 个本地插件");
+            enabled.Text = context.Get("enabled", "0 个已启用");
+            status.Text = failed ? "插件管理出错 · 点击查看" : context.Get("status", "本地管理与在线仓库");
+            Paint();
+        }, description: () => Help(context.Values));
     }
 
     private sealed class Runtime(PluginManager manager, Action openManager) : IComponentRuntime
@@ -39,7 +121,11 @@ internal static class PluginComponents
         public IReadOnlyDictionary<string, string> Values => new Dictionary<string, string>
         {
             ["count"] = $"{manager.Plugins.Count} 个本地插件 · {manager.Plugins.Count(plugin => plugin.Enabled)} 个已启用",
-            ["status"] = manager.Error ?? "本地管理与在线仓库"
+            ["total"] = $"{manager.Plugins.Count} 个本地插件",
+            ["enabled"] = $"{manager.Plugins.Count(plugin => plugin.Enabled)} 个已启用",
+            ["enabled-count"] = manager.Plugins.Count(plugin => plugin.Enabled).ToString(System.Globalization.CultureInfo.InvariantCulture),
+            ["status"] = manager.Error ?? "本地管理与在线仓库",
+            ["error"] = manager.Error ?? ""
         };
         public void Resume()
         {

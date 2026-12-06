@@ -39,14 +39,14 @@ public sealed class WorkspaceStore
                 throw Invalid("文件超过 2 MiB 限制。");
             var json = JsonNode.Parse(stream, documentOptions: new JsonDocumentOptions { MaxDepth = 64, AllowDuplicateProperties = false }) as JsonObject
                 ?? throw Invalid("内容为空。");
-            if (json["version"] is not JsonValue versionValue || !versionValue.TryGetValue<int>(out var version) || version is not (1 or 2 or 3 or 4))
+            if (json["version"] is not JsonValue versionValue || !versionValue.TryGetValue<int>(out var version) || version is < 1 or > 6)
                 throw Invalid("不支持此文件版本。");
             if (version is 1 or 2)
                 MigrateLegacyComponents(json);
             var document = json.Deserialize<WorkspaceDocument>(JsonOptions) ?? throw Invalid("内容为空。");
             Validate(document);
-            if (version < 4 && document.StorageVersion == 4)
-                throw Invalid("快捷方式形态需要工作区版本 4。");
+            if (document.StorageVersion > Math.Max(version, 3))
+                throw Invalid("此文件版本不支持其中的快捷方式属性。");
             if (version is 1 or 2)
             {
                 document.Library.RemoveAll(item => IsPreviewSample(item.DefinitionId));
@@ -152,7 +152,9 @@ public sealed class WorkspaceStore
                 Components = node.Area.Components.Select(item => new ComponentItem
                 {
                     Id = Id(item.Id), DefinitionId = item.DefinitionId, ApplicationId = applicationId is null ? item.ApplicationId : applicationId(item),
-                    X = item.X, Y = item.Y, RequestedVariant = item.RequestedVariant
+                    X = item.X, Y = item.Y, RequestedVariant = item.RequestedVariant,
+                    BorderPosition = item.BorderPosition, OpacityPercent = item.OpacityPercent,
+                    PanelLayout = item.PanelLayout is null ? null : new(item.PanelLayout, StringComparer.Ordinal)
                 }).ToList()
             }
         };
@@ -173,7 +175,7 @@ public sealed class WorkspaceStore
 
     internal static void Validate(WorkspaceDocument document, bool validateApplicationState = true)
     {
-        if (document.Version is not (1 or 2 or 3 or 4))
+        if (document.Version is < 1 or > 6)
             throw Invalid("不支持此文件版本。");
 
         var identities = new HashSet<string>(StringComparer.Ordinal);
@@ -185,7 +187,8 @@ public sealed class WorkspaceStore
             throw Invalid("组件库无效或应用数量超出限制。");
         foreach (var application in document.Library)
         {
-            if (application is null || application.ApplicationId is not null || application.RequestedVariant.HasValue || !ReferenceEquals(application.Application, application) ||
+            if (application is null || application.ApplicationId is not null || application.RequestedVariant.HasValue ||
+                application.HasPresentationProperties || !ReferenceEquals(application.Application, application) ||
                 !ComponentIds.IsValid(application.DefinitionId) || (validateApplicationState && !application.IsStateValid()) ||
                 !ValidPosition(application.X, document.Version) || !ValidPosition(application.Y, document.Version))
                 throw Invalid("组件库应用的种类、坐标或引用无效。");
@@ -242,6 +245,13 @@ public sealed class WorkspaceStore
                     (component.RequestedVariant is { } variant && !Enum.IsDefined(variant)) ||
                     !ValidPosition(component.X, document.Version) || !ValidPosition(component.Y, document.Version))
                     throw Invalid("组件种类或坐标无效。");
+                if (component.OpacityPercent is < 0 or > 100 ||
+                    component.BorderPosition is { } border && (!IsFraction(border.X) || !IsFraction(border.Y)))
+                    throw Invalid("组件不透明度或边框比例坐标无效。");
+                if (component.PanelLayout is { } layout && (layout.Count is < 1 or > 64 || layout.Any(pair =>
+                    pair.Key.Length is < 1 or > 40 || pair.Key.Any(character => !char.IsAsciiLetterOrDigit(character) && character != '-') ||
+                    !IsFraction(pair.Value.X) || !IsFraction(pair.Value.Y))))
+                    throw Invalid("面板控件的布局无效。");
                 if (component.ApplicationId is not null &&
                     (!applications.TryGetValue(component.ApplicationId, out var application) || application.DefinitionId != component.DefinitionId))
                     throw Invalid("快捷方式引用了不存在或不匹配的应用。");
@@ -251,6 +261,8 @@ public sealed class WorkspaceStore
 
     private static bool ValidPosition(double value, int version) =>
         double.IsFinite(value) && value >= (version == 1 ? 0 : -1_000_000) && value <= 1_000_000;
+
+    private static bool IsFraction(double value) => double.IsFinite(value) && value is >= 0 and <= 1;
     // Numeric kinds only belong to the early Wonder previews. Transform their schema before
     // normal validation, then remove samples only after references and layout have passed it.
     private static void MigrateLegacyComponents(JsonObject document)

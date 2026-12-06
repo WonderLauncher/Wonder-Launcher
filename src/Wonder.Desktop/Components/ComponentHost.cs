@@ -17,12 +17,16 @@ internal sealed class ComponentHost : IDisposable
     private readonly Action _stateChanged;
     private bool _disposed;
     public ComponentRegistry Registry { get; }
+    /// <summary>The launcher data directory when the host was given one; shortcut appearance files live below it.</summary>
+    internal string? DataDirectory { get; }
     public event EventHandler? Changed;
     internal event Action<string, string>? ActionInvoked;
+    internal void NotifyLayoutChanged() => _stateChanged();
 
     public ComponentHost(Action openSettings, Action stateChanged, string? dataDirectory = null, ComponentRegistry? registry = null)
     {
         _stateChanged = stateChanged;
+        DataDirectory = dataDirectory;
         Registry = registry ?? BuiltInComponents.CreateRegistry(openSettings, dataDirectory ?? AppContext.BaseDirectory);
     }
 

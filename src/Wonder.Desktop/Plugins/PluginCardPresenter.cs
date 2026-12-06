@@ -223,11 +223,11 @@ internal static class PluginCardPresenter
         }
         var border = new Border
         {
-            Background = new SolidColorBrush(Color.Parse(style.Background), style.BackgroundOpacity),
             BorderBrush = Brush.Parse(style.Border), BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(style.CornerRadius), Padding = new Thickness(style.Padding),
             ClipToBounds = true, Child = body
         };
+        Wonder.UI.Avalonia.ShortcutBackground.Set(border, new SolidColorBrush(Color.Parse(style.Background), style.BackgroundOpacity));
         AutomationProperties.SetName(border, context.Definition.Title);
         void Refresh()
         {

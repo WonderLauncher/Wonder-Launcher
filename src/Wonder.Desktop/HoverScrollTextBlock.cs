@@ -19,11 +19,11 @@ internal sealed class HoverScrollTextBlock : TextBlock
     private InputElement? _hoverTarget;
     private TextLayout? _fullText;
     private DispatcherTimer? _timer;
-    private double _hoverStarted;
+    private double? _hoverStarted;
     private IDisposable? _overflowTip;
     private double _overflow, _offset;
 
-    internal InputElement? HoverTarget { get; init; }
+    internal InputElement? HoverTarget { get; set; }
 
     public HoverScrollTextBlock()
     {
@@ -58,14 +58,14 @@ internal sealed class HoverScrollTextBlock : TextBlock
 
     protected override void OnMeasureInvalidated()
     {
-        ResetScroll();
+        ResetScroll(keepPosition: true);
         base.OnMeasureInvalidated();
     }
 
     protected override Size ArrangeOverride(Size finalSize)
     {
         var size = base.ArrangeOverride(finalSize);
-        if (size.Width != Bounds.Width) ResetScroll();
+        if (size.Width != Bounds.Width) ResetScroll(keepPosition: true);
         StartScroll(size.Width);
         return size;
     }
@@ -100,9 +100,11 @@ internal sealed class HoverScrollTextBlock : TextBlock
         if (_overflow <= .5)
         {
             layout.Dispose();
+            ResetScroll();
             return;
         }
 
+        _offset = Math.Min(_offset, _overflow);
         _fullText = layout;
         WonderMotion.Changed += UpdatePlayback;
         UpdatePlayback();
@@ -113,6 +115,7 @@ internal sealed class HoverScrollTextBlock : TextBlock
         if (!WonderMotion.DecorationsEnabled)
         {
             _timer?.Stop();
+            _hoverStarted = null;
             _offset = 0;
             if (ToolTip.GetTip(this) is null)
                 _overflowTip = SetValue(ToolTip.TipProperty, Text, BindingPriority.StyleTrigger);
@@ -122,32 +125,33 @@ internal sealed class HoverScrollTextBlock : TextBlock
 
         _overflowTip?.Dispose();
         _overflowTip = null;
+        if (_offset > 0) InvalidateVisual();
         if (_timer?.IsEnabled == true || _offset >= _overflow) return;
         if (_timer is null)
         {
             _timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(16) };
             _timer.Tick += (_, _) => AdvanceScroll();
         }
-        _hoverStarted = WonderMotion.Now;
+        _hoverStarted ??= WonderMotion.Now;
         _timer.Start();
     }
 
     private void AdvanceScroll()
     {
-        if (!IsEffectivelyVisible)
+        if (!IsEffectivelyVisible || _hoverStarted is not { } started)
         {
             ResetScroll();
             return;
         }
 
-        var elapsed = (WonderMotion.Now - _hoverStarted) / 1000 - HoverDelaySeconds;
+        var elapsed = (WonderMotion.Now - started) / 1000 - HoverDelaySeconds;
         if (elapsed <= 0) return;
         _offset = Math.Min(elapsed * ScrollSpeed, _overflow);
         InvalidateVisual();
         if (_offset >= _overflow) _timer?.Stop();
     }
 
-    private void ResetScroll()
+    private void ResetScroll(bool keepPosition = false)
     {
         if (_fullText is not null) WonderMotion.Changed -= UpdatePlayback;
         _overflowTip?.Dispose();
@@ -155,6 +159,8 @@ internal sealed class HoverScrollTextBlock : TextBlock
         _timer?.Stop();
         _fullText?.Dispose();
         _fullText = null;
+        if (keepPosition) return;
+        _hoverStarted = null;
         if (_offset == 0) return;
         _offset = 0;
         InvalidateVisual();

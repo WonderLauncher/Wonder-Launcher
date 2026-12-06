@@ -79,7 +79,16 @@ public sealed partial class MainWindow
     internal WorkspacePresetAppearance? GetPresetAppearance(WorkspaceView view) =>
         view == _workspace && !_settingsLoadFailed ? new(_settings.Theme, _settings.Accent, _settings.InterfaceStyle) : null;
 
-    internal string? ApplyPresetAppearance(WorkspaceView view, WorkspacePresetAppearance appearance)
+    internal LauncherSettings? GetDesktopPersonalization(WorkspaceView view) =>
+        view == _workspace && !_settingsLoadFailed ? _settings : null;
+
+    internal string? ApplyPresetAppearance(WorkspaceView view, WorkspacePresetAppearance appearance) =>
+        ApplyPresetSettings(view, appearance.ApplyTo);
+
+    internal string? ApplyDesktopPersonalization(WorkspaceView view, IReadOnlyDictionary<string, System.Text.Json.JsonElement> values) =>
+        ApplyPresetSettings(view, current => DesktopPersonalization.Apply(current, values));
+
+    private string? ApplyPresetSettings(WorkspaceView view, Func<LauncherSettings, LauncherSettings> change)
     {
         if (GetPresetAppearance(view) is null) return "当前无法安全写入外观设置，可以单独应用布局。";
         var stored = ReadStoredSettings();
@@ -92,7 +101,7 @@ public sealed partial class MainWindow
         var hasUnsavedChanges = _settings != _lastStoredSettings;
         if (hasUnsavedChanges && stored != _lastStoredSettings && stored != _settings)
             return "本机有尚未保存的设置，磁盘设置也已更改。外观未应用。可以取消勾选外观后单独应用布局。";
-        var candidate = appearance.ApplyTo(hasUnsavedChanges ? _settings : stored);
+        var candidate = change(hasUnsavedChanges ? _settings : stored);
         if (!SaveSettings(candidate)) return "外观未应用。可以取消勾选外观后单独应用布局。\n" + _settingsError;
         _settings = candidate;
         _settingsWindow?.SetValues(candidate);
