@@ -1,60 +1,59 @@
 # 奇想启动器 · Wonder Launcher
 
-Wonder 是一款面向 Minecraft Java 版的独立桌面启动器。你可以把常用实例、启动按钮、日志和便笺摆在同一个工作区，也可以单独打开组件库，临时使用其中的工具。
+**简体中文** · [English](README.en.md)
 
-当前版本为 **0.8.0 开发预览**。[下载发行文件](https://github.com/WonderLauncher/Wonder-Launcher/releases) · [第一次启动游戏](Wonder.md) · [按主题查找帮助](Guides/README.md)
+Wonder 是一款面向 Minecraft Java 版的独立桌面启动器。你可以把常玩的实例、启动按钮、日志和便笺摆在同一张桌面上，也可以从组件库单独打开这些工具。
 
-## 下载哪个文件
+最新公开发行是 **0.9.2 开发预览**。发行页提供 Windows 和 Linux 的 x64 下载、SHA-256 校验清单与对应源码。macOS 可以从源码构建并在本机签名。[下载与更新说明][release] · [第一次启动][first-run] · [使用指南][guides] · [组织首页与截图][organization]
 
-| 使用环境 | 标准版 | 轻量版 |
+## 下载哪个版本
+
+| 平台 | 便携版（自带 .NET） | 标准轻量版（按需安装 .NET） |
 | --- | --- | --- |
-| Windows x64 | 下载并运行 `Wonder-0.8.0-win-x64.exe` | 解压 `Wonder-0.8.0-win-x64-lightweight.zip`，运行 `Wonder.cmd` |
-| Linux x64 | 下载 `Wonder-0.8.0-linux-x64`，赋予执行权限后运行 | 解压 `Wonder-0.8.0-linux-x64-lightweight.tar.gz`，在解压目录运行 `./Wonder.sh` |
-| macOS Intel / Apple Silicon | 从源码构建对应架构的 `.app`，在 Mac 上完成本地签名后试用 | — |
+| Windows x64 | [下载 EXE][win-portable] | [下载轻量 EXE][win-light] |
+| Linux x64 | [下载程序][linux-portable] | [下载轻量程序][linux-light] |
 
-标准版自带 .NET 运行时。轻量版保留相同的启动器功能，启动脚本会查找可用运行时，缺少时会先征求同意，再联网下载。Linux 需要图形桌面，保存账户还需要已解锁的系统密钥环。macOS 目前提供本地试用构建。各平台的启动命令和依赖见[原生发行说明](Guides/32-native-cross-platform.md)、[Linux 帮助](Guides/31-linux-trial.md)和[轻量版帮助](Guides/37-lightweight-distribution.md)。
+便携版已封装 .NET。标准轻量版在缺少兼容 .NET 10 x64 时从微软下载运行库并校验。Linux 上请先赋予程序执行权限。打开 **设置 → 启动器设置 → 启动器更新** 可检查新版，标准轻量版还可以开启自动更新。[发行版使用手册][first-run]
 
-首次打开 Wonder，点击左上角 **WONDER → 组件库**。从「下载」安装游戏，或从「实例管理」添加已有游戏目录。接着在「账户管理」选择身份，点击「启动游戏」。[完整启动步骤与常见问题](Wonder.md)
+## 发行版特色
 
-## 在工作区里做什么
+- 在桌面上拖动和排列快捷方式，拆分功能区或将其收成侧栏。可以编辑面板控件的位置、设置背景，按需导出桌面布局与个性化设置。[桌面使用指南][workspace]
+- 安装游戏与加载器，或登记已有实例。启动前默认检查游戏文件，发现缺失或损坏会询问是否修复。可以按实例调整 Java、内存和游戏目录。[实例与启动][instances]
+- 按类型和游戏版本查找模组、整合包、资源包、光影包和数据包。导出整合包时，可以勾选随包分发的文件。[下载与整合包][downloads]
+- 支持微软、离线和第三方 Yggdrasil 账户。微软登录检查游戏权限。[账户与认证][accounts]
 
-- **布置自己的桌面。** 拆分功能区，把工具拖到手边，把暂时不用的区域收成侧栏。0.8.0 的「界面风格」提供默认的**磨砂玻璃**和**扁平纯色**，两种都可搭配明暗主题和强调色。[工作区操作](Guides/13-wonder-ui-foundation.md) · [外观设置](Guides/14-settings-component.md)
-- **管理实例和资源。** 登记已有目录、安装游戏和加载器，为实例单独指定 Java、内存和游戏目录。在实例详情中管理模组、资源包、光影、存档和截图。[实例与启动](Guides/18-instance-management-and-launch.md) · [下载中心](Guides/33-download-center.md)
-- **选择游戏身份。** 账户中心支持微软、离线和第三方 Yggdrasil 账户。微软登录检查游戏权限，第三方身份由所选服务验证，离线身份用于本地启动。[账户与认证](Guides/26-account-management.md) · [隐私说明](PRIVACY.md)
-
-更新前先退出 Wonder，保留应用旁的 `WonderData/`。这里保存布局、设置、账户和实例登记。实际游戏和存档位于各实例的游戏目录，备份时也要包含这些目录。[便携数据与迁移](Guides/15-portable-data-and-motion.md)
+更新程序后，Wonder 继续使用应用旁的 `WonderData/`。游戏和存档位于各实例的游戏目录。[便携数据与迁移][data]
 
 ## 从源码构建
 
-在源码根目录使用 .NET 10 SDK 构建并运行桌面应用。
+本仓库提供桌面启动器源码。构建某个发行版本时，请使用发行页上的对应源码或标签。
+
+在源码根目录用 .NET 10 SDK 构建并运行。
 
 ```powershell
 dotnet build Wonder.slnx -c Release
 dotnet run --project src/Wonder.Desktop/Wonder.Desktop.csproj
 ```
 
-### 三端原生发行
-
-发布需要 PowerShell 7.4 或更高版本。以下命令生成 Windows x64 标准版。
-
-```powershell
-pwsh -File packaging/Wonder.Publish.ps1 -Runtime win-x64
-```
-
-其他目标使用 `linux-x64`、`osx-x64` 或 `osx-arm64`。省略 `-Runtime` 可一次构建四个目标。脚本会在 `artifacts/` 生成应用产物、该版本的源码包和 SHA-256 校验清单。Windows 本地发行目录为 `artifacts/Wonder-win-x64/`，macOS 两种架构的目录中各有一份 `Wonder Launcher.app`。[各平台的构建、签名与试用](Guides/32-native-cross-platform.md)
-
-### 标准版与轻量版一并发布
-
-在 PowerShell 中运行以下命令，让 Windows 和 Linux 的两种发行包使用同一份源码快照。
-
-```powershell
-& ./packaging/Wonder.Publish.ps1 -Runtime @('win-x64','linux-x64') -IncludeLightweight
-```
-
-对应的源码包为 `Wonder-0.8.0-source.tar.gz`，校验清单为 `Wonder-0.8.0-SHA256SUMS`。已有源码包时，也可以用 `packaging/Wonder.PublishLightweight.ps1` 单独重建轻量版。[轻量版构建与校验](Guides/37-lightweight-distribution.md)
+使用 PowerShell 7.4 或更新版本发布便携版。例如，`pwsh -File packaging/Wonder.Publish.ps1 -Runtime win-x64` 可生成 Windows x64 应用，保存在 `artifacts/Wonder-win-x64/`。其他目标为 `linux-x64`、`osx-x64` 和 `osx-arm64`。[平台构建与签名][platform]
 
 ## 许可与联系
 
-Wonder 的原创代码和文档采用 GPL-3.0-only，附有 GPLv3 第 7(b)、7(c)、7(e) 条允许的署名、修改标识和商标条款。允许合规商业使用。分发程序时，须按许可提供该版本的对应源码，并保留适用的项目及第三方声明。Wonder 由社区独立开发，与 Mojang、Microsoft 无官方隶属或背书关系。[许可全文](LICENSE) · [中文分发说明](LICENSE.zh-CN.md) · [附加条款](ADDITIONAL_TERMS.md) · [品牌政策](BRANDING.md) · [第三方声明](THIRD-PARTY-NOTICES.md)
+Wonder 独立开发，与 Mojang、Microsoft 无官方隶属关系。原创代码和文档采用 **GPL-3.0-only**，附 GPLv3 第 7(b)、7(c)、7(e) 条允许的署名、修改标识和商标条款。允许合规商业使用。分发时须提供对应源码，并保留适用的项目和第三方声明。[许可](LICENSE) · [中文分发说明](LICENSE.zh-CN.md) · [附加条款](ADDITIONAL_TERMS.md) · [品牌政策](BRANDING.md) · [第三方声明](THIRD-PARTY-NOTICES.md)
 
-维护者为 TouristH。一般问题和改进建议可提交到 Issues，涉及账户或安全的问题请通过邮箱联系。[GitHub 组织主页](https://github.com/WonderLauncher) · [项目 Issues](https://github.com/WonderLauncher/Wonder-Launcher/issues) · [贡献指南](CONTRIBUTING.md) · [联系维护者](mailto:radiafidw@gmail.com)
+维护者 TouristH · [贡献指南](CONTRIBUTING.md) · [问题反馈](https://github.com/WonderLauncher/Wonder-Launcher/issues) · [邮件联系](mailto:radiafidw@gmail.com)
+
+[release]: https://github.com/WonderLauncher/Wonder-Launcher/releases/tag/v0.9.2
+[first-run]: https://github.com/WonderLauncher/Wonder-Launcher/blob/v0.9.2/Wonder.md
+[guides]: https://github.com/WonderLauncher/Wonder-Launcher/blob/v0.9.2/Guides/README.md
+[organization]: https://github.com/WonderLauncher
+[win-portable]: https://github.com/WonderLauncher/Wonder-Launcher/releases/download/v0.9.2/Wonder-0.9.2-win-x64.exe
+[win-light]: https://github.com/WonderLauncher/Wonder-Launcher/releases/download/v0.9.2/Wonder-0.9.2-win-x64-lightweight.exe
+[linux-portable]: https://github.com/WonderLauncher/Wonder-Launcher/releases/download/v0.9.2/Wonder-0.9.2-linux-x64
+[linux-light]: https://github.com/WonderLauncher/Wonder-Launcher/releases/download/v0.9.2/Wonder-0.9.2-linux-x64-lightweight
+[workspace]: https://github.com/WonderLauncher/Wonder-Launcher/blob/v0.9.2/Guides/13-wonder-ui-foundation.md
+[instances]: https://github.com/WonderLauncher/Wonder-Launcher/blob/v0.9.2/Guides/18-instance-management-and-launch.md
+[downloads]: https://github.com/WonderLauncher/Wonder-Launcher/blob/v0.9.2/Guides/33-download-center.md
+[accounts]: https://github.com/WonderLauncher/Wonder-Launcher/blob/v0.9.2/Guides/26-account-management.md
+[data]: https://github.com/WonderLauncher/Wonder-Launcher/blob/v0.9.2/Guides/15-portable-data-and-motion.md
+[platform]: Guides/32-native-cross-platform.md
