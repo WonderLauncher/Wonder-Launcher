@@ -50,12 +50,13 @@ public sealed partial class MainWindow : Window
             : "Microsoft YaHei UI,Microsoft YaHei,Segoe UI,sans-serif");
         WonderMark.ApplyIcon(this);
         _workspacePath = workspacePath ?? LauncherDataPaths.WorkspacePath;
+        var dataDirectory = System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(_workspacePath))!;
         _store = new WorkspaceStore(_workspacePath);
-        _settingsPath = settingsPath ?? (workspacePath is null ? LauncherDataPaths.SettingsPath : System.IO.Path.Combine(System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(_workspacePath))!, "settings.json"));
+        _settingsPath = settingsPath ?? (workspacePath is null ? LauncherDataPaths.SettingsPath : System.IO.Path.Combine(dataDirectory, "settings.json"));
         _settingsStore = new LauncherSettingsStore(_settingsPath);
         try
         {
-            System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(_workspacePath))!);
+            System.IO.Directory.CreateDirectory(dataDirectory);
             System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(_settingsPath))!);
             if (workspacePath is null) EnsurePluginDirectory();
         }
@@ -66,7 +67,8 @@ public sealed partial class MainWindow : Window
             _loadFailed = true;
         }
         WorkspaceDocument document;
-        try { document = _store.Load(); }
+        var newDefaultHome = false;
+        try { document = workspacePath is null ? _store.Load(CreateDefaultHome) : _store.Load(); }
         catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException or System.Text.Json.JsonException or InvalidDataException or ArgumentException)
         {
             LauncherDiagnostics.Warn("ReadWorkspace", ex);
@@ -75,7 +77,6 @@ public sealed partial class MainWindow : Window
             _loadFailed = true;
         }
         document.EnsureLibrary();
-        var dataDirectory = System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(_workspacePath))!;
         var accountStore = AccountStoreFactory.Create(dataDirectory);
         _accounts = new AccountService(accountStore, new MicrosoftAuthenticator(), new YggdrasilAuthenticator(),
             new AuthenticationServerDirectory(), new AuthenticationAdapterProvider(System.IO.Path.Combine(dataDirectory, "cache", "authentication")), loadImmediately: false);
@@ -95,6 +96,8 @@ public sealed partial class MainWindow : Window
             await _instances.ReloadAsync();
             if (IsVisible && !_waitingToClose && !_workspaceStorageClosed) await _instances.ReadRegisteredDirectoriesAsync();
         }, () => _workspaceStorageClosed);
+        InitializeTelemetry(dataDirectory, workspacePath is null);
+        InitializeLauncherUpdates(dataDirectory, workspacePath is null);
         var registry = BuiltInComponents.CreateRegistry(() => _workspace!.OpenSettings(), dataDirectory);
         GameComponents.Register(registry, _instances, OpenInstanceManager, _accounts, BrowseInstanceResources);
         AccountComponents.Register(registry, _accounts, OpenAccountManager, _instances);
@@ -176,9 +179,25 @@ public sealed partial class MainWindow : Window
         Grid.SetRow(_workspace, 1);
         layout.Children.Add(_workspace);
         Content = new Border { BorderBrush = Palette.Line, BorderThickness = new Thickness(1), Child = layout };
-        InitializeSettings();
+        InitializeSettings(newDefaultHome);
+        if (newDefaultHome) WorkspaceChanged(_workspace, EventArgs.Empty);
         UpdateStorageStatus();
         Opened += PlayDesktopEntrance;
+
+        WorkspaceDocument CreateDefaultHome()
+        {
+            var home = DefaultHomePreset.CreateWorkspace();
+            if (!_loadFailed)
+            {
+                try { DefaultHomePreset.Package.InstallBackgrounds(home, dataDirectory); }
+                catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+                {
+                    LauncherDiagnostics.Warn("InstallDefaultHomeBackground", error);
+                }
+            }
+            newDefaultHome = true;
+            return home;
+        }
     }
 
     /// <summary>

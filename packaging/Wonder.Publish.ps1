@@ -58,6 +58,7 @@ try {
         $publish = if ($macOS) { Join-Path $app 'Wonder Launcher.app/Contents/MacOS' } else { $app }
         New-Item -ItemType Directory -Path $publish -Force | Out-Null
         dotnet publish (Join-Path $source 'src/Wonder.Desktop/Wonder.Desktop.csproj') -c Release -r $targetRuntime --self-contained true `
+            -p:WonderDistribution=portable `
             -p:RuntimeFrameworkVersion=10.0.15 `
             -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:PublishTrimmed=false `
             -p:DebugType=None -p:DebugSymbols=false --artifacts-path (Join-Path $stage "build-$targetRuntime") -o $publish --nologo

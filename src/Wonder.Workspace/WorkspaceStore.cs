@@ -30,7 +30,9 @@ public sealed class WorkspaceStore
         this.files = files;
     }
 
-    public WorkspaceDocument Load()
+    public WorkspaceDocument Load() => Load(WorkspaceDocument.CreateDefault);
+
+    public WorkspaceDocument Load(Func<WorkspaceDocument> createDefault)
     {
         try
         {
@@ -56,8 +58,8 @@ public sealed class WorkspaceStore
             document.EnsureLibrary();
             return document;
         }
-        catch (FileNotFoundException) { return WorkspaceDocument.CreateDefault(); }
-        catch (DirectoryNotFoundException) { return WorkspaceDocument.CreateDefault(); }
+        catch (FileNotFoundException) { return createDefault(); }
+        catch (DirectoryNotFoundException) { return createDefault(); }
         catch (JsonException error) { throw new InvalidDataException("工作区文件格式无效，原文件已保留。", error); }
     }
 

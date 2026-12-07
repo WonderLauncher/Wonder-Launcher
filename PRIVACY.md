@@ -1,8 +1,8 @@
 # 隐私说明 / Privacy statement
 
-适用于 Wonder Launcher 0.9.1，更新于 2026-12-07。维护者为 TouristH。关于个人数据或凭据的问题，请通过邮件联系。[维护者](https://github.com/TouristH) · [radiafidw@gmail.com](mailto:radiafidw@gmail.com)
+适用于 Wonder Launcher 0.9.2，更新于 2026-12-07。维护者为 TouristH。关于个人数据或凭据的问题，请通过邮件联系。[维护者](https://github.com/TouristH) · [radiafidw@gmail.com](mailto:radiafidw@gmail.com)
 
-Wonder 将设置、工作区与账户库保存在本机。项目没有自建云账户、同步服务或遥测上传。登录、下载、查看外观及使用在线插件仓库会访问相应服务，接收方和发送内容见下文。
+Wonder 将设置、工作区与账户库保存在本机。登录、下载、查看外观及使用在线插件仓库会访问相应服务。手动反馈和经你同意的遥测由 Sentry 接收。
 
 ## 本机保存什么
 
@@ -11,6 +11,8 @@ Windows 和 Linux 的 `WonderData/` 位于可执行文件旁，macOS 的位于 `
 | 文件或位置 | 内容和用途 |
 | --- | --- |
 | `settings.json`、`workspace.json` | 主题、个性化、交互设置，以及功能区、组件快捷方式、便笺等工作区状态。面板背景图另存于 `appearance/shortcuts/`。导出 `.wonderdesktop` 时，勾选的背景图、布局和个性化选项会随文件分享。便笺正文、登录凭据和应用私有状态留在本机。 |
+| `telemetry.json` | 遥测开关、用于显示提示的累计前台使用时间，以及是否已展示反馈页。这些设置随本地数据目录保存。 |
+| `launcher-updates/` | 标准轻量版的自动更新选择与最近一次安装结果。 |
 | `instances.json` | 用户登记的游戏路径、启动参数、所选实例及离线用户名。 |
 | 实例内的 `.minecraft/wonder.instance.json` | Wonder 创建署名、实例身份和启动参数。实例内部路径使用相对位置，文件不含账户令牌。 |
 | `downloads.json` | 下载任务、资源元数据、安装目标和恢复状态，不含账户凭据。Java、游戏文件、资源及未完成的下载片段保存在所选安装或下载目录附近。 |
@@ -68,6 +70,8 @@ CurseForge 入口暂时隐藏。继续旧任务时，API 密钥只随 API 请求
 
 **轻量版运行库**。打开轻量版时，若当前用户和系统中都找不到兼容的 .NET 10 x64，入口会自动连接 `builds.dotnet.microsoft.com` 下载微软 .NET Runtime 10.0.15，核对官方 SHA-512 后安装到当前用户目录。微软或 CDN 可以收到来源 IP 与文件请求。下载请求不携带 Minecraft 账户令牌或 `WonderData/` 内容。已有兼容运行库时直接复用。[安装、重试及移除](Guides/37-lightweight-distribution.md)
 
+**启动器更新**。手动检查更新，或开启标准轻量版的自动更新后启动时，Wonder 会请求官方 GitHub Releases。GitHub 和其文件 CDN 可见来源 IP 和请求的文件。请求包含 Wonder 版本，用于识别客户端，不附账户凭据或本地数据。[更新操作](Guides/14-settings-component.md#更新启动器)
+
 **插件仓库**。刷新时，Wonder 请求所选 HTTPS 索引，默认索引托管于 GitHub。安装时连接索引指定的 HTTPS 文件地址。这些服务可见来源 IP 与文件路径，请求不携带 Wonder 账户凭据。
 
 **插件权限**。首次启用前，Wonder 在本地读取插件及附带程序集的元数据，列出检测到的敏感 API 引用和无法完整分析的部分。扫描既不执行插件，也不上传文件。你同意后，插件在启动器进程内以当前系统用户权限运行。文件变更需要再次确认。扫描结果、作者说明和人工验证供你判断，实际运行权限仍为当前用户权限。插件配置写入本地 JSON，各插件可自行联网并保存数据。
@@ -75,6 +79,12 @@ CurseForge 入口暂时隐藏。继续旧任务时，API 密钥只随 API 请求
 **启动器交互观察**。启用的插件可读取主窗口、组件库、所属窗口和弹出层的内存快照。可见信息包括光标坐标与停留时长、最近五次点击、最近 64 条近期交互、所选实例 ID 与名称、UTC 和单调时钟。交互摘要可包括滚动、拖放、窗口菜单、组件动作及发生过文字输入的标记。快照排除其他程序活动、键盘正文、密码、令牌及组件动作参数正文。指针离开可观测区域或窗口失活后，宿主停止提供位置。
 
 **插件保存的数据**。各插件可在自己的 `WonderData/plugin-data/<id>/` 中保存配置、进度或其他记录。具体内容由插件作者决定。停用或卸载插件后，独立数据目录仍会保留。
+
+## 反馈与遥测
+
+累积约 30 分钟的启动器前台使用时间后，Wonder 会打开一次「反馈与遥测」。遥测默认关闭，可以在「设置 → 启动器设置」随时开启或关闭。启用后，Wonder 向 Sentry 发送启动器版本、系统类型、事件时间，以及打开启动器、创建游戏进程和游戏失败的事件。事件使用各自的随机标识，传输项省略账号、实例标识、文件路径、日志和凭据。Sentry 在接收 HTTPS 请求时仍可看到来源 IP。[Sentry 隐私说明](https://sentry.io/privacy/)
+
+点击「发送反馈」才会提交你在反馈框中填写的文字、启动器版本和提交时间。反馈可以在遥测关闭时单独发送，请勿填写密码、令牌或其他敏感信息。维护者在 Sentry 处理反馈，并可接收新反馈的邮件通知。
 
 ## 诊断与分享
 
@@ -94,7 +104,9 @@ CurseForge 入口暂时隐藏。继续旧任务时，API 密钥只随 API 请求
 
 ## English summary
 
-Wonder 0.9.1 stores settings, workspace data and encrypted accounts in `WonderData/` beside the executable or the macOS app bundle. There is no project telemetry, cloud account service or automatic log upload. Windows uses CurrentUser DPAPI. Linux and macOS use AES-GCM with keys held by Secret Service and Keychain, respectively. An unavailable key store blocks account access. Copying the directory leaves system keys behind. Removing it also leaves the system key entry in place.
+Wonder 0.9.2 stores settings, workspace data and encrypted accounts in `WonderData/` beside the executable or the macOS app bundle. Windows uses CurrentUser DPAPI. Linux and macOS use AES-GCM with keys held by Secret Service and Keychain, respectively. An unavailable key store blocks account access. Copying the directory leaves system keys behind. Removing it also leaves the system key entry in place.
+
+Sentry receives optional telemetry after you enable it in Launcher Settings. Events contain the launcher version, OS family, timestamp and whether Wonder opened, started a Minecraft process or saw a game failure. The feedback form sends the text you choose to submit along with the launcher version and timestamp. The service also receives ordinary request metadata such as the source IP. The feedback prompt appears once after about 30 minutes of foreground use, measured locally.
 
 Microsoft device-code login uses the built-in public client ID. Enter your password and multifactor credentials on Microsoft's website. Yggdrasil discovery sends no credentials and asks you to confirm the HTTPS endpoint. Only that service receives its password, which Wonder does not store. Manual profile refresh validates the service's access token and client token, rotating only after an explicit invalid-token response. Online launch refreshes the selected session and stops on failure. Offline accounts do not verify game ownership. Wonder does not import other launchers' tokens.
 

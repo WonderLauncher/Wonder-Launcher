@@ -269,7 +269,10 @@ public sealed partial class WorkspaceView : Panel
         items.Add(Menu("导入桌面布局包…", () => UiOperation.Start(() => ChoosePresetFileAsync(export: false, desktop: true), () => _disposed), !_choosingPreset));
         if (Components.Registry.Find(ComponentIds.Launch) is not null && Components.Registry.Find(ComponentIds.Instances) is not null)
             items.Add(Menu("内置布局 · 启动与实例…", () => UiOperation.Start(ChooseLaunchPresetAsync, () => _disposed), !_choosingPreset));
-        items.Add(Menu("恢复默认布局", RestoreDefaultLayout));
+        if (TopLevel.GetTopLevel(this) is MainWindow)
+            items.Add(Menu("恢复默认主页…", () => UiOperation.Start(RestoreDefaultHomeAsync, () => _disposed), !_choosingPreset));
+        else
+            items.Add(Menu("恢复默认布局", RestoreDefaultLayout));
         items.Add(Menu("清空框架", () => ReplaceDocument(WorkspaceDocument.CreateEmpty())));
         items.Add(new Separator());
         items.Add(Menu("操作说明", () => HelpRequested?.Invoke(this, EventArgs.Empty)));

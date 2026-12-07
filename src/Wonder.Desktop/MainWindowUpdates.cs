@@ -1,0 +1,32 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Additional terms: see ADDITIONAL_TERMS.md in the repository root.
+
+using Wonder.Application;
+
+namespace Wonder.Desktop;
+
+public sealed partial class MainWindow
+{
+    private LauncherUpdates? _launcherUpdates;
+    private bool _restartForUpdate;
+
+    private void InitializeLauncherUpdates(string dataDirectory, bool normalProfile)
+    {
+        if (!normalProfile) return;
+        var updates = new LauncherUpdates(dataDirectory, LauncherInstallation.Detect(), LauncherReleaseClient.Official);
+        _launcherUpdates = updates;
+        Opened += (_, _) => UiOperation.Start(updates.CheckAtStartupAsync, () => _workspaceStorageClosed);
+        Closed += (_, _) => updates.Close(install: !_forceClose, restart: _restartForUpdate);
+    }
+
+    private string? RestartToInstallLauncherUpdate()
+    {
+        if (_launcherUpdates?.Ready != true || _waitingToClose || _workspaceStorageClosed)
+            return "当前无法重启，请稍后重试。";
+        if (_instances.LaunchPhase is LaunchPhase.Preparing or LaunchPhase.Running)
+            return "请先结束当前的游戏启动或关闭游戏。";
+        _restartForUpdate = true;
+        Close();
+        return null;
+    }
+}

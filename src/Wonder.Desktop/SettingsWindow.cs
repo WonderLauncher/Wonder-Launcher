@@ -18,7 +18,7 @@ using ResourceProvider = Wonder.Core.ResourceProvider;
 
 namespace Wonder.Desktop;
 
-internal sealed class SettingsWindow : ToolWindow
+internal sealed partial class SettingsWindow : ToolWindow
 {
     internal static readonly string[] ThemeNames = ["跟随系统", "深色", "浅色"];
     internal static readonly string[] AccentNames = ["薄荷绿", "晴空蓝", "琥珀金", "蔷薇粉"];
@@ -55,9 +55,11 @@ internal sealed class SettingsWindow : ToolWindow
     private readonly Expander _storage;
     private readonly TextBlock _pageTitle, _pageDescription;
     private string? _storageError;
+    internal event EventHandler? FeedbackRequested;
 
     public SettingsWindow(LauncherSettings settings, string path, Action<LauncherSettings> change, Action reset, Action retry, InstanceService? instances = null,
-        Func<string?, bool>? setCurseForgeKey = null, bool hasCurseForgeKey = false, bool showCurseForge = DownloadCenterWindow.ShowCurseForgeByDefault)
+        Func<string?, bool>? setCurseForgeKey = null, bool hasCurseForgeKey = false, bool showCurseForge = DownloadCenterWindow.ShowCurseForgeByDefault,
+        SentryTelemetry? telemetry = null, LauncherUpdates? launcherUpdates = null, Func<string?>? restartToInstall = null)
     {
         _settings = settings;
         _change = change;
@@ -211,6 +213,8 @@ internal sealed class SettingsWindow : ToolWindow
         _downloadConnections = Range(downloads, "单文件连接数", "大文件支持分段时使用多个连接；服务器不支持时自动降级", 1, 16, 1, "个", value => _settings with { DownloadConnections = value });
         _downloadRetries = Range(downloads, "失败重试次数", "连接或校验失败后自动重试的次数", 0, 8, 1, "次", value => _settings with { DownloadRetries = value });
         _launcherPage.Children.Add(PageStyles.Card(downloads));
+        if (launcherUpdates is not null) _launcherPage.Children.Add(CreateUpdateSection(launcherUpdates, restartToInstall));
+        if (telemetry is not null) _launcherPage.Children.Add(CreateTelemetrySection(telemetry));
 
         var storage = new StackPanel { Spacing = 8 };
         storage.Children.Add(PageStyles.Hint("设置仅保存在此设备。恢复默认设置不会清空功能区和快捷方式。"));
@@ -472,6 +476,41 @@ internal sealed class SettingsWindow : ToolWindow
         Grid.SetColumn(choice, 1);
         row.Children.Add(choice);
         return row;
+    }
+
+    private Control CreateTelemetrySection(SentryTelemetry telemetry)
+    {
+        var section = Section("反馈与遥测", TelemetryFeedbackWindow.TelemetryDetails);
+        var toggle = new ToggleSwitch { OffContent = "关闭", OnContent = "开启", IsEnabled = telemetry.IsAvailable };
+        AutomationProperties.SetName(toggle, "允许遥测");
+        section.Children.Add(ChoiceRow("允许遥测", toggle));
+        var status = PageStyles.Hint(telemetry.IsAvailable ? "关闭遥测后，仍可手动发送反馈。" : "此构建未配置 Sentry。");
+        section.Children.Add(status);
+        var feedback = PageStyles.Button("发送反馈…", "打开反馈与遥测", () => FeedbackRequested?.Invoke(this, EventArgs.Empty));
+        feedback.HorizontalAlignment = HorizontalAlignment.Left;
+        feedback.IsEnabled = telemetry.IsAvailable;
+        section.Children.Add(feedback);
+
+        var updating = false;
+        Synchronize();
+        telemetry.ConsentChanged += Synchronize;
+        Closed += (_, _) => telemetry.ConsentChanged -= Synchronize;
+        toggle.IsCheckedChanged += (_, _) =>
+        {
+            if (updating) return;
+            var enabled = toggle.IsChecked == true;
+            status.Text = telemetry.SetEnabled(enabled)
+                ? "关闭遥测后，仍可手动发送反馈。"
+                : enabled ? "无法保存选择，遥测仍为关闭状态。" : "本次运行已关闭遥测，无法保存选择。可在反馈页重试。";
+        };
+        return PageStyles.Card(section);
+
+        void Synchronize()
+        {
+            updating = true;
+            toggle.IsChecked = telemetry.IsEnabled;
+            updating = false;
+        }
     }
 
     private static StackPanel Section(string title, string subtitle)

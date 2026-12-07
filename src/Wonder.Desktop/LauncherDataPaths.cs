@@ -7,7 +7,7 @@ internal static class LauncherDataPaths
 {
     // A portable macOS bundle must not write into its own application/signature contents.
     internal static string RootDirectory { get; } = ResolveRoot(AppContext.BaseDirectory, OperatingSystem.IsMacOS(),
-        Environment.GetEnvironmentVariable("WONDER_PORTABLE_ROOT"));
+        Environment.GetEnvironmentVariable(LauncherInstallation.PortableRootVariable));
 
     internal static string ResolveRoot(string baseDirectory, bool macOS, string? portableRoot = null)
     {

@@ -50,6 +50,7 @@ $paths = @(
                 if (!$plugins -and $path -like 'src/Wonder.Desktop/Plugins/*') { continue }
                 if ($item.Extension -in @('.cs','.axaml','.props','.targets','.manifest') -or
                     $path -match '^src/Wonder.Desktop/Assets/(InstanceIcons/[^/]+\.png|Brand/[^/]+\.(png|svg|ico))$' -or
+                    $path -eq 'src/Wonder.Desktop/Assets/Presets/DefaultHome.wonderdesktop' -or
                     ($plugins -and $path -in @('src/Wonder.Desktop/Plugins/index.json',
                         'src/Wonder.Desktop/Plugins/BoardSpace/index.html','src/Wonder.Desktop/Plugins/BoardSpace/scene.js',
                         'src/Wonder.Desktop/Plugins/BoardSpace/three.core.min.js','src/Wonder.Desktop/Plugins/BoardSpace/three.module.min.js'))) { $path }

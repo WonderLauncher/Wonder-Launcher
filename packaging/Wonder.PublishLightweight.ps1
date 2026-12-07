@@ -51,6 +51,7 @@ foreach ($rid in $Runtime | Select-Object -Unique) {
     $extension = if ($windows) { '.exe' } else { '' }
     $app = Join-Path $stage "payload-$rid"
     dotnet publish (Join-Path $SourceRoot 'src/Wonder.Desktop/Wonder.Desktop.csproj') -c Release -r $rid --self-contained false `
+        -p:WonderDistribution=lightweight `
         -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:WonderExternalDependencies=false `
         -p:PublishTrimmed=false -p:DebugType=None -p:DebugSymbols=false `
         --artifacts-path (Join-Path $stage "build-$rid") -o $app --nologo

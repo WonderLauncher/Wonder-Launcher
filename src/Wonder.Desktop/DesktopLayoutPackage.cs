@@ -90,10 +90,11 @@ internal sealed class DesktopLayoutPackage
                 switch (entry.FullName)
                 {
                     case ManifestName:
-                        manifest = JsonSerializer.Deserialize<Manifest>(await ReadEntry(entry, MaximumManifestBytes), DesktopPersonalization.Json);
+                        manifest = JsonSerializer.Deserialize<Manifest>(
+                            await ReadEntry(entry, MaximumManifestBytes).ConfigureAwait(false), DesktopPersonalization.Json);
                         break;
                     case LayoutName:
-                        layout = WorkspacePreset.Parse(await ReadEntry(entry, MaximumLayoutBytes));
+                        layout = WorkspacePreset.Parse(await ReadEntry(entry, MaximumLayoutBytes).ConfigureAwait(false));
                         break;
                     default:
                         if (!entry.FullName.StartsWith(ImagesFolder, StringComparison.Ordinal) ||
@@ -101,7 +102,7 @@ internal sealed class DesktopLayoutPackage
                             !int.TryParse(entry.FullName.AsSpan(ImagesFolder.Length, entry.FullName.Length - ImagesFolder.Length - 4),
                                 NumberStyles.None, CultureInfo.InvariantCulture, out var index) || images.ContainsKey(index))
                             throw new InvalidDataException("桌面布局包包含无法识别的项目。");
-                        var image = await ReadEntry(entry, (int)ShortcutAppearance.MaximumSourceBytes);
+                        var image = await ReadEntry(entry, (int)ShortcutAppearance.MaximumSourceBytes).ConfigureAwait(false);
                         images.Add(index, image);
                         break;
                 }
@@ -139,7 +140,10 @@ internal sealed class DesktopLayoutPackage
             throw new InvalidDataException("桌面布局包中的面板背景图不完整或已损坏。");
     }
 
-    internal async Task<string[]> InstallBackgroundsAsync(WorkspaceDocument candidate, string? dataDirectory)
+    internal Task<string[]> InstallBackgroundsAsync(WorkspaceDocument candidate, string? dataDirectory) =>
+        Task.Run(() => InstallBackgrounds(candidate, dataDirectory));
+
+    internal string[] InstallBackgrounds(WorkspaceDocument candidate, string? dataDirectory)
     {
         if (Backgrounds.Count == 0) return [];
         if (dataDirectory is null) throw new InvalidOperationException("当前工作区没有可写的背景图目录。");
@@ -150,7 +154,7 @@ internal sealed class DesktopLayoutPackage
             foreach (var (index, bytes) in Backgrounds)
             {
                 var id = items[index].Id;
-                if (!await Task.Run(() => ShortcutAppearance.SaveBackground(dataDirectory, id, bytes)))
+                if (!ShortcutAppearance.SaveBackground(dataDirectory, id, bytes))
                     throw new IOException("无法保存桌面布局包中的背景图。");
                 installed.Add(id);
             }

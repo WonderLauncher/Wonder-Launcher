@@ -60,7 +60,10 @@ func run() error {
 	ui.close()
 	cmd := exec.Command(app, os.Args[1:]...)
 	cmd.Dir = portable
-	for key, value := range map[string]string{"DOTNET_ROOT": root, "DOTNET_ROOT_X64": root, "WONDER_PORTABLE_ROOT": portable} {
+	for key, value := range map[string]string{
+		"DOTNET_ROOT": root, "DOTNET_ROOT_X64": root,
+		"WONDER_PORTABLE_ROOT": portable, "WONDER_LIGHTWEIGHT_ENTRY": entry,
+	} {
 		if err := os.Setenv(key, value); err != nil {
 			return err
 		}

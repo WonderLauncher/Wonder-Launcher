@@ -9,6 +9,8 @@
     <RootNamespace>Wonder.Desktop</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets/Brand/wonder.ico</ApplicationIcon>
+    <!-- Public Sentry client address. Forks can set WonderSentryDsn to their own DSN or an empty value. -->
+    <WonderSentryDsn Condition="'$(WonderSentryDsn)' == ''">https://270f478376e98c4abbe894e381b20809@o4512554608689152.ingest.us.sentry.io/4512558848344064</WonderSentryDsn>
   </PropertyGroup>
   <ItemGroup>
     <Using Include="Wonder.UI.Avalonia" />
@@ -16,6 +18,9 @@
     <AvaloniaResource Include="Assets/InstanceIcons/*.png" />
     <AvaloniaResource Include="Assets/Brand/*.png" />
     <AvaloniaResource Include="Assets/Brand/*.svg" />
+    <EmbeddedResource Include="Assets/Presets/DefaultHome.wonderdesktop" LogicalName="Wonder.DefaultHome" />
+    <AssemblyMetadata Include="WonderSentryDsn" Value="$(WonderSentryDsn)" />
+    <AssemblyMetadata Include="WonderDistribution" Value="$(WonderDistribution)" />
     <EmbeddedResource Include="Plugins/index.json" LogicalName="Wonder.PluginCatalog" />
     <PackageReference Include="Avalonia.Desktop" Version="12.1.1" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="12.1.1" />

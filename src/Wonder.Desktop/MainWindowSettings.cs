@@ -21,26 +21,34 @@ public sealed partial class MainWindow
     private bool _settingsLoadFailed;
     private LauncherSettings? _appliedSettings;
 
-    private void InitializeSettings()
+    private void InitializeSettings(bool newDefaultHome)
     {
-        ReadSettings();
+        var createdDefault = false;
+        ReadSettings(newDefaultHome ? CreateDefault : null);
         ActualThemeVariantChanged += (_, _) => ApplyPalette();
         ApplySettings();
+        if (createdDefault && !_settingsLoadFailed) SaveSettings();
+
+        LauncherSettings CreateDefault()
+        {
+            createdDefault = true;
+            return DefaultHomePreset.CreateSettings();
+        }
     }
 
-    private void ReadSettings()
+    private void ReadSettings(Func<LauncherSettings>? createDefault = null)
     {
-        if (ReadStoredSettings() is not { } stored) return;
+        if (ReadStoredSettings(createDefault) is not { } stored) return;
         _settings = _lastStoredSettings = stored;
         _settingsLoadFailed = false;
         _settingsError = null;
     }
 
-    private LauncherSettings? ReadStoredSettings()
+    private LauncherSettings? ReadStoredSettings(Func<LauncherSettings>? createDefault = null)
     {
         try
         {
-            return _settingsStore.Load();
+            return createDefault is null ? _settingsStore.Load() : _settingsStore.Load(createDefault);
         }
         catch (Exception ex) when (IsSettingsStorageError(ex))
         {
@@ -61,7 +69,12 @@ public sealed partial class MainWindow
             return;
         }
         _settingsWindow = new SettingsWindow(_settings, _settingsPath, ChangeSettings, ResetSettings, RetrySettings, _instances,
-            SetCurseForgeSessionKey, !string.IsNullOrWhiteSpace(GetCurseForgeApiKey())) { FontFamily = FontFamily };
+            SetCurseForgeSessionKey, !string.IsNullOrWhiteSpace(GetCurseForgeApiKey()), telemetry: _telemetry,
+            launcherUpdates: _launcherUpdates, restartToInstall: RestartToInstallLauncherUpdate)
+        {
+            FontFamily = FontFamily
+        };
+        _settingsWindow.FeedbackRequested += (_, _) => OpenTelemetryFeedback(_settingsWindow);
         _settingsWindow.UpdateStatus(_settingsError, _settingsLoadFailed);
         _settingsWindow.Closed += (_, _) => _settingsWindow = null;
         _settingsWindow.Show(this);

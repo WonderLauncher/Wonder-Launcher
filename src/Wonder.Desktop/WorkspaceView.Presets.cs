@@ -17,6 +17,21 @@ public sealed partial class WorkspaceView
     private static readonly FilePickerFileType DesktopPackageType = new("Wonder 桌面布局包") { Patterns = ["*" + DesktopLayoutPackage.Extension] };
     private bool _choosingPreset;
 
+    private async Task RestoreDefaultHomeAsync()
+    {
+        if (_choosingPreset || TopLevel.GetTopLevel(this) is not MainWindow owner) return;
+        _choosingPreset = true;
+        try
+        {
+            ContextMenu?.Close();
+            CancelGesture();
+            EndPanelEditing();
+            var package = DefaultHomePreset.Package;
+            await ConfirmPresetAsync(package.Layout, owner, "恢复默认主页", package);
+        }
+        finally { _choosingPreset = false; }
+    }
+
     private async Task ChooseLaunchPresetAsync()
     {
         if (_choosingPreset || TopLevel.GetTopLevel(this) is not Window owner) return;

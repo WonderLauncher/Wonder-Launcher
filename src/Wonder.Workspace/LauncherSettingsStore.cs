@@ -35,7 +35,9 @@ public sealed class LauncherSettingsStore
         this.path = Path.GetFullPath(path);
     }
 
-    public LauncherSettings Load()
+    public LauncherSettings Load() => Load(() => new LauncherSettings());
+
+    public LauncherSettings Load(Func<LauncherSettings> createDefault)
     {
         try
         {
@@ -50,8 +52,8 @@ public sealed class LauncherSettingsStore
             settings.Validate();
             return settings;
         }
-        catch (FileNotFoundException) { return new LauncherSettings(); }
-        catch (DirectoryNotFoundException) { return new LauncherSettings(); }
+        catch (FileNotFoundException) { return createDefault(); }
+        catch (DirectoryNotFoundException) { return createDefault(); }
         catch (JsonException error) { throw new InvalidDataException("设置文件格式无效，原文件已保留。", error); }
     }
 

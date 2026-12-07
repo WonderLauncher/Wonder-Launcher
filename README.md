@@ -4,21 +4,23 @@ Wonder 是一款面向 Minecraft Java 版的独立桌面启动器。你可以把
 
 右键桌面组件，选择「快捷方式形态」即可调整这一处入口。所有内置组件都可缩成图标或横条，便笺、实例管理、启动游戏、启动日志和下载可铺满功能区；折成侧栏时，每个组件显示带状态的紧凑入口。内置卡片使用统一尺寸。实例面板右下的快速实例选择器和管理按钮与同档卡片等宽，便于上下对齐。左上角菜单可切换目录、重新扫描，也可直接打开所选实例的启动设置或资源管理窗口。账户图标和下载图标一样大，点头像即可切换账户。面板可以各自设置一张本机背景图。组件库会标明每个应用在桌面上的快捷方式数量。搜索时，仍在结果中的便笺会保留编辑选区。同区多个面板会平铺，空间不足时通过区标题上的页码切换。小面板会优先保留便笺编辑区，或保留打开完整启动状态和下载中心的按钮。[组件形态与共享状态](Guides/16-component-system.md)
 
-当前版本为 **0.9.1 开发预览**。可以自定义面板控件的位置、背景和不透明度，并用桌面布局包分享选中的外观与布局。[下载及完整发行说明](https://github.com/WonderLauncher/Wonder-Launcher/releases/tag/v0.9.1) · [第一次启动游戏](Wonder.md) · [按主题查找帮助](Guides/README.md)
+当前版本为 **0.9.2 开发预览**。新增启动器内的更新检查和反馈，标准轻量版可开启自动更新。首次使用会打开内置「默认主页」。[下载及完整发行说明](https://github.com/WonderLauncher/Wonder-Launcher/releases/tag/v0.9.2) · [第一次启动游戏](Wonder.md) · [按主题查找帮助](Guides/README.md)
+
+可从「设置 → 启动器设置」发送意见或管理可选遥测。[反馈与遥测](PRIVACY.md#反馈与遥测)
 
 ## 下载哪个文件
 
 | 使用环境 | 便携版（自带 .NET） | 轻量版（按需下载 .NET） |
 | --- | --- | --- |
-| Windows x64 | 双击 `Wonder-0.9.1-win-x64.exe` | 双击 `Wonder-0.9.1-win-x64-lightweight.exe` |
-| Linux x64 | 为 `Wonder-0.9.1-linux-x64` 添加执行权限后运行 | 为 `Wonder-0.9.1-linux-x64-lightweight` 添加执行权限后运行 |
+| Windows x64 | 双击 `Wonder-0.9.2-win-x64.exe` | 双击 `Wonder-0.9.2-win-x64-lightweight.exe` |
+| Linux x64 | 为 `Wonder-0.9.2-linux-x64` 添加执行权限后运行 | 为 `Wonder-0.9.2-linux-x64-lightweight` 添加执行权限后运行 |
 | macOS Intel / Apple Silicon | 从源码构建对应架构的 `.app`，在 Mac 上完成本地签名后试用 | — |
 
-便携版自带 .NET 运行时，适合首次离线使用。轻量版提供相同功能。首次打开时，它会查找兼容的 .NET 10 x64；缺少时自动从微软下载，校验 SHA-512 后安装到当前用户目录，再打开 Wonder。整个过程使用普通用户权限。更新时退出 Wonder，将新版应用放回原来的 `WonderData/` 旁。Linux 需要图形桌面，保存账户还需要已解锁的系统密钥环。[原生发行说明](Guides/32-native-cross-platform.md) · [Linux 帮助](Guides/31-linux-trial.md) · [轻量版帮助](Guides/37-lightweight-distribution.md)
+便携版在打包时封入 .NET，适合首次离线使用。标准轻量版先查找兼容的 .NET 10 x64，缺少时从微软下载，校验 SHA-512 后安装到当前用户目录，再打开 Wonder。Linux 需要图形桌面，保存账户还需要已解锁的系统密钥环。[原生发行说明](Guides/32-native-cross-platform.md) · [Linux 帮助](Guides/31-linux-trial.md) · [轻量版帮助](Guides/37-lightweight-distribution.md)
 
 首次打开 Wonder，点击左上角 **WONDER → 组件库**。从「下载」安装游戏，或从「实例管理」添加已有游戏目录。接着在「账户管理」选择身份，点击「启动游戏」。[完整启动步骤与常见问题](Wonder.md)
 
-右键工作区可选择内置布局「启动与实例」，左侧管理实例，右侧放置启动条和设置图标。通过「导出桌面布局包」可把功能区、面板自定义布局、背景图和勾选的个性化设置保存为一个文件，再从「导入桌面布局包」恢复或分享。[桌面布局包](Guides/13-wonder-ui-foundation.md#导入和导出桌面布局包)
+首次启动会打开「默认主页」，其中包含启动面板和实例、账户、下载、设置、插件快捷方式。左上角 **WONDER** 菜单中的「恢复默认主页…」可重新应用布局、背景图和选中的个性化设置。右键工作区还可选内置双区布局「启动与实例」，或导入、导出自己选中的布局和外观。[桌面布局包](Guides/13-wonder-ui-foundation.md#导入和导出桌面布局包)
 
 ## 在工作区里做什么
 
@@ -30,11 +32,11 @@ Wonder 是一款面向 Minecraft Java 版的独立桌面启动器。你可以把
 
 在「实例管理」可克隆实例、创建或还原备份，以及导入本地整合包。导出 `.mrpack` 时，可以分组或逐项勾选游戏设置、模组、资源包、光影及个人内容。要保留游戏文件并整理列表，可在实例卡片点「取消登记」，或在目录卡片点「停止跟踪」。下载中心支持预览已安装模组和整合包的版本变更及还原。新安装的游戏会按界面语言初始化，当前随系统界面语言。[实例管理](Guides/18-instance-management-and-launch.md) · [下载与整合包](Guides/33-download-center.md)
 
-更新 Wonder 前先退出并保留应用旁的 `WonderData/`。这里保存布局、设置、账户和实例登记。游戏及存档另存于实例目录，可在「克隆与备份」中选择包含存档并创建备份。[便携数据与迁移](Guides/15-portable-data-and-motion.md)
+在 **设置 → 启动器设置 → 启动器更新** 检查新版。标准轻量版可以开启自动更新，后台下载并校验后于正常退出时安装。便携版可以从同一页面打开下载链接，退出后手动替换程序。更新后继续使用原来的 `WonderData/` 和游戏目录。[启动器更新](Guides/14-settings-component.md#更新启动器) · [便携数据与迁移](Guides/15-portable-data-and-motion.md)
 
 ## 从源码构建
 
-在源码根目录使用 .NET 10 SDK 构建并运行桌面应用。
+在源码根目录使用 .NET 10 SDK 构建并运行桌面应用。这是依赖已安装 .NET 的基础轻量版，只有发布脚本会额外封装运行库或加入运行库引导程序。
 
 ```powershell
 dotnet build Wonder.slnx -c Release
@@ -59,7 +61,7 @@ pwsh -File packaging/Wonder.Publish.ps1 -Runtime win-x64
 & ./packaging/Wonder.Publish.ps1 -Runtime @('win-x64','linux-x64') -IncludeLightweight
 ```
 
-对应的源码包为 `Wonder-0.9.1-source.tar.gz`，校验清单为 `Wonder-0.9.1-SHA256SUMS`。已有源码包时，也可以用 `packaging/Wonder.PublishLightweight.ps1` 单独重建轻量版。[轻量版构建与校验](Guides/37-lightweight-distribution.md)
+对应的源码包为 `Wonder-0.9.2-source.tar.gz`，校验清单为 `Wonder-0.9.2-SHA256SUMS`。已有源码包时，也可以用 `packaging/Wonder.PublishLightweight.ps1` 单独重建轻量版。[轻量版构建与校验](Guides/37-lightweight-distribution.md)
 
 ## 许可与联系
 

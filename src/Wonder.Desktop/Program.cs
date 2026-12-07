@@ -27,6 +27,8 @@ internal static class Program
         try
         {
             LauncherDiagnostics.Configure(LauncherDataPaths.RootDirectory);
+            if (args.FirstOrDefault() == LauncherUpdateInstaller.Command)
+                return LauncherUpdateInstaller.Run(args);
             return Start(args);
         }
         catch (Exception error)
