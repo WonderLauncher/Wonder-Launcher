@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Additional terms: see ADDITIONAL_TERMS.md in the repository root.
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Core;
 
@@ -13,19 +14,19 @@ public static class AccountLimits
     public static void ValidateAccountCount(int count)
     {
         if (count > MaximumAccounts)
-            throw new AccountLimitException($"账户数量不能超过 {MaximumAccounts} 个。");
+            throw new AccountLimitException(TrFormat($"账户数量不能超过 {MaximumAccounts} 个。"));
     }
 
     public static void ValidateProfileIdLength(string? id)
     {
         if (id?.Length > MaximumProfileIdLength)
-            throw new AccountLimitException($"账户标识不能超过 {MaximumProfileIdLength} 个字符。");
+            throw new AccountLimitException(TrFormat($"账户标识不能超过 {MaximumProfileIdLength} 个字符。"));
     }
 
     public static void ValidateUsernameLength(string? username)
     {
         if (username?.Length > MaximumUsernameLength)
-            throw new AccountLimitException($"游戏用户名不能超过 {MaximumUsernameLength} 个字符。");
+            throw new AccountLimitException(TrFormat($"游戏用户名不能超过 {MaximumUsernameLength} 个字符。"));
     }
 }
 

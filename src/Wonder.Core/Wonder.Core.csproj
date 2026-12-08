@@ -6,6 +6,7 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
+    <EmbeddedResource Include="Localization/en.json" LogicalName="Wonder.Localization.English" />
     <InternalsVisibleTo Include="Wonder.Application" />
     <InternalsVisibleTo Include="Wonder.Desktop" />
     <InternalsVisibleTo Include="Wonder.Desktop.Tests" />

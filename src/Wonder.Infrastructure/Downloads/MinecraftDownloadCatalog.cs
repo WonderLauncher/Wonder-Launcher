@@ -6,11 +6,12 @@ using System.Xml.Linq;
 using Wonder.Application;
 using Wonder.Core;
 using static Wonder.Infrastructure.LocalFiles;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Infrastructure;
 
 public sealed partial class MinecraftDownloadCatalog(IDownloadEngine engine, Func<string?>? curseForgeApiKey = null,
-    HttpClient? curseForgeHttp = null) : IDownloadCatalog
+    HttpClient? curseForgeHttp = null, Func<string, CancellationToken, Task<JavaRuntime>>? javaProbe = null) : IDownloadCatalog
 {
     private const string Manifest = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json";
     private const string Modrinth = "https://api.modrinth.com/v2";
@@ -56,7 +57,7 @@ public sealed partial class MinecraftDownloadCatalog(IDownloadEngine engine, Fun
                 .Reverse().Select(x => new LoaderVersion(loader, x, minecraftVersion, !x.Contains("beta", StringComparison.OrdinalIgnoreCase))).ToArray();
         }
         if (loader == "vanilla") return [];
-        throw new ArgumentException("未知的模组加载器。");
+        throw new ArgumentException(Tr("未知的模组加载器。"));
     }
 
     private static string NeoPrefix(string minecraft)
@@ -74,40 +75,40 @@ public sealed partial class MinecraftDownloadCatalog(IDownloadEngine engine, Fun
         var bytes = System.Text.Encoding.UTF8.GetBytes(text);
         if (size is { } expectedSize && bytes.LongLength != expectedSize || sha1 is not { Length: 40 } ||
             !Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(bytes)).Equals(sha1, StringComparison.OrdinalIgnoreCase))
-            throw new InvalidDataException("官方元数据的长度或 SHA-1 与上级清单不符。");
+            throw new InvalidDataException(Tr("官方元数据的长度或 SHA-1 与上级清单不符。"));
     }
     private static string StrictSegment(string value)
     {
         Segment(value);
         if (value.Any(char.IsControl) || value.Contains(':') || value.EndsWith('.') || value.EndsWith(' ') || value.Contains('\\') || value.Contains('/'))
-            throw new InvalidDataException("下载文件名无效。");
+            throw new InvalidDataException(Tr("下载文件名无效。"));
         var stem = value.Split('.')[0];
         if (OperatingSystem.IsWindows() && (new[] { "CON", "PRN", "AUX", "NUL" }.Contains(stem, StringComparer.OrdinalIgnoreCase) ||
             stem.Length == 4 && (stem.StartsWith("COM", StringComparison.OrdinalIgnoreCase) || stem.StartsWith("LPT", StringComparison.OrdinalIgnoreCase)) && stem[3] is >= '1' and <= '9'))
-            throw new InvalidDataException("下载文件名是系统保留名称。");
+            throw new InvalidDataException(Tr("下载文件名是系统保留名称。"));
         return value;
     }
     private static string SafePath(string root, string relative)
     {
         if (Path.IsPathRooted(relative) || relative.Contains('\\') || relative.Contains(':') || relative.Split('/').Any(x => x is "." or ".." || x.Length == 0 || x.Any(char.IsControl)))
-            throw new InvalidDataException("下载路径越出所属目录。");
+            throw new InvalidDataException(Tr("下载路径越出所属目录。"));
         foreach (var part in relative.Split('/')) StrictSegment(part);
         var destination = Under(root, relative);
         var current = Path.GetFullPath(root);
         if (Path.Exists(current) && (File.GetAttributes(current) & FileAttributes.ReparsePoint) != 0)
-            throw new InvalidDataException("下载目标目录不能是符号链接。");
+            throw new InvalidDataException(Tr("下载目标目录不能是符号链接。"));
         foreach (var part in relative.Split('/'))
         {
             current = Path.Combine(current, part);
             if (Path.Exists(current) && (File.GetAttributes(current) & FileAttributes.ReparsePoint) != 0)
-                throw new InvalidDataException("下载目标包含符号链接，请选择普通目录。");
+                throw new InvalidDataException(Tr("下载目标包含符号链接，请选择普通目录。"));
         }
         return destination;
     }
     private static DownloadFile Descriptor(JsonElement value, string path, params string[] hosts)
     {
         var url = RequiredUrl(value.Get("url").Text(), hosts);
-        return HashedFile(value, url, path) ?? throw new InvalidDataException("下载清单缺少完整性校验值：" + Path.GetFileName(path));
+        return HashedFile(value, url, path) ?? throw new InvalidDataException(Tr("下载清单缺少完整性校验值：") + Path.GetFileName(path));
     }
 
     private static DownloadFile? HashedFile(JsonElement value, string url, string path)

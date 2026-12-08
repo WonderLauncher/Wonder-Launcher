@@ -6,12 +6,36 @@ using System.Globalization;
 using System.IO.Compression;
 using System.Text;
 using Wonder.Core;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Infrastructure;
 
 internal static class InstanceWorldMetadata
 {
     private const string Icon = "icon.png";
+
+    internal static bool HasJavaWorldData(string path)
+    {
+        try
+        {
+            using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using var decoded = new BufferedStream(new GZipStream(file, CompressionMode.Decompress));
+            return ReadDataHeader(new NbtReader(decoded));
+        }
+        catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException) { return false; }
+    }
+
+    private static bool ReadDataHeader(NbtReader reader)
+    {
+        if (reader.ReadTag() != Tag.Compound) return false;
+        reader.SkipString();
+        while (reader.ReadTag() is var type && type != Tag.End)
+        {
+            if (reader.ReadString() == "Data" && type == Tag.Compound) return true;
+            reader.Skip(type);
+        }
+        return false;
+    }
 
     internal static InstanceContentMetadata Read(Func<string, Stream?> open)
     {
@@ -22,16 +46,7 @@ internal static class InstanceWorldMetadata
             {
                 using var decoded = new BufferedStream(new GZipStream(source, CompressionMode.Decompress, leaveOpen: true));
                 var reader = new NbtReader(decoded);
-                if (reader.ReadTag() == Tag.Compound)
-                {
-                    reader.SkipString();
-                    while (reader.ReadTag() is var type && type != Tag.End)
-                    {
-                        if (reader.ReadString() == "Data" && type == Tag.Compound)
-                            return ReadData(reader);
-                        reader.Skip(type);
-                    }
-                }
+                if (ReadDataHeader(reader)) return ReadData(reader);
             }
         }
         catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException)
@@ -57,7 +72,7 @@ internal static class InstanceWorldMetadata
                 case ("DataVersion", Tag.Int): dataVersion = reader.ReadInt32(); break;
                 case ("GameType", Tag.Int): gameMode = reader.ReadInt32(); break;
                 case ("Difficulty", Tag.Byte):
-                    difficulty = reader.ReadByte() switch { 0 => "和平", 1 => "简单", 2 => "普通", 3 => "困难", _ => null };
+                    difficulty = reader.ReadByte() switch { 0 => Tr("和平"), 1 => Tr("简单"), 2 => Tr("普通"), 3 => Tr("困难"), _ => null };
                     break;
                 case ("difficulty_settings", Tag.Compound): difficulty = ReadDifficulty(reader); break;
                 case ("hardcore", Tag.Byte): hardcore = reader.ReadByte() != 0; break;
@@ -68,16 +83,16 @@ internal static class InstanceWorldMetadata
         }
 
         var details = new List<InstanceContentDetail>();
-        if (version is not null) details.Add(new("Minecraft 版本", version));
+        if (version is not null) details.Add(new(Tr("Minecraft 版本"), version));
         if ((dataVersion ?? versionId) is int number && number > 0)
-            details.Add(new("数据版本", number.ToString(CultureInfo.InvariantCulture)));
+            details.Add(new(Tr("数据版本"), number.ToString(CultureInfo.InvariantCulture)));
         if (gameMode is >= 0 and <= 3)
-            details.Add(new("游戏模式", gameMode switch { 0 => "生存", 1 => "创造", 2 => "冒险", _ => "旁观" }));
-        if (difficulty is not null) details.Add(new("难度", difficulty));
-        if (hardcore is not null) details.Add(new("极限模式", hardcore.Value ? "开启" : "关闭"));
-        if (commands is not null) details.Add(new("允许命令", commands.Value ? "是" : "否"));
+            details.Add(new(Tr("游戏模式"), gameMode switch { 0 => Tr("生存"), 1 => Tr("创造"), 2 => Tr("冒险"), _ => Tr("旁观") }));
+        if (difficulty is not null) details.Add(new(Tr("难度"), difficulty));
+        if (hardcore is not null) details.Add(new(Tr("极限模式"), hardcore.Value ? Tr("开启") : Tr("关闭")));
+        if (commands is not null) details.Add(new(Tr("允许命令"), commands.Value ? Tr("是") : Tr("否")));
         if (lastPlayed is > 0 && lastPlayed <= DateTimeOffset.MaxValue.ToUnixTimeMilliseconds())
-            details.Add(new("上次游玩", DateTimeOffset.FromUnixTimeMilliseconds(lastPlayed.Value).ToLocalTime().ToString("g")));
+            details.Add(new(Tr("上次游玩"), DateTimeOffset.FromUnixTimeMilliseconds(lastPlayed.Value).ToLocalTime().ToString("g")));
         return new(title, Details: details, IconPath: Icon);
     }
 
@@ -107,7 +122,7 @@ internal static class InstanceWorldMetadata
             else
                 reader.Skip(type);
         }
-        return value switch { "peaceful" => "和平", "easy" => "简单", "normal" => "普通", "hard" => "困难", _ => null };
+        return value switch { "peaceful" => Tr("和平"), "easy" => Tr("简单"), "normal" => Tr("普通"), "hard" => Tr("困难"), _ => null };
     }
 
     private static string? DisplayText(string value)
@@ -172,7 +187,7 @@ internal static class InstanceWorldMetadata
                 else if ((value & 0xf0) == 0xe0)
                     value = ((value & 0x0f) << 12) | (Continuation(bytes, ref offset) << 6) | Continuation(bytes, ref offset);
                 else if (value >= 0x80)
-                    throw new InvalidDataException("无效的 NBT 字符串。");
+                    throw new InvalidDataException(Tr("无效的 NBT 字符串。"));
                 chars[count++] = (char)value;
             }
             return new string(chars, 0, count);
@@ -181,7 +196,7 @@ internal static class InstanceWorldMetadata
         private static int Continuation(byte[] bytes, ref int offset)
         {
             if (offset == bytes.Length || (bytes[offset] & 0xc0) != 0x80)
-                throw new InvalidDataException("无效的 NBT 字符串。");
+                throw new InvalidDataException(Tr("无效的 NBT 字符串。"));
             return bytes[offset++] & 0x3f;
         }
 
@@ -189,7 +204,7 @@ internal static class InstanceWorldMetadata
 
         internal void Skip(Tag type, int depth = 0)
         {
-            if (depth >= 64 || --_remainingTags < 0) throw new InvalidDataException("NBT 标签数量或嵌套深度超限。");
+            if (depth >= 64 || --_remainingTags < 0) throw new InvalidDataException(Tr("NBT 标签数量或嵌套深度超限。"));
             switch (type)
             {
                 case Tag.Byte or Tag.Short or Tag.Int or Tag.Long or Tag.Float or Tag.Double:
@@ -203,7 +218,7 @@ internal static class InstanceWorldMetadata
                     var element = ReadTag();
                     var count = ReadInt32();
                     if (count < 0 || count > _remainingBytes || element > Tag.LongArray || element == Tag.End && count != 0)
-                        throw new InvalidDataException("无效的 NBT 列表。");
+                        throw new InvalidDataException(Tr("无效的 NBT 列表。"));
                     var width = FixedSize(element);
                     if (width != 0) Discard((long)width * count);
                     else for (var i = 0; i < count; i++) Skip(element, depth + 1);
@@ -215,7 +230,7 @@ internal static class InstanceWorldMetadata
                         Skip(child, depth + 1);
                     }
                     break;
-                default: throw new InvalidDataException("未知的 NBT 标签。");
+                default: throw new InvalidDataException(Tr("未知的 NBT 标签。"));
             }
         }
 
@@ -226,7 +241,7 @@ internal static class InstanceWorldMetadata
 
         private void Discard(long length)
         {
-            if (length < 0 || length > _remainingBytes) throw new InvalidDataException("NBT 数据超限。");
+            if (length < 0 || length > _remainingBytes) throw new InvalidDataException(Tr("NBT 数据超限。"));
             Span<byte> buffer = stackalloc byte[1024];
             while (length > 0)
             {
@@ -238,7 +253,7 @@ internal static class InstanceWorldMetadata
 
         private void Read(Span<byte> bytes)
         {
-            if (bytes.Length > _remainingBytes) throw new InvalidDataException("NBT 数据超限。");
+            if (bytes.Length > _remainingBytes) throw new InvalidDataException(Tr("NBT 数据超限。"));
             stream.ReadExactly(bytes);
             _remainingBytes -= bytes.Length;
         }

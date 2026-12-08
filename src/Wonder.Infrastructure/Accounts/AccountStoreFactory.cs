@@ -2,6 +2,7 @@
 // Additional terms: see ADDITIONAL_TERMS.md in the repository root.
 
 using Wonder.Application;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Infrastructure;
 
@@ -12,6 +13,6 @@ public static class AccountStoreFactory
         if (OperatingSystem.IsWindows()) return new WindowsAccountStore(Path.Combine(dataDirectory, "accounts.dat"));
         if (OperatingSystem.IsLinux()) return new KeyringAccountStore(Path.Combine(dataDirectory, "accounts.linux.dat"), new LinuxSecretStore());
         if (OperatingSystem.IsMacOS()) return new KeyringAccountStore(Path.Combine(dataDirectory, "accounts.macos.dat"), new MacOSKeychainStore());
-        throw new PlatformNotSupportedException("当前平台尚未提供账户凭据保护服务。");
+        throw new PlatformNotSupportedException(Tr("当前平台尚未提供账户凭据保护服务。"));
     }
 }

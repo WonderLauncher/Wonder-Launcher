@@ -2,12 +2,15 @@
 // Additional terms: see ADDITIONAL_TERMS.md in the repository root.
 
 using Wonder.Core;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Application;
 
 public interface IInstanceContentFiles
 {
     IReadOnlyList<InstanceContent> ReadContent(string gameDirectory, InstanceContentKind kind, CancellationToken ct);
+    IReadOnlyList<InstanceContent> ReadDataPackWorlds(string gameDirectory, CancellationToken ct) =>
+        ReadContent(gameDirectory, InstanceContentKind.World, ct).Where(world => world.Enabled && world.IsDirectory).ToArray();
     byte[]? ReadContentIcon(string gameDirectory, InstanceContent item, CancellationToken ct);
     void SetContentEnabled(string gameDirectory, InstanceContent item, bool enabled);
     Task RecycleContentAsync(string gameDirectory, InstanceContent item);
@@ -15,6 +18,13 @@ public interface IInstanceContentFiles
 
 public sealed partial class InstanceService
 {
+    public Task<IReadOnlyList<InstanceContent>> ReadDataPackWorldsAsync(string id, CancellationToken ct = default)
+    {
+        var directory = ContentDirectory(id);
+        var files = ContentFiles();
+        return Task.Run(() => files.ReadDataPackWorlds(directory, ct), ct);
+    }
+
     public Task<IReadOnlyList<InstanceContent>> ReadContentAsync(string id, InstanceContentKind kind, CancellationToken ct = default)
     {
         var directory = ContentDirectory(id);
@@ -48,13 +58,13 @@ public sealed partial class InstanceService
     });
 
     private IInstanceContentFiles ContentFiles() => _files as IInstanceContentFiles ??
-        throw new InvalidOperationException("当前环境未提供实例资源管理服务。");
+        throw new InvalidOperationException(Tr("当前环境未提供实例资源管理服务。"));
 
     private string ContentDirectory(string id)
     {
         lock (_gate)
         {
-            if (_loadFailed) throw new InvalidOperationException("实例索引读取失败，请修复后重新读取。");
+            if (_loadFailed) throw new InvalidOperationException(Tr("实例索引读取失败，请修复后重新读取。"));
             return ResolveContentDirectory(_catalog, id);
         }
     }
@@ -63,7 +73,7 @@ public sealed partial class InstanceService
     {
         var instance = Require(catalog, id);
         if (instance.NativeConfigurationDiagnostic is not null)
-            throw new InvalidOperationException("Wonder 实例配置不可用，请修复后重新读取。");
+            throw new InvalidOperationException(Tr("Wonder 实例配置不可用，请修复后重新读取。"));
         return instance.ResolveSettings(catalog.GlobalSettings).GameDirectory ?? instance.DefaultGameDirectory;
     }
 
@@ -71,6 +81,6 @@ public sealed partial class InstanceService
     {
         var dataDirectory = Path.GetDirectoryName(Full(_cacheDirectory))!;
         if (Within(path, dataDirectory) || Within(dataDirectory, path) || Within(AppContext.BaseDirectory, path))
-            throw new InvalidOperationException("不能修改 Wonder 程序或数据目录。");
+            throw new InvalidOperationException(Tr("不能修改 Wonder 程序或数据目录。"));
     }
 }

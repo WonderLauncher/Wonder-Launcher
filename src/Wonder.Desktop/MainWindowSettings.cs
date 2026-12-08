@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Additional terms: see ADDITIONAL_TERMS.md in the repository root.
 
+using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Styling;
 using Avalonia.Themes.Fluent;
 using Wonder.Core;
 using Wonder.Workspace;
-using ResourceProvider = Wonder.Core.ResourceProvider;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Desktop;
 
@@ -16,31 +17,63 @@ public sealed partial class MainWindow
     private readonly string _settingsPath;
     private readonly LauncherSettingsStore _settingsStore;
     private LauncherSettings _settings = new();
+    private LauncherSettings _lastStoredSettings = new();
     private SettingsWindow? _settingsWindow;
     private string? _settingsError;
     private bool _settingsLoadFailed;
-    private ResourceProvider _appliedResourceProvider;
+    private LauncherSettings? _appliedSettings;
 
-    private void InitializeSettings()
+    private bool ReadStartupSettings(LauncherStartupPreferences? startup)
     {
-        ReadSettings();
-        ActualThemeVariantChanged += (_, _) => ApplyPalette();
-        ApplySettings();
+        if (startup is not null) LauncherText.Language = startup.SystemLanguage;
+        var missing = false;
+        ReadSettings(() =>
+        {
+            missing = true;
+            return new LauncherSettings();
+        });
+        if (startup is not null)
+        {
+            LauncherText.Language = _settings.Language ?? startup.SystemLanguage;
+            CultureInfo.DefaultThreadCurrentUICulture = CultureInfo.CurrentUICulture = LauncherText.Culture;
+            _settings = _settings with { Language = LauncherText.Language };
+        }
+        return missing;
     }
 
-    private void ReadSettings()
+    private void InitializeSettings(bool newDefaultHome, bool missing, LauncherStartupPreferences? startup)
+    {
+        if (missing && newDefaultHome)
+            _settings = DefaultHomePreset.CreateSettings() with { Language = _settings.Language };
+        if (missing && startup is not null)
+            _settings = _settings with { Theme = startup.ReadSystemTheme() ?? LauncherTheme.Dark };
+
+        ActualThemeVariantChanged += (_, _) => ApplyPalette();
+        ApplySettings();
+        if (!_settingsLoadFailed && ((missing && (newDefaultHome || startup is not null)) || _settings.Language != _lastStoredSettings.Language))
+            SaveSettings();
+    }
+
+    private void ReadSettings(Func<LauncherSettings>? createDefault = null)
+    {
+        if (ReadStoredSettings(createDefault) is not { } stored) return;
+        _settings = _lastStoredSettings = stored;
+        _settingsLoadFailed = false;
+        _settingsError = null;
+    }
+
+    private LauncherSettings? ReadStoredSettings(Func<LauncherSettings>? createDefault = null)
     {
         try
         {
-            _settings = _settingsStore.Load();
-            _settingsLoadFailed = false;
-            _settingsError = null;
+            return createDefault is null ? _settingsStore.Load() : _settingsStore.Load(createDefault);
         }
         catch (Exception ex) when (IsSettingsStorageError(ex))
         {
             Wonder.Core.LauncherDiagnostics.Warn("ReadSettings", ex);
             _settingsLoadFailed = true;
-            _settingsError = $"设置读取失败，原文件已保留。当前使用默认设置。\n{ex.Message}\n可修复文件后重试，或确认恢复默认设置。";
+            _settingsError = TrFormat($"设置读取失败，原文件已保留。\n{ex.Message}\n可修复文件后重试，或确认恢复默认设置。");
+            return null;
         }
     }
 
@@ -54,7 +87,12 @@ public sealed partial class MainWindow
             return;
         }
         _settingsWindow = new SettingsWindow(_settings, _settingsPath, ChangeSettings, ResetSettings, RetrySettings, _instances,
-            SetCurseForgeSessionKey, !string.IsNullOrWhiteSpace(GetCurseForgeApiKey())) { FontFamily = FontFamily };
+            SetCurseForgeSessionKey, !string.IsNullOrWhiteSpace(GetCurseForgeApiKey()), telemetry: _telemetry,
+            launcherUpdates: _launcherUpdates, restartToInstall: RestartToInstallLauncherUpdate)
+        {
+            FontFamily = FontFamily
+        };
+        _settingsWindow.FeedbackRequested += (_, _) => OpenTelemetryFeedback(_settingsWindow);
         _settingsWindow.UpdateStatus(_settingsError, _settingsLoadFailed);
         _settingsWindow.Closed += (_, _) => _settingsWindow = null;
         _settingsWindow.Show(this);
@@ -69,29 +107,73 @@ public sealed partial class MainWindow
         SaveSettings();
     }
 
+    internal WorkspacePresetAppearance? GetPresetAppearance(WorkspaceView view) =>
+        view == _workspace && !_settingsLoadFailed ? new(_settings.Theme, _settings.Accent, _settings.InterfaceStyle) : null;
+
+    internal LauncherSettings? GetDesktopPersonalization(WorkspaceView view) =>
+        view == _workspace && !_settingsLoadFailed ? _settings : null;
+
+    internal string? ApplyPresetAppearance(WorkspaceView view, WorkspacePresetAppearance appearance) =>
+        ApplyPresetSettings(view, appearance.ApplyTo);
+
+    internal string? ApplyDesktopPersonalization(WorkspaceView view, IReadOnlyDictionary<string, System.Text.Json.JsonElement> values) =>
+        ApplyPresetSettings(view, current => DesktopPersonalization.Apply(current, values));
+
+    private string? ApplyPresetSettings(WorkspaceView view, Func<LauncherSettings, LauncherSettings> change)
+    {
+        if (GetPresetAppearance(view) is null) return Tr("当前无法安全写入外观设置，可以单独应用布局。");
+        var stored = ReadStoredSettings();
+        if (stored is null)
+        {
+            _settingsWindow?.UpdateStatus(_settingsError, _settingsLoadFailed);
+            UpdateStorageStatus();
+            return Tr("外观未应用。可以取消勾选外观后单独应用布局。\n") + _settingsError;
+        }
+        var hasUnsavedChanges = _settings != _lastStoredSettings;
+        if (hasUnsavedChanges && stored != _lastStoredSettings && stored != _settings)
+            return Tr("本机有尚未保存的设置，磁盘设置也已更改。外观未应用。可以取消勾选外观后单独应用布局。");
+        var candidate = change(hasUnsavedChanges ? _settings : stored);
+        if (!SaveSettings(candidate)) return Tr("外观未应用。可以取消勾选外观后单独应用布局。\n") + _settingsError;
+        _settings = candidate;
+        _settingsWindow?.SetValues(candidate);
+        ApplySettings();
+        return null;
+    }
+
     private void ApplySettings()
     {
-        _downloads.SetOptions(new DownloadOptions
+        var previous = _appliedSettings;
+        _appliedSettings = _settings;
+        WonderMotion.Configure(_settings.MotionMode, _settings.MotionSpeedPercent);
+        if (previous?.DownloadSource != _settings.DownloadSource ||
+            previous.ConcurrentDownloads != _settings.ConcurrentDownloads ||
+            previous.DownloadConnections != _settings.DownloadConnections ||
+            previous.DownloadRetries != _settings.DownloadRetries)
         {
-            Source = _settings.DownloadSource, ConcurrentFiles = _settings.ConcurrentDownloads,
-            ConnectionsPerFile = _settings.DownloadConnections, RetryCount = _settings.DownloadRetries
-        });
-        if (_appliedResourceProvider != _settings.DefaultResourceProvider)
-        {
-            _appliedResourceProvider = _settings.DefaultResourceProvider;
-            _downloadCenter?.SetResourceProvider(_appliedResourceProvider);
+            _downloads.SetOptions(new DownloadOptions
+            {
+                Source = _settings.DownloadSource, ConcurrentFiles = _settings.ConcurrentDownloads,
+                ConnectionsPerFile = _settings.DownloadConnections, RetryCount = _settings.DownloadRetries
+            });
         }
-        var variant = _settings.Theme switch
+        if (previous?.DefaultResourceProvider != _settings.DefaultResourceProvider)
+            _downloadCenter?.SetResourceProvider(_settings.DefaultResourceProvider);
+        if (previous?.Theme != _settings.Theme && Avalonia.Application.Current is { } application)
         {
-            LauncherTheme.Light => ThemeVariant.Light,
-            LauncherTheme.Dark => ThemeVariant.Dark,
-            _ => ThemeVariant.Default
-        };
-        if (Avalonia.Application.Current is { } application) application.RequestedThemeVariant = variant;
-        ApplyPalette();
+            application.RequestedThemeVariant = _settings.Theme switch
+            {
+                LauncherTheme.Light => ThemeVariant.Light,
+                LauncherTheme.Dark => ThemeVariant.Dark,
+                _ => ThemeVariant.Default
+            };
+        }
+        if (previous?.Theme != _settings.Theme || previous.Accent != _settings.Accent || previous.InterfaceStyle != _settings.InterfaceStyle)
+            ApplyPalette();
         _workspace.ApplySettings(_settings);
-        _instanceManager?.SetLayout(_settings.InstanceLayout);
-        _workspace.Margin = new Thickness(_settings.WorkspacePadding);
+        if (previous?.InstanceLayout != _settings.InstanceLayout)
+            _instanceManager?.SetLayout(_settings.InstanceLayout);
+        if (previous?.WorkspacePadding != _settings.WorkspacePadding)
+            _workspace.Margin = new Thickness(_settings.WorkspacePadding);
     }
 
     private void ApplyPalette()
@@ -107,21 +189,24 @@ public sealed partial class MainWindow
             }
     }
 
-    private void SaveSettings()
+    private bool SaveSettings(LauncherSettings? candidate = null)
     {
         try
         {
-            _settingsStore.Save(_settings);
+            var settings = candidate ?? _settings;
+            _settingsStore.Save(settings);
+            _lastStoredSettings = settings;
             _settingsLoadFailed = false;
             _settingsError = null;
         }
         catch (Exception ex) when (IsSettingsStorageError(ex))
         {
             Wonder.Core.LauncherDiagnostics.Warn("SaveSettings", ex);
-            _settingsError = $"设置尚未保存。检查文件和目录的写入权限后点击重试。\n{ex.Message}";
+            _settingsError = TrFormat($"设置尚未保存。检查文件和目录的写入权限后点击重试。\n{ex.Message}");
         }
         _settingsWindow?.UpdateStatus(_settingsError, _settingsLoadFailed);
         UpdateStorageStatus();
+        return _settingsError is null;
     }
 
     private void RetrySettings()
@@ -142,7 +227,7 @@ public sealed partial class MainWindow
         // The window asks for confirmation before replacing an unreadable file.
         // From this point Retry means retry the confirmed write, not reload the bad file.
         _settingsLoadFailed = false;
-        _settings = new LauncherSettings { LastStartupLogoDate = _settings.LastStartupLogoDate };
+        _settings = new LauncherSettings { Language = _settings.Language, LastStartupLogoDate = _settings.LastStartupLogoDate };
         ApplySettings();
         _settingsWindow?.SetValues(_settings);
         SaveSettings();

@@ -4,6 +4,7 @@
 using System.Collections.ObjectModel;
 using Avalonia.Threading;
 using Wonder.Workspace;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Desktop.Components;
 
@@ -16,17 +17,28 @@ internal sealed class ComponentHost : IDisposable
     private readonly Action _stateChanged;
     private bool _disposed;
     public ComponentRegistry Registry { get; }
+    /// <summary>The launcher data directory when the host was given one; shortcut appearance files live below it.</summary>
+    internal string? DataDirectory { get; }
     public event EventHandler? Changed;
+    internal void NotifyLayoutChanged() => _stateChanged();
 
     public ComponentHost(Action openSettings, Action stateChanged, string? dataDirectory = null, ComponentRegistry? registry = null)
     {
         _stateChanged = stateChanged;
+        DataDirectory = dataDirectory;
         Registry = registry ?? BuiltInComponents.CreateRegistry(openSettings, dataDirectory ?? AppContext.BaseDirectory);
     }
 
     public ComponentDefinition GetDefinition(ComponentItem item) =>
         Registry.Find(item.Application.DefinitionId)?.Definition ??
-        new(item.Application.DefinitionId, "组件不可用", "组件定义未注册；原有内容与位置已保留。", 280, 190);
+        new(item.Application.DefinitionId, Tr("组件不可用"), Tr("组件定义未注册；原有内容与位置已保留。"), 280, 190);
+
+    internal ComponentOutline? GetOutline(ComponentItem item, ComponentVariant variant)
+    {
+        if (_applications.TryGetValue(item.Application.Id, out var entry) &&
+            entry.Status is ComponentRunStatus.Faulted or ComponentRunStatus.Unavailable) return null;
+        return Registry.Find(item.DefinitionId)?.GetOutline(variant);
+    }
 
     public ComponentSession Attach(ComponentItem item, bool visible = true)
     {
@@ -38,7 +50,7 @@ internal sealed class ComponentHost : IDisposable
             _applications.Add(application.Id, entry);
         }
         else if (!ReferenceEquals(entry.Application, application))
-            throw new InvalidOperationException("同一个应用标识不能同时绑定到不同的数据对象。");
+            throw new InvalidOperationException(Tr("同一个应用标识不能同时绑定到不同的数据对象。"));
         return new ComponentSession(entry, visible);
     }
 
@@ -95,14 +107,14 @@ internal sealed class ComponentHost : IDisposable
             if (registration is null)
             {
                 Status = ComponentRunStatus.Unavailable;
-                Error = "尚未安装或注册：" + Application.DefinitionId;
+                Error = Tr("尚未安装或注册：") + Application.DefinitionId;
                 Publish();
                 return;
             }
             Run(() =>
             {
                 _state = new StateAccess(this);
-                Runtime = registration.CreateRuntime(_state) ?? throw new InvalidOperationException("组件没有提供运行实例。");
+                Runtime = registration.CreateRuntime(_state) ?? throw new InvalidOperationException(Tr("组件没有提供运行实例。"));
                 var runtime = Runtime;
                 _runtimeChanged = (_, _) =>
                 {
@@ -142,7 +154,7 @@ internal sealed class ComponentHost : IDisposable
             Initialize();
         }
 
-        public void Fail(Exception exception)
+        private void Fail(Exception exception)
         {
             if (_disposed) return;
             Wonder.Core.LauncherDiagnostics.Warn("ComponentFailed", exception);
@@ -210,7 +222,7 @@ internal sealed class ComponentHost : IDisposable
                 Dispatcher.UIThread.VerifyAccess();
                 if (string.IsNullOrWhiteSpace(key) || key.Length > 80 || value is null || value.Length > 65_536 ||
                     !entry.Application.State.ContainsKey(key) && entry.Application.State.Count >= 64)
-                    throw new ArgumentException("组件数据超出了允许的大小。");
+                    throw new ArgumentException(Tr("组件数据超出了允许的大小。"));
                 if (entry.Application.State.TryGetValue(key, out var previous) && previous == value) return;
                 entry.Application.State[key] = value;
                 entry.RefreshValues();
@@ -254,7 +266,6 @@ internal sealed class ComponentSession : IDisposable
         if (!_disposed) _entry.Invoke(actionId, value);
     }
     public void Retry() { if (!_disposed) _entry.Retry(); }
-    internal void Fail(Exception exception) { if (!_disposed) _entry.Fail(exception); }
     public void Dispose()
     {
         if (_disposed) return;

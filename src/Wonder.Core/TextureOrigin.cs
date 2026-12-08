@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Additional terms: see ADDITIONAL_TERMS.md in the repository root.
+using static Wonder.Core.LauncherText;
+
 namespace Wonder.Core;
 
 /// <summary>Exact HTTPS origin permissions. Parsing does not resolve or classify network addresses.</summary>
@@ -30,15 +32,15 @@ public static class TextureOrigin
     public static void Validate(AccountProfile profile)
     {
         if (profile.AllowedPrivateTextureOrigins is not { } origins || origins.Count > MaximumAllowedOrigins ||
-            (profile.Kind != AccountKind.Yggdrasil && origins.Count > 0)) throw new InvalidDataException("纹理来源许可无效。");
+            (profile.Kind != AccountKind.Yggdrasil && origins.Count > 0)) throw new InvalidDataException(Tr("纹理来源许可无效。"));
         var seen = new HashSet<string>(StringComparer.Ordinal);
         foreach (var origin in origins)
         {
             try
             {
-                if (origin != Normalize(origin) || !seen.Add(origin)) throw new InvalidDataException("纹理来源许可必须唯一且规范化。");
+                if (origin != Normalize(origin) || !seen.Add(origin)) throw new InvalidDataException(Tr("纹理来源许可必须唯一且规范化。"));
             }
-            catch (ArgumentException ex) { throw new InvalidDataException("纹理来源许可无效。", ex); }
+            catch (ArgumentException ex) { throw new InvalidDataException(Tr("纹理来源许可无效。"), ex); }
         }
     }
 
@@ -53,5 +55,5 @@ public static class TextureOrigin
         return uri;
     }
 
-    private static ArgumentException InvalidOrigin() => new("纹理来源必须是明确的 HTTPS 主机和端口，不得包含路径、通配符、凭据或查询片段。");
+    private static ArgumentException InvalidOrigin() => new(Tr("纹理来源必须是明确的 HTTPS 主机和端口，不得包含路径、通配符、凭据或查询片段。"));
 }

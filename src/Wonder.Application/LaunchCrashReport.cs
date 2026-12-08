@@ -8,6 +8,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Wonder.Core;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Application;
 
@@ -168,14 +169,14 @@ public sealed class LaunchCrashReport
                 try { line = input.ReadLine(); }
                 catch (IOException)
                 {
-                    notes.Add("完整启动日志读取中断，已保留最近日志。");
+                    notes.Add(Tr("完整启动日志读取中断，已保留最近日志。"));
                     break;
                 }
                 if (line is null) break;
                 output.WriteLine(Redact(line));
             }
         }
-        else notes.Add("完整启动日志不可用，已保留最近日志。");
+        else notes.Add(Tr("完整启动日志不可用，已保留最近日志。"));
         using var recent = OpenEntry(archive, "launcher/recent.log");
         foreach (var line in _recentLines) recent.WriteLine(Redact(line));
     }
@@ -188,18 +189,18 @@ public sealed class LaunchCrashReport
         {
             if (remaining == 0)
             {
-                notes.Add("已达到游戏诊断文本总量上限，其余文件已跳过。");
+                notes.Add(Tr("已达到游戏诊断文本总量上限，其余文件已跳过。"));
                 break;
             }
             var name = file.Compressed ? file.ArchiveName[..^3] : file.ArchiveName;
             if (Redact(name) != name)
             {
-                notes.Add("已跳过文件名含有凭据的游戏诊断文件。");
+                notes.Add(Tr("已跳过文件名含有凭据的游戏诊断文件。"));
                 continue;
             }
             if (!names.Add(name))
             {
-                notes.Add($"{name} 与已收录文件同名，已跳过。");
+                notes.Add(TrFormat($"{name} 与已收录文件同名，已跳过。"));
                 continue;
             }
 
@@ -213,7 +214,7 @@ public sealed class LaunchCrashReport
                 if (info.LastWriteTimeUtc != file.LastWriteTimeUtc || info.Length != file.Length ||
                     (info.Attributes & FileAttributes.ReparsePoint) != 0 || !ParentsUnchanged(info, file.ArchiveName))
                 {
-                    notes.Add($"{name} 在保存前已变化，已跳过。");
+                    notes.Add(TrFormat($"{name} 在保存前已变化，已跳过。"));
                     continue;
                 }
                 using var source = new FileStream(file.FullPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
@@ -222,7 +223,7 @@ public sealed class LaunchCrashReport
             }
             catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
             {
-                notes.Add($"{name} 无法读取，已跳过。");
+                notes.Add(TrFormat($"{name} 无法读取，已跳过。"));
                 continue;
             }
             remaining -= readCount;
@@ -230,11 +231,11 @@ public sealed class LaunchCrashReport
             writer.Write(Redact(content));
             if (truncated)
             {
-                writer.WriteLine("[诊断文件超过大小上限，后续内容已省略]");
-                notes.Add($"{name} 超过大小上限，仅收录开头的完整行。");
+                writer.WriteLine(Tr("[诊断文件超过大小上限，后续内容已省略]"));
+                notes.Add(TrFormat($"{name} 超过大小上限，仅收录开头的完整行。"));
             }
         }
-        if (_files.Count > FileLimit) notes.Add($"诊断文件数量超过 {FileLimit}，其余文件已跳过。");
+        if (_files.Count > FileLimit) notes.Add(TrFormat($"诊断文件数量超过 {FileLimit}，其余文件已跳过。"));
     }
 
     private static bool ParentsUnchanged(FileInfo info, string archiveName)
@@ -310,7 +311,7 @@ public sealed class LaunchCrashReport
                 runtime = RuntimeInformation.FrameworkDescription,
                 processorCount = Environment.ProcessorCount
             },
-            gameLogScope = "收录本次游戏进程启动后更新的诊断文本，部分大型文件可能截断。",
+            gameLogScope = Tr("收录本次游戏进程启动后更新的诊断文本，部分大型文件可能截断。"),
             mods,
             notes
         }, new JsonSerializerOptions { WriteIndented = true });
@@ -330,7 +331,7 @@ public sealed class LaunchCrashReport
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
-            notes.Add("无法读取模组文件名列表。");
+            notes.Add(Tr("无法读取模组文件名列表。"));
             return [];
         }
     }
@@ -338,7 +339,7 @@ public sealed class LaunchCrashReport
     private string Redact(string value)
     {
         var redacted = _redact(_plan?.RedactOutput(value) ?? value);
-        return CredentialFields.Replace(redacted, "${prefix}[已隐藏凭据]");
+        return CredentialFields.Replace(redacted, "${prefix}" + Tr("[已隐藏凭据]"));
     }
 
     private static StreamWriter OpenEntry(ZipArchive archive, string name) =>

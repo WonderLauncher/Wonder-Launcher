@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Additional terms: see ADDITIONAL_TERMS.md in the repository root.
 using Wonder.Core;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Application;
 
@@ -11,11 +12,11 @@ public sealed partial class AccountService
     public Task SetServerWebsiteAsync(string id, string address) => MutateAsync(vault =>
     {
         var index = vault.Servers.FindIndex(x => x.Id == id);
-        if (index < 0) throw new AccountAuthenticationException("认证服务器不存在。");
+        if (index < 0) throw new AccountAuthenticationException(Tr("认证服务器不存在。"));
         address = address.Trim();
         if (address.Length > 2048 || address.Any(char.IsControl) || (address.Length > 0 &&
             (!Uri.TryCreate(address, UriKind.Absolute, out var uri) || uri.Scheme != "https" || uri.UserInfo.Length > 0)))
-            throw new AccountAuthenticationException("皮肤管理网站须为不含用户名和密码的 HTTPS 地址。");
+            throw new AccountAuthenticationException(Tr("皮肤管理网站须为不含用户名和密码的 HTTPS 地址。"));
         vault.Servers[index] = vault.Servers[index] with { Homepage = address.Length == 0 ? null : new Uri(address).AbsoluteUri };
     });
 

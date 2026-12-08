@@ -1,6 +1,6 @@
 # Wonder Launcher 帮助目录
 
-第一次使用 0.8.0，可以先看[从空桌面到第一次启动](../Wonder.md)。查具体操作时，按要完成的事情选一篇。
+第一次使用 0.9.3，可以先看[从空桌面到第一次启动](../Wonder.md)。查具体操作时，按要完成的事情选一篇。项目入口见 [WonderLauncher 组织主页](https://github.com/WonderLauncher)。
 
 ## 安装或更新
 
@@ -8,7 +8,7 @@
 | --- | --- |
 | 选择 Windows、Linux 或 macOS 构建，核对架构与文件名 | [各平台发行说明](32-native-cross-platform.md) |
 | 在 Linux 配置图形环境、密钥环并运行启动器 | [Linux x64 安装与运行](31-linux-trial.md) |
-| 选择标准版或轻量版，处理首次启动和运行库下载 | [标准版与轻量版](37-lightweight-distribution.md) |
+| 选择便携版或轻量版，处理首次启动和运行库下载 | [便携版与轻量版](37-lightweight-distribution.md) |
 | 更新前备份布局或设置，或处理保存失败 | [数据位置、保存与迁移](15-portable-data-and-motion.md) |
 
 ## 布置桌面
@@ -25,6 +25,7 @@
 | --- | --- |
 | 下载游戏、加载器、整合包或资源，查看任务和下载源 | [下载中心](33-download-center.md) |
 | 导入实例、管理模组和存档、配置 Java 或查看崩溃诊断 | [实例管理与启动](18-instance-management-and-launch.md) |
+| 已有实例缺游戏文件或 Java | [检查并修复已有实例](18-instance-management-and-launch.md#检查并修复已有实例) |
 | 看懂卡片上的图标和版本，了解哪些参数可单独设置 | [实例卡片与设置继承](21-settings-pages-and-instance-cards.md) |
 | 切换启动目标、移动游戏目录，或确认删除会影响哪些文件 | [选择、移动与回收](22-instance-selection-and-directory-actions.md) |
 

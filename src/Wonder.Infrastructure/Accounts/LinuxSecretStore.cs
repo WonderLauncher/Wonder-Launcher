@@ -5,6 +5,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Text;
 using Wonder.Application;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Infrastructure;
 
@@ -81,5 +82,5 @@ internal sealed class LinuxSecretStore : IAccountKeyStore
         return text.ToString();
     }
 
-    private static AccountAuthenticationException Unavailable() => new("Linux 账户保存需要 secret-tool（Debian/Ubuntu：libsecret-tools）和已解锁的桌面 Secret Service 钥匙环（如 GNOME Keyring）。请在普通桌面用户会话中启用后重试；不会将凭据改存为明文。");
+    private static AccountAuthenticationException Unavailable() => new(Tr("Linux 账户保存需要 secret-tool（Debian/Ubuntu：libsecret-tools）和已解锁的桌面 Secret Service 钥匙环（如 GNOME Keyring）。请在普通桌面用户会话中启用后重试；不会将凭据改存为明文。"));
 }

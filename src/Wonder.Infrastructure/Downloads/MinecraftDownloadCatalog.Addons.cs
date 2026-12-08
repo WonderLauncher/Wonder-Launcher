@@ -6,6 +6,7 @@ using System.Net;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Wonder.Core;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Infrastructure;
 
@@ -112,21 +113,21 @@ public sealed partial class MinecraftDownloadCatalog
         if (request.QuiltApiVersion is { } quilt) await InstallApiAddon(GameAddonKind.QuiltApi, quilt, request, root, options, progress, ct);
         if (request.OptiFineVersion is not { } optiFine) return version;
         if (!OptiFineReleases.TryGetValue(optiFine, out var trusted))
-            throw new InvalidDataException("所选 OptiFine 版本没有内置 SHA-256，无法自动安装。");
+            throw new InvalidDataException(Tr("所选 OptiFine 版本没有内置 SHA-256，无法自动安装。"));
 
         var matches = await GetGameAddonsAsync(GameAddonKind.OptiFine, request.Loader, request.MinecraftVersion, request.LoaderVersion, options, ct);
-        if (matches.All(item => item.Id != optiFine)) throw new InvalidDataException("所选 OptiFine 与当前游戏或加载器版本不兼容，请重新选择。");
+        if (matches.All(item => item.Id != optiFine)) throw new InvalidDataException(Tr("所选 OptiFine 与当前游戏或加载器版本不兼容，请重新选择。"));
         var url = await GetOptiFineDownloadUrl(optiFine, options, ct);
         var isForge = request.Loader == "forge";
         var installer = SafePath(root, (isForge ? "mods/" : "installer/") + optiFine);
         await engine.DownloadAsync(new(url, installer, trusted.Sha256, "SHA256", trusted.Size), options with { Source = DownloadSource.Official }, progress, ct);
         using var archive = ZipFile.OpenRead(installer);
-        if (archive.GetEntry("optifine/Installer.class") is null) throw new InvalidDataException("OptiFine 下载文件缺少官方安装器。");
+        if (archive.GetEntry("optifine/Installer.class") is null) throw new InvalidDataException(Tr("OptiFine 下载文件缺少官方安装器。"));
         if (isForge)
         {
             if (archive.GetEntry("optifine/OptiFineForgeTweaker.class") is null &&
                 archive.GetEntry("META-INF/services/cpw.mods.modlauncher.api.ITransformationService") is null)
-                throw new InvalidDataException("OptiFine 下载文件缺少 Forge 加载入口。");
+                throw new InvalidDataException(Tr("OptiFine 下载文件缺少 Forge 加载入口。"));
             return version;
         }
         return await InstallStandaloneOptiFine(archive, installer, optiFine, version, root, javaPath, options, progress, ct);
@@ -136,10 +137,10 @@ public sealed partial class MinecraftDownloadCatalog
         DownloadOptions options, IProgress<DownloadProgress>? progress, CancellationToken ct)
     {
         var name = kind == GameAddonKind.FabricApi ? "Fabric API" : "Quilted Fabric API / Quilt Standard Libraries";
-        var project = AddonProject(kind, request.Loader) ?? throw new InvalidDataException($"{name} 与当前加载器不兼容。");
+        var project = AddonProject(kind, request.Loader) ?? throw new InvalidDataException(TrFormat($"{name} 与当前加载器不兼容。"));
         var versions = await GetResourceVersionsAsync(project, request.MinecraftVersion, request.Loader, options, ct);
         var version = versions.FirstOrDefault(item => item.Id == id && IsInstallableApi(item, project, request.MinecraftVersion, request.Loader))
-            ?? throw new InvalidDataException($"找不到所选 {name} 版本，请重新选择。");
+            ?? throw new InvalidDataException(TrFormat($"找不到所选 {name} 版本，请重新选择。"));
         var resource = new ResourceProject(project, name, "", DownloadResourceKind.Mod);
         await InstallResourceAsync(new(resource, version, root, request.MinecraftVersion, request.Loader), options, progress, ct);
     }
@@ -155,14 +156,14 @@ public sealed partial class MinecraftDownloadCatalog
                 !Regex.IsMatch(token, @"\A[A-Za-z0-9_-]{1,128}\z", RegexOptions.CultureInvariant, OptiFineParseTimeout)) continue;
             return OptiFineHost + "/downloadx?f=" + escaped + "&x=" + token;
         }
-        throw new InvalidDataException("OptiFine 官网未返回对应的下载链接，请重试。");
+        throw new InvalidDataException(Tr("OptiFine 官网未返回对应的下载链接，请重试。"));
     }
 
     private async Task<string> InstallStandaloneOptiFine(ZipArchive archive, string installer, string filename, string minecraft,
         string root, string javaPath, DownloadOptions options, IProgress<DownloadProgress>? progress, CancellationToken ct)
     {
         if (archive.GetEntry("optifine/Patcher.class") is null || archive.GetEntry("optifine/OptiFineTweaker.class") is null)
-            throw new InvalidDataException("此 OptiFine 安装包没有原版补丁入口。");
+            throw new InvalidDataException(Tr("此 OptiFine 安装包没有原版补丁入口。"));
         var build = filename[(filename.StartsWith("preview_", StringComparison.Ordinal) ? "preview_OptiFine_" : "OptiFine_").Length..^4];
         var coordinate = "optifine:OptiFine:" + build;
         var library = SafePath(root, "libraries/" + LaunchArguments.Maven(coordinate));
@@ -173,10 +174,10 @@ public sealed partial class MinecraftDownloadCatalog
         try
         {
             File.Delete(patched);
-            progress?.Report(new("应用 OptiFine 客户端补丁"));
+            progress?.Report(new(Tr("应用 OptiFine 客户端补丁")));
             await RunOptiFinePatcher(javaPath, root, ["-cp", installer, "optifine.Patcher", vanillaJar, installer, patched], ct);
             using (var output = ZipFile.OpenRead(patched))
-                if (output.GetEntry("optifine/OptiFineTweaker.class") is null) throw new InvalidDataException("OptiFine 补丁输出缺少启动入口。");
+                if (output.GetEntry("optifine/OptiFineTweaker.class") is null) throw new InvalidDataException(Tr("OptiFine 补丁输出缺少启动入口。"));
             File.Move(patched, library, true);
         }
         finally { File.Delete(patched); }
@@ -199,8 +200,8 @@ public sealed partial class MinecraftDownloadCatalog
             using var reader = new StreamReader(new MemoryStream(await ArchiveEntryContent.ReadAsync(descriptor, 256, ct)));
             var version = (await reader.ReadToEndAsync(ct)).Trim();
             if (!Regex.IsMatch(version, @"\A\d+(\.\d+)+\z", RegexOptions.CultureInvariant, OptiFineParseTimeout))
-                throw new InvalidDataException("OptiFine 启动库版本描述无效。");
-            var entry = archive.GetEntry($"launchwrapper-of-{version}.jar") ?? throw new InvalidDataException("OptiFine 安装包缺少启动库。");
+                throw new InvalidDataException(Tr("OptiFine 启动库版本描述无效。"));
+            var entry = archive.GetEntry($"launchwrapper-of-{version}.jar") ?? throw new InvalidDataException(Tr("OptiFine 安装包缺少启动库。"));
             var name = "optifine:launchwrapper-of:" + version;
             await ExtractInstallerEntry(entry, SafePath(root, "libraries/" + LaunchArguments.Maven(name)), ct);
             return name;
@@ -228,8 +229,8 @@ public sealed partial class MinecraftDownloadCatalog
             await process.WaitForExitAsync();
             try { await Task.WhenAll(stdout, stderr); } catch (OperationCanceledException) { }
             ct.ThrowIfCancellationRequested();
-            throw new TimeoutException("OptiFine 客户端补丁处理超时。");
+            throw new TimeoutException(Tr("OptiFine 客户端补丁处理超时。"));
         }
-        if (process.ExitCode != 0) throw new InvalidDataException("OptiFine 客户端补丁失败：" + await stderr + "\n" + await stdout);
+        if (process.ExitCode != 0) throw new InvalidDataException(Tr("OptiFine 客户端补丁失败：") + await stderr + "\n" + await stdout);
     }
 }

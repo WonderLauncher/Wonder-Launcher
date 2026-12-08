@@ -2,58 +2,70 @@
 
 [简体中文](README.md) · **English**
 
-Wonder is an independent desktop launcher for Minecraft Java Edition. Arrange favorite instances, launch buttons, logs, and notes on one desktop. Open individual tools from the Component Library whenever you need them.
+Wonder is an independent desktop launcher for Minecraft Java Edition. Put your favorite instances, launch buttons, logs, and notes on the same workspace. Open the Component Library on its own when you need a tool for a moment.
 
-The latest public release is **0.9.2 Preview**. The release page includes Windows and Linux x64 downloads, SHA-256 checksums, and the corresponding source. Build and sign locally from source on macOS. [Downloads and release notes][release] · [First launch guide (Chinese)][first-run] · [Help topics (Chinese)][guides] · [Organization and screenshots][organization]
+Right-click a desktop component and choose **Shortcut style** to change that shortcut. Every built-in component supports icon and bar styles. Notes, Instance Management, Launch Game, Launch Log, and Downloads can also fill an area as panels. Collapsing an area into a sidebar gives each component a compact entry with its current status. Built-in cards use consistent dimensions, and the instance panel's quick picker and Manage instances button line up with cards at the same scale. The panel's action menu opens directory tools, launch settings, or resource management in their own windows. Select the account avatar to switch accounts. Panels can each use a local background image, and the Component Library shows how many shortcuts each app has on the desktop. Panels tile within an area and use multiple pages when space runs out. [Component styles and shared state (Chinese)](Guides/16-component-system.md)
+
+The latest build is **0.9.3 Preview · main**, with the launcher and its built-in components. It adds an English interface alongside Simplified Chinese, reads the system theme at first launch, and improves text layout on download and launch cards. [Downloads and release notes](https://github.com/WonderLauncher/Wonder-Launcher/releases/tag/v0.9.3-main) · [First launch guide (Chinese)](Wonder.md) · [Help topics (Chinese)](Guides/README.md)
 
 ## Download Wonder
 
 | Platform | Portable, with .NET included | Standard lightweight, with .NET on demand |
 | --- | --- | --- |
-| Windows x64 | [Download EXE][win-portable] | [Download lightweight EXE][win-light] |
-| Linux x64 | [Download executable][linux-portable] | [Download lightweight executable][linux-light] |
+| Windows x64 | Run `Wonder-0.9.3-win-x64.exe` | Run `Wonder-0.9.3-win-x64-lightweight.exe` |
+| Linux x64 | Make `Wonder-0.9.3-linux-x64` executable, then run it | Make `Wonder-0.9.3-linux-x64-lightweight` executable, then run it |
+| macOS Intel / Apple Silicon | Build the matching `.app` from source and sign it locally on a Mac | — |
 
-The portable edition includes .NET. If no compatible .NET 10 x64 runtime is available, the standard lightweight edition downloads one from Microsoft and verifies it. On Linux, make the downloaded program executable before running it. Check for a new version in **Settings → Launcher settings → Launcher updates**. The standard lightweight edition also supports opt-in automatic updates. [Release user guide (Chinese)][first-run]
+The portable edition includes .NET. The standard lightweight edition uses an installed .NET 10 x64 runtime when available. Otherwise, it downloads the runtime from Microsoft, checks its SHA-512 hash, and installs it for the current user. Linux requires a desktop session and an unlocked system keyring to save accounts. [Native builds](Guides/32-native-cross-platform.md) · [Linux help](Guides/31-linux-trial.md) · [Lightweight edition](Guides/37-lightweight-distribution.md) (Chinese)
 
-## What you can do in the release
+On first launch, the default home shows your launch panel and shortcuts for instances, accounts, downloads, and settings. Use **WONDER → Component Library** to open other tools. Install Minecraft in **Downloads** or add an existing game folder in **Instance Management**. Choose a profile in **Account Management**, then select **Launch game**. [First launch guide (Chinese)](Wonder.md)
 
-- Arrange shortcuts, split areas, or collapse them into sidebars. Move controls within panels, give panels their own background images, and choose which layout and appearance settings to export. [Desktop guide (Chinese)][workspace]
-- Install Minecraft and mod loaders, or add an existing instance. Wonder checks game files by default before launch and asks whether to repair missing or damaged files. Set Java, memory, and the game directory per instance. [Instances and launch (Chinese)][instances]
-- Find mods, modpacks, resource packs, shader packs, and data packs by content type and game version. Choose which files to include when exporting a modpack. [Downloads and modpacks (Chinese)][downloads]
-- Switch between Microsoft, offline, and third-party Yggdrasil accounts. Microsoft sign-in checks game ownership. [Accounts and authentication (Chinese)][accounts]
+Wonder reads the system display language and appearance on first launch. It uses Simplified Chinese and a dark theme when the corresponding setting is unavailable. Change the interface language under **Settings → Launcher settings → Interface language**, then restart Wonder. Change the theme under **Personalization**. [Launcher settings (Chinese)](Guides/14-settings-component.md)
 
-After an update, Wonder keeps using the `WonderData/` next to the application. Game files and saves live in the game directories of your instances. [Portable data and migration (Chinese)][data]
+To restore the default home, open the **WONDER** menu and select **Restore default home**. You can choose which appearance settings and backgrounds to apply. The workspace context menu also offers a two-area layout for launching and managing instances, and tools to import or export a `.wonderdesktop` package. [Desktop layout packages (Chinese)](Guides/13-wonder-ui-foundation.md#导入和导出桌面布局包)
+
+## What you can do
+
+- **Arrange your desktop.** Split areas, collapse them into sidebars, and move controls inside panels in edit mode. Anchor shortcuts to the center or keep their positions proportional to the edges. Adjust background opacity for all shortcuts or for an individual shortcut. Both frosted glass and flat styles support light and dark themes and accent colors. [Workspace controls](Guides/13-wonder-ui-foundation.md) · [Personalization](Guides/14-settings-component.md) (Chinese)
+- **Manage instances and game files.** Add existing game folders, install Minecraft and mod loaders, and set Java, memory, and the game directory per instance. Instance details include mods, resource packs, shader packs, saves, and screenshots. Wonder checks game files before launch by default. Choose **Repair and continue** to repair supported missing or damaged files and check them again before launch. [Instance management and launch (Chinese)](Guides/18-instance-management-and-launch.md)
+- **Find and share content.** Filter mods, modpacks, resource packs, shader packs, and data packs by category, keyword, and Minecraft version. Install a data pack into a selected world or save its release file. Export a `.mrpack` and choose which settings, mods, resources, and personal files to include. The Download Center can preview and roll back supported resource updates. [Downloads and modpacks (Chinese)](Guides/33-download-center.md)
+- **Choose a game account.** Wonder supports Microsoft, offline, and third-party Yggdrasil accounts. Drag a supported authentication site's import link into Wonder, review the address, and add it. Third-party accounts can use the service's skins and capes. Microsoft sign-in checks game ownership. The maintainer verified Microsoft sign-in and Minecraft Services AppID access with a real account in Wonder 0.5. Offline profiles provide a local game identity. [Accounts and authentication](Guides/26-account-management.md) · [Privacy](PRIVACY.md) (Chinese)
+
+Instance Management can clone instances, create or restore backups, and import local modpacks. Use **Unregister** or **Stop tracking** to remove an entry from Wonder and keep the files. New Minecraft installs start with the launcher interface language when the game version supports it. Existing shared game directories keep the player's language setting. [Instance management (Chinese)](Guides/18-instance-management-and-launch.md) · [Downloads (Chinese)](Guides/33-download-center.md)
+
+## Updates, feedback, and telemetry
+
+Check for a new version under **Settings → Launcher settings → Launcher updates**. The standard lightweight edition can download and verify an update in the background and install it when Wonder exits. In the portable edition, open the download link and replace the executable after closing Wonder. Updates continue to use the same `WonderData/` and game folders. [Launcher updates](Guides/14-settings-component.md#更新启动器) · [Portable data and migration](Guides/15-portable-data-and-motion.md) (Chinese)
+
+Send feedback from **Settings → Launcher settings → Feedback and telemetry**. Telemetry is off by default and can be enabled separately. [Privacy details (Chinese)](PRIVACY.md#反馈与遥测)
 
 ## Build from source
 
-This repository contains the desktop launcher source. To build a specific release, use the corresponding source archive or tag on the release page.
-
-From the source root, build and run with the .NET 10 SDK.
+From the repository root, use the .NET 10 SDK to build and run the desktop app against the installed runtime.
 
 ```powershell
 dotnet build Wonder.slnx -c Release
 dotnet run --project src/Wonder.Desktop/Wonder.Desktop.csproj
 ```
 
-Use PowerShell 7.4 or later to publish a portable build. For example, `pwsh -File packaging/Wonder.Publish.ps1 -Runtime win-x64` puts the Windows x64 application in `artifacts/Wonder-win-x64/`. Other targets are `linux-x64`, `osx-x64`, and `osx-arm64`. [Platform builds and signing (Chinese)][platform]
+Producing a portable build requires PowerShell 7.4 or later. The following command builds the Windows x64 edition and places it in `artifacts/Wonder-win-x64/`.
+
+```powershell
+pwsh -File packaging/Wonder.Publish.ps1 -Runtime win-x64
+```
+
+The other targets are `linux-x64`, `osx-x64`, and `osx-arm64`. Omit `-Runtime` to build all four. The script writes application files, corresponding source, and a SHA-256 manifest to `artifacts/`. The macOS targets each produce a `Wonder Launcher.app` bundle. [Platform builds and signing (Chinese)](Guides/32-native-cross-platform.md)
+
+To build portable and lightweight editions from the same source snapshot, install Go 1.23 or later as well.
+
+```powershell
+& ./packaging/Wonder.Publish.ps1 -Runtime @('win-x64','linux-x64') -IncludeLightweight
+```
+
+The 0.9.3 release includes `Wonder-0.9.3-source.tar.gz` and `Wonder-0.9.3-SHA256SUMS`. With a source archive, you can rebuild the lightweight edition separately using `packaging/Wonder.PublishLightweight.ps1`. [Build and verification guide (Chinese)](Guides/37-lightweight-distribution.md)
 
 ## License and contact
 
-Wonder is an independent project unaffiliated with Mojang or Microsoft. Its original code and documentation are licensed under **GPL-3.0-only**, with attribution, modification-marking, and trademark terms permitted by GPLv3 sections 7(b), 7(c), and 7(e). Compliant commercial use is allowed. Distributors must provide the corresponding source and keep the applicable project and third-party notices. [License](LICENSE) · [Additional terms](ADDITIONAL_TERMS.md) · [Brand policy](BRANDING.md) · [Third-party notices](THIRD-PARTY-NOTICES.md)
+Wonder's original code and documentation are licensed under **GPL-3.0-only**, with attribution, modification-marking, and trademark terms permitted by GPLv3 sections 7(b), 7(c), and 7(e). Compliant commercial use is allowed. Distributors must provide the corresponding source and retain the applicable project and third-party notices. This independent project is unaffiliated with Mojang or Microsoft. [License](LICENSE) · [Additional terms](ADDITIONAL_TERMS.md) · [Brand policy](BRANDING.md) · [Third-party notices](THIRD-PARTY-NOTICES.md)
 
-Maintained by TouristH · [Contributing](CONTRIBUTING.md) · [Issues](https://github.com/WonderLauncher/Wonder-Launcher/issues) · [Email](mailto:radiafidw@gmail.com)
-
-[release]: https://github.com/WonderLauncher/Wonder-Launcher/releases/tag/v0.9.2
-[first-run]: https://github.com/WonderLauncher/Wonder-Launcher/blob/v0.9.2/Wonder.md
-[guides]: https://github.com/WonderLauncher/Wonder-Launcher/blob/v0.9.2/Guides/README.md
-[organization]: https://github.com/WonderLauncher
-[win-portable]: https://github.com/WonderLauncher/Wonder-Launcher/releases/download/v0.9.2/Wonder-0.9.2-win-x64.exe
-[win-light]: https://github.com/WonderLauncher/Wonder-Launcher/releases/download/v0.9.2/Wonder-0.9.2-win-x64-lightweight.exe
-[linux-portable]: https://github.com/WonderLauncher/Wonder-Launcher/releases/download/v0.9.2/Wonder-0.9.2-linux-x64
-[linux-light]: https://github.com/WonderLauncher/Wonder-Launcher/releases/download/v0.9.2/Wonder-0.9.2-linux-x64-lightweight
-[workspace]: https://github.com/WonderLauncher/Wonder-Launcher/blob/v0.9.2/Guides/13-wonder-ui-foundation.md
-[instances]: https://github.com/WonderLauncher/Wonder-Launcher/blob/v0.9.2/Guides/18-instance-management-and-launch.md
-[downloads]: https://github.com/WonderLauncher/Wonder-Launcher/blob/v0.9.2/Guides/33-download-center.md
-[accounts]: https://github.com/WonderLauncher/Wonder-Launcher/blob/v0.9.2/Guides/26-account-management.md
-[data]: https://github.com/WonderLauncher/Wonder-Launcher/blob/v0.9.2/Guides/15-portable-data-and-motion.md
-[platform]: Guides/32-native-cross-platform.md
+Maintained by TouristH. Use GitHub Issues for general questions or suggestions, and email for account or security matters. [Organization](https://github.com/WonderLauncher) · [Issues](https://github.com/WonderLauncher/Wonder-Launcher/issues) · [Email the maintainer](mailto:radiafidw@gmail.com)

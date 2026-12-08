@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Additional terms: see ADDITIONAL_TERMS.md in the repository root.
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Core;
 
@@ -13,10 +14,10 @@ public sealed class CredentialRedactor(IEnumerable<string> sensitiveValues)
     {
         foreach (var secret in _values)
         {
-            value = value.Replace(secret, "[已隐藏凭据]", StringComparison.Ordinal);
+            value = value.Replace(secret, Tr("[已隐藏凭据]"), StringComparison.Ordinal);
             var escaped = Uri.EscapeDataString(secret);
             if (!string.Equals(secret, escaped, StringComparison.Ordinal))
-                value = value.Replace(escaped, "[已隐藏凭据]", StringComparison.Ordinal);
+                value = value.Replace(escaped, Tr("[已隐藏凭据]"), StringComparison.Ordinal);
         }
         return value;
     }

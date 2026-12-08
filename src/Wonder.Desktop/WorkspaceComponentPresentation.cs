@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Additional terms: see ADDITIONAL_TERMS.md in the repository root.
-using System.Diagnostics;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
-using Avalonia.Threading;
+using Wonder.UI;
+using Wonder.UI.Avalonia;
 using Wonder.Workspace;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Desktop;
 
@@ -20,9 +21,12 @@ public sealed partial class WorkspaceView
     private sealed class LandingOutline : Control
     {
         private readonly Pen _edge = new(Palette.Accent, 1.5);
-        private readonly DispatcherTimer _settleTimer = new() { Interval = TimeSpan.FromMilliseconds(16) };
-        private readonly Stopwatch _settleClock = new();
+        private static readonly MotionPreset SettleMotion = new(TimeSpan.FromMilliseconds(150), MotionEasing.QuadraticOut);
+        private readonly MotionChannel _settle = WonderMotion.CreateChannel();
         private double _outset = 1.5;
+        private Geometry? _sourceOutline;
+        private Geometry? _scaledOutline;
+        private Size _outlineSize;
 
         public LandingOutline()
         {
@@ -30,53 +34,69 @@ public sealed partial class WorkspaceView
             IsHitTestVisible = IsVisible = false;
             UseLayoutRounding = false;
             ZIndex = 405;
-            _settleTimer.Tick += (_, _) =>
-            {
-                var t = Math.Min(1, _settleClock.Elapsed.TotalMilliseconds / 150);
-                if (t >= 1 || !WonderMaterials.IsGlass) { Hide(); return; }
-                var remaining = (1 - t) * (1 - t);
-                _outset = .5 + 2 * remaining;
-                Opacity = .9 * remaining;
-                InvalidateVisual();
-            };
             DetachedFromVisualTree += (_, _) => Hide();
         }
 
-        public void Show(Rect bounds)
+        public void Show(Rect bounds, Geometry? outline)
         {
-            if (_settleTimer.IsEnabled) Hide();
+            if (_settle.IsPlaying) Hide();
+            if (_sourceOutline != outline || _outlineSize != bounds.Size)
+            {
+                _sourceOutline = outline;
+                _outlineSize = bounds.Size;
+                _scaledOutline = outline is null ? null : WonderGeometry.AtSize(outline, bounds.Size);
+                InvalidateVisual();
+            }
             IsVisible = true;
             Opacity = .9;
             Arrange(bounds);
         }
 
-        public void Settle(Rect bounds)
+        public void Settle(Rect bounds, Geometry? outline)
         {
             if (!WonderMaterials.IsGlass || !ButtonClickRipples.AnimationsEnabled() || bounds.Width <= 0 || bounds.Height <= 0) { Hide(); return; }
-            Show(bounds);
-            _settleClock.Restart();
-            _settleTimer.Start();
+            Show(bounds, outline);
+            _settle.Play(SettleMotion, progress =>
+            {
+                var remaining = 1 - progress;
+                _outset = .5 + 2 * remaining;
+                Opacity = .9 * remaining;
+                InvalidateVisual();
+            }, Hide, static () => WonderMaterials.IsGlass);
         }
 
         public void Hide()
         {
-            _settleTimer.Stop();
-            _settleClock.Reset();
+            _settle.Cancel();
             _outset = 1.5;
             IsVisible = false;
         }
 
         public override void Render(DrawingContext context)
         {
+            if (_scaledOutline is not null)
+            {
+                using (context.PushOpacity(.09)) context.DrawGeometry(Palette.Accent, null, _scaledOutline);
+                _edge.Thickness = 2 * _outset + 1.5;
+                context.DrawGeometry(null, _edge, _scaledOutline);
+                return;
+            }
+            _edge.Thickness = 1.5;
             var rect = new Rect(Bounds.Size);
             using (context.PushOpacity(.09)) context.DrawRectangle(Palette.Accent, null, rect, 8, 8);
             context.DrawRectangle(null, _edge, rect.Inflate(_outset), 8 + _outset, 8 + _outset);
         }
     }
 
+    private Geometry? LandingGeometry(ComponentItem item, Area? target)
+    {
+        var sidebar = target?.SidebarEdge is not null and not SidebarEdge.None;
+        var variant = Components.Registry.ResolveVariant(item.DefinitionId, item.RequestedVariant, sidebar);
+        return Components.GetOutline(item, variant.Variant)?.Geometry;
+    }
+
     private Size ComponentFootprint(ComponentItem item, Area? area) => ComponentView.GetFootprint(
-        Components.GetDefinition(item), ComponentScale,
-        area?.SidebarEdge is not null and not SidebarEdge.None && Components.Registry.Find(item.DefinitionId)?.SidebarEntry is not null);
+        Components, item, ComponentScale, area?.SidebarEdge is not null and not SidebarEdge.None);
 
     internal void ConfigureComponentPreview(ComponentView preview, PixelPoint screenPoint)
     {
@@ -85,15 +105,21 @@ public sealed partial class WorkspaceView
         ConfigureComponentPreview(preview, area);
     }
 
-    private void ConfigureComponentPreview(ComponentView preview, Area? area) =>
-        preview.SetAreaPresentation(area?.SidebarEdge is not null and not SidebarEdge.None);
+    private void ConfigureComponentPreview(ComponentView preview, Area? area)
+    {
+        var bounds = area == null ? default : GetAreaBounds(area.Id);
+        var panel = area is not null && _areas.TryGetValue(area.Id, out var view)
+            ? view.PanelBounds(preview.Item, new Size(bounds.Width, bounds.Height)) : null;
+        preview.SetAreaPresentation(area?.SidebarEdge is not null and not SidebarEdge.None, panel?.Size);
+    }
 
     private void ArrangeComponentDrop(LayoutSnapshot snapshot, Size size)
     {
         var gesture = _gesture;
         ComponentItem item;
         Area? source;
-        Point pointer, anchor, center;
+        Point pointer;
+        ComponentGrabAnchor grab;
         bool effectAccepted;
         if (gesture is { Active: true, Component: { } moving })
         {
@@ -101,40 +127,39 @@ public sealed partial class WorkspaceView
             {
                 _landingOutline.Hide();
                 _dragText.Foreground = Palette.Accent;
-                _dragText.Text = "松开移除此快捷方式 · Esc 取消";
+                _dragText.Text = Tr("松开移除此快捷方式 · Esc 取消");
                 return;
             }
             item = moving;
             source = Document.FindArea(gesture.AreaId!);
             pointer = gesture.Last;
-            anchor = pointer;
-            center = DragCenter(gesture);
+            grab = gesture.Anchor;
             effectAccepted = true;
         }
         else if (_incomingDrag is { } incoming)
         {
             item = incoming.Item;
             source = incoming.Source;
-            anchor = pointer = _libraryPointer;
-            center = anchor + incoming.GrabOffset * ComponentScale;
+            pointer = _libraryPointer;
+            grab = incoming.Anchor;
             effectAccepted = _incomingEffects.HasFlag(incoming.Effect);
         }
         else return;
 
-        var target = AreaAt(anchor, snapshot) is { } id ? Document.FindArea(id) : null;
+        var target = AreaAt(pointer, snapshot) is { } id ? Document.FindArea(id) : null;
         if (gesture != null) gesture.TargetAreaId = target?.Id;
         var allowed = effectAccepted && new Rect(size).Contains(pointer) && CanPlaceComponent(source, target);
         SetComponentDropHint(source, target, allowed);
 
         var bounds = target == null ? new LayoutRect(0, 0, size.Width, size.Height) : snapshot.Areas[target.Id];
-        var landing = ComponentLanding(item, center, target, bounds).Bounds;
+        var landing = ComponentLanding(item, pointer, grab, target, bounds).Bounds;
         if (_libraryPreview != null)
         {
-            _libraryPreview.SetAreaPresentation(target?.SidebarEdge is not null and not SidebarEdge.None);
-            _libraryPreview.Opacity = allowed ? .85 : .55;
+            ConfigureComponentPreview(_libraryPreview, target);
+            _libraryPreview.SetDragOpacity(allowed ? .85 : .55);
             _libraryPreview.Arrange(landing);
         }
-        if (allowed) _landingOutline.Show(landing);
+        if (allowed) _landingOutline.Show(landing, LandingGeometry(item, target));
         else _landingOutline.Hide();
     }
 
@@ -143,12 +168,12 @@ public sealed partial class WorkspaceView
         _dragText.Foreground = allowed ? Palette.Accent : Palette.Error;
         _dragText.Text = (allowed, source, target) switch
         {
-            (false, _, { Components.Count: >= 24 }) when source != target => "功能区已满 · 松开取消",
-            (false, _, _) => "此处无法放置 · 松开取消",
-            (_, null, null) => "松开创建功能区并放置快捷方式",
-            (_, null, _) => "松开创建快捷方式",
-            _ when _gesture is { } gesture && gesture.Last == gesture.Start => "拖入功能区放置 · Esc 取消",
-            _ => "松开放入功能区 · Esc 取消"
+            (false, _, { Components.Count: >= 24 }) when source != target => Tr("功能区已满 · 松开取消"),
+            (false, _, _) => Tr("此处无法放置 · 松开取消"),
+            (_, null, null) => Tr("松开创建功能区并放置快捷方式"),
+            (_, null, _) => Tr("松开创建快捷方式"),
+            _ when _gesture is { } gesture && gesture.Last == gesture.Start => Tr("拖入功能区放置 · Esc 取消"),
+            _ => Tr("松开放入功能区 · Esc 取消")
         };
     }
 }

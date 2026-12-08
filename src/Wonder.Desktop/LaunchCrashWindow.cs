@@ -7,9 +7,9 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
-using Avalonia.Media;
 using Avalonia.Threading;
 using Wonder.Application;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Desktop;
 
@@ -19,45 +19,43 @@ internal sealed class LaunchCrashWindow : Window
 
     private LaunchCrashWindow(LaunchCrashReport report)
     {
-        Title = report.ExitCode is null ? "游戏出错" : "游戏异常退出";
+        Title = report.ExitCode is null ? Tr("游戏出错") : Tr("游戏异常退出");
         Width = 550;
         SizeToContent = SizeToContent.Height;
         CanResize = false;
         ShowInTaskbar = false;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
-        Background = Palette.Background;
-        Foreground = Palette.Text;
+        PageStyles.ApplyWindowTheme(this);
         WonderMark.ApplyIcon(this);
 
         var details = new StackPanel { Spacing = 10 };
         details.Children.Add(PageStyles.PageTitle(Title));
-        details.Children.Add(PageStyles.Hint(report.ExitCode is { } code ? $"{report.InstanceName} · 退出代码 {code}" : report.InstanceName));
+        details.Children.Add(PageStyles.Hint(report.ExitCode is { } code ? TrFormat($"{report.InstanceName} · 退出代码 {code}") : report.InstanceName));
         details.Children.Add(PageStyles.Hint(report.Reason));
-        var prompt = PageStyles.Hint("是否将本次启动记录、游戏日志、崩溃报告和运行环境信息打包成 ZIP 保存到本机？");
+        var prompt = PageStyles.Hint(Tr("是否将本次启动记录、游戏日志、崩溃报告和运行环境信息打包成 ZIP 保存到本机？"));
         details.Children.Add(prompt);
 
-        var path = new SelectableTextBlock { Text = report.DestinationDirectory, TextWrapping = TextWrapping.Wrap, FontSize = 12, Foreground = Palette.Text };
-        AutomationProperties.SetName(path, "错误日志保存位置");
+        var path = PageStyles.Body(report.DestinationDirectory, selectable: true);
+        AutomationProperties.SetName(path, Tr("错误日志保存位置"));
         var pathInfo = new StackPanel { Spacing = 4 };
-        pathInfo.Children.Add(PageStyles.Hint("保存位置"));
+        pathInfo.Children.Add(PageStyles.Hint(Tr("保存位置")));
         pathInfo.Children.Add(path);
         details.Children.Add(PageStyles.Card(pathInfo));
-        var status = PageStyles.Hint("");
-        status.IsVisible = false;
-        AutomationProperties.SetName(status, "错误日志保存状态");
+        var status = new StatusTextBlock { IsVisible = false };
+        AutomationProperties.SetName(status, Tr("错误日志保存状态"));
         details.Children.Add(status);
 
-        var dismiss = new Button { Content = "不保存", IsCancel = true, MinHeight = 34 };
-        AutomationProperties.SetName(dismiss, "不保存错误日志");
+        var dismiss = new Button { Content = Tr("不保存"), IsCancel = true, MinHeight = 34 };
+        AutomationProperties.SetName(dismiss, Tr("不保存错误日志"));
         dismiss.Click += (_, _) => Close();
-        var save = new Button { Content = "保存错误日志", IsDefault = true, MinHeight = 34 };
-        AutomationProperties.SetName(save, "保存错误日志");
-        var openDirectory = new Button { Content = "打开保存目录", IsVisible = false, MinHeight = 34 };
-        AutomationProperties.SetName(openDirectory, "打开错误日志目录");
+        var save = new Button { Content = Tr("保存错误日志"), IsDefault = true, MinHeight = 34 };
+        AutomationProperties.SetName(save, Tr("保存错误日志"));
+        var openDirectory = new Button { Content = Tr("打开保存目录"), IsVisible = false, MinHeight = 34 };
+        AutomationProperties.SetName(openDirectory, Tr("打开错误日志目录"));
         openDirectory.Click += (_, _) =>
         {
             try { using var opened = Process.Start(new ProcessStartInfo(report.DestinationDirectory) { UseShellExecute = true }); }
-            catch (Exception error) { ShowStatus("无法打开保存目录：" + error.Message, Palette.Error); }
+            catch (Exception error) { ShowStatus(Tr("无法打开保存目录：") + error.Message, TextTone.Error); }
         };
 
         save.Click += (_, _) => UiOperation.Start(async () =>
@@ -65,20 +63,20 @@ internal sealed class LaunchCrashWindow : Window
             if (_saving || !save.IsVisible) return;
             _saving = true;
             dismiss.IsEnabled = save.IsEnabled = false;
-            ShowStatus("正在打包错误日志…", Palette.Muted);
+            ShowStatus(Tr("正在打包错误日志…"), TextTone.Muted);
             try
             {
                 path.Text = await report.SaveAsync();
-                ShowStatus("错误日志已保存。", Palette.Accent);
+                ShowStatus(Tr("错误日志已保存。"), TextTone.Accent);
                 prompt.IsVisible = false;
                 openDirectory.IsVisible = true;
                 save.IsDefault = false;
                 save.IsVisible = false;
-                dismiss.Content = "关闭";
+                dismiss.Content = Tr("关闭");
                 dismiss.IsDefault = true;
-                AutomationProperties.SetName(dismiss, "关闭错误日志窗口");
+                AutomationProperties.SetName(dismiss, Tr("关闭错误日志窗口"));
             }
-            catch (Exception error) { ShowStatus("保存失败，请检查保存目录的权限和磁盘空间后重试。\n" + error.Message, Palette.Error); }
+            catch (Exception error) { ShowStatus(Tr("保存失败，请检查保存目录的权限和磁盘空间后重试。\n") + error.Message, TextTone.Error); }
             finally
             {
                 _saving = false;
@@ -96,10 +94,10 @@ internal sealed class LaunchCrashWindow : Window
         layout.Children.Add(actions);
         Content = layout;
 
-        void ShowStatus(string text, IBrush foreground)
+        void ShowStatus(string text, TextTone tone)
         {
             status.Text = text;
-            status.Foreground = foreground;
+            status.Tone = tone;
             status.IsVisible = true;
         }
     }

@@ -30,10 +30,22 @@ Thumbs.db
 /tests/
 /tools/
 /src/Wonder.Plugin.*/
-/packaging/Wonder.BuildPleaseWaitAgent.ps1
 /packaging/Wonder.PackagePleaseWait.ps1
 /packaging/Wonder.PackageWorkspaceTutorial.ps1
+/packaging/Wonder.BuildPleaseWaitAgent.ps1
+/packaging/Wonder.Runtime.ps1
+/packaging/Wonder.Runtime.sh
+/packaging/Wonder.cmd
+/packaging/Wonder.sh
+/packaging/bootstrap/payload.gz
+/packaging/bootstrap/payload.sha256
+/packaging/bootstrap/materials.zip
+/packaging/bootstrap/*_test.go
 /AGENTS.md
+/CONTRIBUTING.md
+/src/Wonder.Desktop/Assets/Brand/README.md
+/.playwright-cli/
+/output/
 /.workbuddy/
 /Wonder.Development.slnx
 

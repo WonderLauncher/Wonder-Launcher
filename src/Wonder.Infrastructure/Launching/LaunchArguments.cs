@@ -5,6 +5,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using static Wonder.Infrastructure.LocalFiles;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Infrastructure;
 
@@ -47,7 +48,7 @@ internal static class LaunchArguments
             else if (char.IsWhiteSpace(c) && quote == '\0') { if (started) { result.Add(value.ToString()); value.Clear(); started = false; } }
             else { value.Append(c); started = true; }
         }
-        if (quote != '\0') throw new InvalidDataException("参数的引号没有闭合。");
+        if (quote != '\0') throw new InvalidDataException(Tr("参数的引号没有闭合。"));
         if (started) result.Add(value.ToString());
         return result;
     }
@@ -65,14 +66,14 @@ internal static class LaunchArguments
             if (os.Get("version").Text() is { } version && !Matches(Environment.OSVersion.Version.ToString(), version)) continue;
             var expected = rule.Get("features");
             if (expected.ValueKind == JsonValueKind.Object && expected.EnumerateObject().Any(p => features.GetValueOrDefault(p.Name) != p.Value.Boolean())) continue;
-            allowed = rule.Get("action").Text() switch { "allow" => true, "disallow" => false, _ => throw new InvalidDataException("未知的启动规则。") };
+            allowed = rule.Get("action").Text() switch { "allow" => true, "disallow" => false, _ => throw new InvalidDataException(Tr("未知的启动规则。")) };
         }
         return allowed;
     }
     private static bool Matches(string text, string regex)
     {
         try { return Regex.IsMatch(text, regex, RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(100)); }
-        catch (Exception ex) when (ex is ArgumentException or RegexMatchTimeoutException) { throw new InvalidDataException("启动规则中的表达式无效。", ex); }
+        catch (Exception ex) when (ex is ArgumentException or RegexMatchTimeoutException) { throw new InvalidDataException(Tr("启动规则中的表达式无效。"), ex); }
     }
     public static IEnumerable<string> Values(JsonElement array, string architecture, IReadOnlyDictionary<string, bool> features)
     {
@@ -82,16 +83,16 @@ internal static class LaunchArguments
             if (!Allowed(entry, architecture, features)) continue;
             var value = entry.Get("value");
             if (value.Text() is { } single) yield return single;
-            else foreach (var part in value.Items()) yield return part.Text() ?? throw new InvalidDataException("启动参数必须是文本。");
+            else foreach (var part in value.Items()) yield return part.Text() ?? throw new InvalidDataException(Tr("启动参数必须是文本。"));
         }
     }
     public static string Expand(string value, IReadOnlyDictionary<string, string> variables) => Regex.Replace(value, @"\$\{([^}]+)\}", match =>
-        variables.TryGetValue(match.Groups[1].Value, out var replacement) ? replacement : throw new InvalidDataException("无法解析启动参数：" + match.Value));
+        variables.TryGetValue(match.Groups[1].Value, out var replacement) ? replacement : throw new InvalidDataException(Tr("无法解析启动参数：") + match.Value));
     public static string Maven(string coordinate, string? classifier = null)
     {
         var extensionParts = coordinate.Split('@');
         var parts = extensionParts[0].Split(':');
-        if (parts.Length is < 3 or > 4) throw new InvalidDataException("无效的依赖库坐标：" + coordinate);
+        if (parts.Length is < 3 or > 4) throw new InvalidDataException(Tr("无效的依赖库坐标：") + coordinate);
         foreach (var part in parts) Segment(part);
         classifier ??= parts.Length == 4 ? parts[3] : null;
         if (classifier is not null) Segment(classifier);
@@ -100,8 +101,10 @@ internal static class LaunchArguments
     }
     public static string LibraryKey(JsonElement lib)
     {
-        var name = lib.Get("name").Text() ?? throw new InvalidDataException("依赖库缺少坐标。");
-        var parts = name.Split(':');
-        return parts.Length < 3 ? name : parts[0] + ":" + parts[1] + ":" + (parts.Length > 3 ? parts[3] : "");
+        var name = lib.Get("name").Text() ?? throw new InvalidDataException(Tr("依赖库缺少坐标。"));
+        var extension = name.IndexOf('@');
+        var parts = (extension < 0 ? name : name[..extension]).Split(':');
+        if (parts.Length is < 3 or > 4) throw new InvalidDataException(Tr("无效的依赖库坐标：") + name);
+        return parts[0] + ":" + parts[1] + ":" + (parts.Length == 4 ? parts[3] : "") + "@" + (extension < 0 ? "jar" : name[(extension + 1)..]);
     }
 }

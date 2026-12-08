@@ -5,6 +5,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using Wonder.Application;
 using Wonder.Core;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Infrastructure;
 
@@ -40,7 +41,7 @@ internal sealed class MacOSKeychainStore : IAccountKeyStore
         if (status != 0) throw Unavailable();
     }
 
-    private static AccountAuthenticationException Unavailable() => new("macOS 钥匙串不可用或访问被拒绝。请解锁原用户的登录钥匙串，并在系统提示中允许 Wonder 访问后重试；不会将凭据改存为明文。");
+    private static AccountAuthenticationException Unavailable() => new(Tr("macOS 钥匙串不可用或访问被拒绝。请解锁原用户的登录钥匙串，并在系统提示中允许 Wonder 访问后重试；不会将凭据改存为明文。"));
 
     [DllImport(Security)]
     private static extern int SecKeychainFindGenericPassword(IntPtr keychain, uint serviceLength, byte[] service,

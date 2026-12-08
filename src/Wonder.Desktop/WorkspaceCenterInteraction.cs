@@ -3,6 +3,7 @@
 using Avalonia;
 using Avalonia.Input;
 using Wonder.Workspace;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Desktop;
 

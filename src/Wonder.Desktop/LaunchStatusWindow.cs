@@ -9,34 +9,35 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using Wonder.Application;
 using Wonder.Core;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Desktop;
 
 internal sealed class LaunchStatusWindow : ToolWindow, IDisposable
 {
     private readonly InstanceService _service;
-    private readonly TextBlock _status = PageStyles.Hint("");
+    private readonly StatusTextBlock _status = new();
     private readonly TextBox _logs = new() { IsReadOnly = true, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, FontSize = 12 };
-    private readonly Button _cancel = new() { Content = "取消启动准备" };
+    private readonly Button _cancel = new() { Content = Tr("取消启动准备") };
     private int _pending;
     private bool _disposed;
 
     public LaunchStatusWindow(InstanceService service)
     {
         _service = service;
-        Title = "启动状态 · Wonder"; Width = 740; Height = 520; MinWidth = 480; MinHeight = 320;
-        Background = Palette.Background;
+        Title = Tr("启动状态 · Wonder"); Width = 740; Height = 520; MinWidth = 480; MinHeight = 320;
+        PageStyles.ApplyWindowTheme(this);
         WonderMark.ApplyIcon(this);
         var layout = new Grid { RowDefinitions = new RowDefinitions("Auto,*,Auto"), Margin = new Thickness(24), RowSpacing = 14 };
         var header = new StackPanel { Spacing = 8 };
-        header.Children.Add(PageStyles.PageTitle("启动状态"));
-        AutomationProperties.SetName(_status, "当前启动状态"); header.Children.Add(_status);
+        header.Children.Add(PageStyles.PageTitle(Tr("启动状态")));
+        AutomationProperties.SetName(_status, Tr("当前启动状态")); header.Children.Add(_status);
         layout.Children.Add(header);
-        AutomationProperties.SetName(_logs, "最近启动日志");
+        AutomationProperties.SetName(_logs, Tr("最近启动日志"));
         Grid.SetRow(_logs, 1); layout.Children.Add(_logs);
         var footer = new StackPanel { Spacing = 10 };
-        footer.Children.Add(PageStyles.Hint("保留最近 200 行日志。关闭此窗口后，启动准备和游戏继续运行。"));
-        AutomationProperties.SetName(_cancel, "取消启动准备");
+        footer.Children.Add(PageStyles.Hint(Tr("保留最近 200 行日志。关闭此窗口后，启动准备和游戏继续运行。")));
+        AutomationProperties.SetName(_cancel, Tr("取消启动准备"));
         _cancel.HorizontalAlignment = HorizontalAlignment.Left;
         _cancel.Click += (_, _) => _service.CancelPreparation(); footer.Children.Add(_cancel);
         Grid.SetRow(footer, 2); layout.Children.Add(footer); Content = layout;
@@ -59,7 +60,7 @@ internal sealed class LaunchStatusWindow : ToolWindow, IDisposable
     {
         if (_disposed) return;
         _status.Text = _service.Error is { } error ? _service.StatusMessage + "\n" + error : _service.StatusMessage;
-        _status.Foreground = _service.Error is null ? Palette.Muted : Palette.Error;
+        _status.IsError = _service.Error is not null;
         var text = string.Join(Environment.NewLine, _service.LogLines);
         if (_logs.Text != text) { _logs.Text = text; _logs.CaretIndex = text.Length; }
         _cancel.IsVisible = _service.LaunchPhase == LaunchPhase.Preparing;

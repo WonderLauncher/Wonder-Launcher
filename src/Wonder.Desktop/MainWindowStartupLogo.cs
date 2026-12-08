@@ -8,6 +8,7 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Desktop;
 
@@ -57,7 +58,7 @@ public sealed partial class MainWindow
         mark.HorizontalAlignment = HorizontalAlignment.Center;
         mark.VerticalAlignment = VerticalAlignment.Center;
         var overlay = new Grid { Name = "DailyStartupLogo", Background = Brushes.Transparent };
-        AutomationProperties.SetName(overlay, "Wonder 启动标志");
+        AutomationProperties.SetName(overlay, Tr("Wonder 启动标志"));
         overlay.Children.Add(mark);
         desktop.IsVisible = false;
         desktop.IsEnabled = false;

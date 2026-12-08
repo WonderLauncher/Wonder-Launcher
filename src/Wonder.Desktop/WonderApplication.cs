@@ -27,7 +27,9 @@ public sealed class WonderApplication : Avalonia.Application
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            var window = new MainWindow();
+            var preferences = new LauncherStartupPreferences(LauncherStartupPreferences.DetectLanguage(),
+                () => LauncherStartupPreferences.DetectTheme(PlatformSettings));
+            var window = new MainWindow(null, null, null, preferences);
             window.PrepareDailyStartupLogo();
             desktop.MainWindow = window;
         }

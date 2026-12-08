@@ -7,6 +7,7 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Security;
 using Wonder.Core;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Desktop;
 
@@ -26,13 +27,16 @@ internal static class Program
         };
         try
         {
+            LauncherText.Language = LauncherStartupPreferences.DetectLanguage();
             LauncherDiagnostics.Configure(LauncherDataPaths.RootDirectory);
+            if (args.FirstOrDefault() == LauncherUpdateInstaller.Command)
+                return LauncherUpdateInstaller.Run(args);
             return Start(args);
         }
         catch (Exception error)
         {
             LauncherDiagnostics.Error("Launcher", error);
-            ShowStartupMessage("Wonder Launcher 遇到异常并已退出。请检查 WonderData/logs/launcher.log。", isError: true);
+            ShowStartupMessage(Tr("Wonder Launcher 遇到异常并已退出。请检查 WonderData/logs/launcher.log。"), isError: true);
             return 1;
         }
     }
@@ -45,14 +49,14 @@ internal static class Program
             if (!LauncherInstanceGuard.TryAcquire(LauncherDataPaths.RootDirectory, out instance, out var owner))
             {
                 if (!TryActivateExistingWindow(owner))
-                    ShowStartupMessage("此数据目录已有 Wonder Launcher 正在运行。请切换到已打开的窗口；如果它正在启动或退出，请稍后重试。\n\n为保护工作区、实例和账户，本次启动已停止。", isError: false);
+                    ShowStartupMessage(Tr("此数据目录已有 Wonder Launcher 正在运行。请切换到已打开的窗口；如果它正在启动或退出，请稍后重试。\n\n为保护工作区、实例和账户，本次启动已停止。"), isError: false);
                 return 0;
             }
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or SecurityException or Win32Exception)
         {
             LauncherDiagnostics.Error("AcquireDataDirectory", error);
-            ShowStartupMessage($"无法取得 Wonder 数据目录的独占写入权限，本次启动已停止。请检查启动器所在目录、磁盘和写入权限后重试。\n\n{error.Message}", isError: true);
+            ShowStartupMessage(TrFormat($"无法取得 Wonder 数据目录的独占写入权限，本次启动已停止。请检查启动器所在目录、磁盘和写入权限后重试。\n\n{error.Message}"), isError: true);
             return 1;
         }
 

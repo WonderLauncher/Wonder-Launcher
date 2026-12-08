@@ -9,6 +9,7 @@ using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Wonder.Core;
 using ResourceProvider = Wonder.Core.ResourceProvider;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Desktop;
 
@@ -43,7 +44,7 @@ internal sealed class ResourceIconView : Border
 
     public void SetProject(ResourceProject? project)
     {
-        _fallback.Text = project?.Kind switch { DownloadResourceKind.Modpack => "包", DownloadResourceKind.ResourcePack => "纹", DownloadResourceKind.Shader => "光", _ => "模" };
+        _fallback.Text = project?.Kind switch { DownloadResourceKind.Modpack => Tr("包"), DownloadResourceKind.ResourcePack => Tr("纹"), DownloadResourceKind.Shader => Tr("光"), DownloadResourceKind.DataPack => Tr("数"), _ => Tr("模") };
         var provider = project?.Provider ?? ResourceProvider.Modrinth;
         if (_url == project?.IconUrl && _provider == provider) return;
         _url = project?.IconUrl;
@@ -55,11 +56,11 @@ internal sealed class ResourceIconView : Border
     {
         _fallback.Text = kind switch
         {
-            InstanceContentKind.ResourcePack => "纹",
-            InstanceContentKind.ShaderPack => "光",
-            InstanceContentKind.World => "图",
-            InstanceContentKind.Screenshot => "影",
-            _ => "模"
+            InstanceContentKind.ResourcePack => Tr("纹"),
+            InstanceContentKind.ShaderPack => Tr("光"),
+            InstanceContentKind.World => Tr("图"),
+            InstanceContentKind.Screenshot => Tr("影"),
+            _ => Tr("模")
         };
         _url = null;
         Refresh();

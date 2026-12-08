@@ -5,6 +5,7 @@ using Wonder.Application;
 using Wonder.Infrastructure;
 using Wonder.Core;
 using System.Text.Json;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Desktop;
 
@@ -21,7 +22,7 @@ public sealed partial class MainWindow
     {
         var key = value?.Trim();
         if (key is not null && (key.Length is 0 or > 1024 || key.Any(ch => ch is < '!' or > '~')))
-            throw new ArgumentException("请输入有效的 CurseForge API 密钥。");
+            throw new ArgumentException(Tr("请输入有效的 CurseForge API 密钥。"));
         Volatile.Write(ref _curseForgeSessionKey, key);
         return !string.IsNullOrWhiteSpace(GetCurseForgeApiKey());
     }
@@ -47,13 +48,13 @@ public sealed partial class MainWindow
 
     private async Task ImportDownloadedInstanceAsync(string path)
     {
-        if (_instances.IsReadBlocked) throw new InvalidOperationException("实例索引读取失败，原文件已保留");
+        if (_instances.IsReadBlocked) throw new InvalidOperationException(Tr("实例索引读取失败，原文件已保留"));
         await _instances.ImportInstalledAsync(path);
         if (_instances.Error is { } error) throw new InvalidOperationException(error);
         var version = System.IO.Path.GetFileName(path);
         var root = System.IO.Path.GetDirectoryName(System.IO.Path.GetDirectoryName(path))!;
         var installed = _instances.Catalog.Instances.FirstOrDefault(x => x.VersionId == version && WonderPath.Comparer.Equals(x.RootDirectory, root));
-        if (installed is null) throw new InvalidOperationException("实例管理正忙，安装文件已保留");
+        if (installed is null) throw new InvalidOperationException(Tr("实例管理正忙，安装文件已保留"));
         var markerPath = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(root)!, ".wonder-complete.json");
         // Native instance configuration is authoritative, including edits made after installation.
         // The completion marker only supplies settings for older downloads without that configuration.

@@ -3,6 +3,7 @@
 
 using System.Buffers;
 using System.IO.Compression;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Infrastructure;
 
@@ -12,7 +13,7 @@ internal static class ArchiveEntryContent
     {
         ct.ThrowIfCancellationRequested();
         var length = entry.Length;
-        if (length < 0 || length > maximumBytes) throw new InvalidDataException("归档条目超过读取限制。");
+        if (length < 0 || length > maximumBytes) throw new InvalidDataException(Tr("归档条目超过读取限制。"));
         var bytes = new byte[(int)length];
         using var input = entry.Open();
         using var output = new MemoryStream(bytes, writable: true);
@@ -56,7 +57,7 @@ internal static class ArchiveEntryContent
 
     internal static async Task CopyExactlyAsync(Stream input, Stream output, long length, CancellationToken ct)
     {
-        if (length < 0) throw new InvalidDataException("归档条目大小无效。");
+        if (length < 0) throw new InvalidDataException(Tr("归档条目大小无效。"));
         var remaining = length;
         var buffer = ArrayPool<byte>.Shared.Rent(64 * 1024);
         try
@@ -65,12 +66,12 @@ internal static class ArchiveEntryContent
             {
                 var available = remaining < buffer.Length ? (int)remaining + 1 : buffer.Length;
                 var read = await input.ReadAsync(buffer.AsMemory(0, available), ct).ConfigureAwait(false);
-                if (read > remaining) throw new InvalidDataException("归档条目的实际大小超出清单。");
+                if (read > remaining) throw new InvalidDataException(Tr("归档条目的实际大小超出清单。"));
                 if (read == 0) break;
                 remaining -= read;
                 await output.WriteAsync(buffer.AsMemory(0, read), ct).ConfigureAwait(false);
             }
-            if (remaining != 0) throw new InvalidDataException("归档条目不完整。");
+            if (remaining != 0) throw new InvalidDataException(Tr("归档条目不完整。"));
         }
         finally { ArrayPool<byte>.Shared.Return(buffer); }
     }

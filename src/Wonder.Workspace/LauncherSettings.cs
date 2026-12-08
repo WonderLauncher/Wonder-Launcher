@@ -3,6 +3,8 @@
 
 using System.Text.Json.Serialization;
 using Wonder.Core;
+using Wonder.UI;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Workspace;
 
@@ -10,6 +12,7 @@ public enum LauncherTheme { System, Dark, Light }
 public enum InterfaceStyle { FrostedGlass, Flat }
 public enum AccentColor { Mint, Blue, Amber, Rose }
 public enum InstanceLayout { Grid, List }
+public enum ComponentPositionMode { CenterDistance, BorderProportional }
 public enum StartupLogoAnimation { SettledTwinkle = 0, FragmentRelease = 1 }
 
 public sealed record LauncherSettings
@@ -20,13 +23,22 @@ public sealed record LauncherSettings
 
     [JsonRequired] public int Version { get; init; } = 1;
     [JsonRequired] public LauncherTheme Theme { get; init; } = LauncherTheme.Dark;
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [JsonConverter(typeof(JsonStringEnumConverter<LauncherLanguage>))]
+    public LauncherLanguage? Language { get; init; }
     public InterfaceStyle InterfaceStyle { get; init; } = InterfaceStyle.FrostedGlass;
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public MotionMode MotionMode { get; init; } = MotionMode.Standard;
+    public int MotionSpeedPercent { get; init; } = MotionPolicy.DefaultSpeedPercent;
     [JsonRequired] public AccentColor Accent { get; init; } = AccentColor.Mint;
     public bool ShowDailyStartupLogo { get; init; } = true;
     public StartupLogoAnimation StartupLogoAnimation { get; init; } = StartupLogoAnimation.SettledTwinkle;
     public DateOnly? LastStartupLogoDate { get; init; }
     [JsonRequired] public int WorkspacePadding { get; init; } = 22;
     public int ComponentScalePercent { get; init; } = 100;
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public ComponentPositionMode ComponentPositionMode { get; init; }
+    public int ComponentOpacityPercent { get; init; } = 100;
     public bool ShowAreaNumbers { get; init; }
     public bool SnapComponentsToGrid { get; init; }
     public InstanceLayout InstanceLayout { get; init; } = InstanceLayout.Grid;
@@ -43,23 +55,29 @@ public sealed record LauncherSettings
     public void Validate()
     {
         if (Version != 1)
-            throw new InvalidDataException("设置文件版本不受支持。");
+            throw new InvalidDataException(Tr("设置文件版本不受支持。"));
         if (!Enum.IsDefined(Theme) || !Enum.IsDefined(Accent))
-            throw new InvalidDataException("设置中的主题或强调色无效。");
+            throw new InvalidDataException(Tr("设置中的主题或强调色无效。"));
+        if (Language is { } language && !Enum.IsDefined(language))
+            throw new InvalidDataException(Tr("设置中的界面语言无效。"));
         if (!Enum.IsDefined(InterfaceStyle))
-            throw new InvalidDataException("设置中的界面风格无效。");
+            throw new InvalidDataException(Tr("设置中的界面风格无效。"));
+        if (!Enum.IsDefined(MotionMode) || MotionSpeedPercent is < MotionPolicy.MinimumSpeedPercent or > MotionPolicy.MaximumSpeedPercent)
+            throw new InvalidDataException(Tr("设置中的动效模式或动画速度无效。"));
         if (!Enum.IsDefined(InstanceLayout))
-            throw new InvalidDataException("实例排列方式无效。");
+            throw new InvalidDataException(Tr("实例排列方式无效。"));
         if (!Enum.IsDefined(StartupLogoAnimation))
-            throw new InvalidDataException("开场动画样式无效。");
+            throw new InvalidDataException(Tr("开场动画样式无效。"));
         if (!Enum.IsDefined(DownloadSource) || !Enum.IsDefined(DefaultResourceProvider) || ConcurrentDownloads is < 1 or > 32 ||
             DownloadConnections is < 1 or > 16 || DownloadRetries is < 0 or > 8)
-            throw new InvalidDataException("下载源或下载并发参数无效。");
+            throw new InvalidDataException(Tr("下载源或下载并发参数无效。"));
         if (ComponentScalePercent is < 50 or > 200)
-            throw new InvalidDataException("组件大小必须在 50% 到 200% 之间。");
+            throw new InvalidDataException(Tr("组件大小必须在 50% 到 200% 之间。"));
+        if (!Enum.IsDefined(ComponentPositionMode) || ComponentOpacityPercent is < 0 or > 100)
+            throw new InvalidDataException(Tr("组件布局方式或不透明度无效。"));
         if (WorkspacePadding is < 0 or > 40 ||
             HoldDelayMilliseconds is < MinimumHoldDelayMilliseconds or > MaximumHoldDelayMilliseconds ||
             SidebarExtent is < 200 or > 600 || SidebarCloseDelayMilliseconds is < 100 or > 1000)
-            throw new InvalidDataException("设置中的工作区边距、长按时间或侧边栏选项超出允许范围。");
+            throw new InvalidDataException(Tr("设置中的工作区边距、长按时间或侧边栏选项超出允许范围。"));
     }
 }

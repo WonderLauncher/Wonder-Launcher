@@ -2,6 +2,7 @@
 // Additional terms: see ADDITIONAL_TERMS.md in the repository root.
 
 using Wonder.Core;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Application;
 
@@ -51,10 +52,10 @@ public sealed partial class InstanceService
     private InstanceDeletePlan PrepareDeleteInstance(InstanceCatalog catalog, string id)
     {
         var item = Require(catalog, id);
-        if (item.NativeConfigurationDiagnostic is not null) throw new InvalidOperationException("Wonder 实例配置不可用，修复配置并重新读取后才能删除实例目录。");
+        if (item.NativeConfigurationDiagnostic is not null) throw new InvalidOperationException(Tr("Wonder 实例配置不可用，修复配置并重新读取后才能删除实例目录。"));
         var directory = item.Source == InstanceSource.Wonder ? item.RootDirectory : item.Source is InstanceSource.Prism or InstanceSource.MultiMc ? item.SourcePath : Path.Combine(item.VersionsDirectory, item.VersionId);
         directory = Full(directory);
-        if (!Within(directory, item.RootDirectory) || Same(directory, item.RootDirectory) && item.Source != InstanceSource.Wonder) throw new InvalidOperationException("无法确定独立实例目录，拒绝删除共享游戏目录。");
+        if (!Within(directory, item.RootDirectory) || Same(directory, item.RootDirectory) && item.Source != InstanceSource.Wonder) throw new InvalidOperationException(Tr("无法确定独立实例目录，拒绝删除共享游戏目录。"));
         if (item.Source == InstanceSource.Wonder && item.CollectionDirectory is { } collection &&
             WonderPath.Comparer.Equals(Path.GetFileName(directory), ".minecraft") &&
             Path.GetDirectoryName(directory) is { } container && Path.GetDirectoryName(container) is { } instances &&
@@ -63,8 +64,8 @@ public sealed partial class InstanceService
         EnsureNoOtherReferences(catalog, directory, [id]);
         if (item.Source == InstanceSource.Wonder) _files!.EnsureGameRoot(item.RootDirectory);
         else _files!.EnsureNoVersionDependents(item, directory);
-        var note = "将移入回收站此实例目录及其中的存档、模组和配置，并移除 1 个实例登记。";
-        if (!Within(item.ResolveSettings(catalog.GlobalSettings).GameDirectory!, directory)) note += "\n此实例使用目录之外的游戏数据；共享或外部游戏目录、资源和依赖保持原样。";
+        var note = Tr("将移入回收站此实例目录及其中的存档、模组和配置，并移除 1 个实例登记。");
+        if (!Within(item.ResolveSettings(catalog.GlobalSettings).GameDirectory!, directory)) note += Tr("\n此实例使用目录之外的游戏数据；共享或外部游戏目录、资源和依赖保持原样。");
         return new(_planOwner, item.Name, directory, note, [id], _files.InspectDirectory(directory), id);
     }
 
@@ -72,20 +73,20 @@ public sealed partial class InstanceService
     {
         var path = Full(rootDirectory);
         var members = catalog.Instances.Where(x => Same(x.GameDirectoryGroup, path)).ToArray();
-        if (!catalog.GameDirectories.Any(root => Same(root, path))) throw new ArgumentException("游戏目录未登记。");
+        if (!catalog.GameDirectories.Any(root => Same(root, path))) throw new ArgumentException(Tr("游戏目录未登记。"));
         ValidateOwnedPath(path); _files!.EnsureGameRoot(path); EnsureNoOtherReferences(catalog, path, members.Select(x => x.Id).ToArray());
-        return new(_planOwner, Path.GetFileName(path), path, $"将移入回收站整个游戏目录，包括其中的游戏、存档、模组、资源与配置，并移除 {members.Length} 个实例登记。目录内其他启动器文件也会一起移入回收站。", members.Select(x => x.Id).Order().ToArray(), _files.InspectDirectory(path), null);
+        return new(_planOwner, Path.GetFileName(path), path, TrFormat($"将移入回收站整个游戏目录，包括其中的游戏、存档、模组、资源与配置，并移除 {members.Length} 个实例登记。目录内其他启动器文件也会一起移入回收站。"), members.Select(x => x.Id).Order().ToArray(), _files.InspectDirectory(path), null);
     }
 
     public Task<bool> DeleteAsync(InstanceDeletePlan plan, string confirmation) => RunFileOperationAsync(catalog => DeleteFileAsync(catalog, plan, confirmation));
 
     private async Task<bool> DeleteFileAsync(InstanceCatalog catalog, InstanceDeletePlan plan, string confirmation)
     {
-        if (confirmation != "sure") throw new ArgumentException("请准确输入小写 sure。");
-        if (!ReferenceEquals(plan.Owner, _planOwner)) throw new ArgumentException("删除确认已失效，请重新打开。");
+        if (confirmation != "sure") throw new ArgumentException(Tr("请准确输入小写 sure。"));
+        if (!ReferenceEquals(plan.Owner, _planOwner)) throw new ArgumentException(Tr("删除确认已失效，请重新打开。"));
         using var reservation = _fileCoordinator.ReserveMutation(plan.Path);
         var current = plan.InstanceId is { } id ? PrepareDeleteInstance(catalog, id) : PrepareDeleteDirectory(catalog, plan.Path);
-        if (!Same(current.Path, plan.Path) || current.Identity != plan.Identity || !current.Ids.SequenceEqual(plan.Ids)) throw new InvalidOperationException("目录或实例发生变化，请重新核对后删除。");
+        if (!Same(current.Path, plan.Path) || current.Identity != plan.Identity || !current.Ids.SequenceEqual(plan.Ids)) throw new InvalidOperationException(Tr("目录或实例发生变化，请重新核对后删除。"));
         var next = Copy(catalog); next.Instances.RemoveAll(x => plan.Ids.Contains(x.Id));
         if (plan.InstanceId is null) next.GameDirectories.RemoveAll(root => Same(root, plan.Path));
         if (next.SelectedInstanceId is { } selected && plan.Ids.Contains(selected)) next.SelectedInstanceId = null;
@@ -95,13 +96,13 @@ public sealed partial class InstanceService
         {
             await _files!.RecycleDirectoryAsync(plan.Path, plan.Identity); recycled = true;
             _store.Save(Copy(next), Copy(catalog));
-            lock (_gate) { _catalog = next; Error = null; StatusMessage = "已移入系统回收站。"; }
+            lock (_gate) { _catalog = next; Error = null; StatusMessage = Tr("已移入系统回收站。"); }
             return true;
         }
         catch (Exception ex)
         {
             if (recycled) lock (_gate) _loadFailed = true;
-            Error = recycled ? "文件已移入回收站，但登记保存失败。原登记已保留，请从系统回收站还原该目录后重试。\n" + plan.Path + "\n" + ex.Message : "未完成回收，登记已保留：" + ex.Message;
+            Error = recycled ? Tr("文件已移入回收站，但登记保存失败。原登记已保留，请从系统回收站还原该目录后重试。\n") + plan.Path + "\n" + ex.Message : Tr("未完成回收，登记已保留：") + ex.Message;
             return false;
         }
     }
@@ -110,19 +111,21 @@ public sealed partial class InstanceService
 
     private async Task<bool> MoveDirectoryCoreAsync(InstanceCatalog catalog, string rootDirectory, string targetFullPath)
     {
-        if (!Path.IsPathFullyQualified(rootDirectory) || !Path.IsPathFullyQualified(targetFullPath)) throw new ArgumentException("目录路径必须是完整路径。");
+        if (!Path.IsPathFullyQualified(rootDirectory) || !Path.IsPathFullyQualified(targetFullPath)) throw new ArgumentException(Tr("目录路径必须是完整路径。"));
         var source = Full(rootDirectory); var target = Full(targetFullPath);
-        if (!catalog.GameDirectories.Any(root => Same(root, source))) throw new ArgumentException("游戏目录未登记。");
+        if (!catalog.GameDirectories.Any(root => Same(root, source))) throw new ArgumentException(Tr("游戏目录未登记。"));
         using var reservation = _fileCoordinator.ReserveMutation(source, target);
         _files!.EnsureGameRoot(source);
         EnsureNoOtherReferences(catalog, source, catalog.Instances.Where(x => Same(x.GameDirectoryGroup, source)).Select(x => x.Id).ToArray());
         ValidateOwnedPath(source); ValidateOwnedPath(target);
         if (Same(source, target)) return true;
-        if (Within(source, target) || Within(target, source)) throw new ArgumentException("新旧目录不能互相包含。");
-        if (catalog.GameDirectories.Any(root => !Same(root, source) && (Within(target, root) || Within(root, target)))) throw new ArgumentException("目标位置与其他已登记游戏目录重叠。");
+        if (Within(source, target) || Within(target, source)) throw new ArgumentException(Tr("新旧目录不能互相包含。"));
+        if (catalog.GameDirectories.Any(root => !Same(root, source) && (Within(target, root) || Within(root, target)))) throw new ArgumentException(Tr("目标位置与其他已登记游戏目录重叠。"));
         var identity = _files.InspectDirectory(source);
         var next = Copy(catalog);
         next.GameDirectories = next.GameDirectories.Select(root => MapPath(root, source, target)).ToList();
+        next.UntrackedDirectories = next.UntrackedDirectories.Select(root => MapPath(root, source, target)).ToList();
+        next.UntrackedInstances = next.UntrackedInstances.Select(entry => entry with { SourcePath = MapPath(entry.SourcePath, source, target) }).ToList();
         next.Instances = next.Instances.Select(x => RebaseInstance(x, source, target)).ToList();
         next.GlobalSettings = RebaseSettings(next.GlobalSettings, source, target);
         next.Validate();
@@ -135,7 +138,7 @@ public sealed partial class InstanceService
             {
                 _catalog = next;
                 if (_browseDirectory is not null) _browseDirectory = MapPath(_browseDirectory, source, target);
-                Error = null; StatusMessage = "游戏目录已修改：" + target;
+                Error = null; StatusMessage = Tr("游戏目录已修改：") + target;
             }
             return true;
         }
@@ -143,32 +146,42 @@ public sealed partial class InstanceService
         {
             if (moved)
             {
-                try { await _files!.MoveDirectoryAsync(target, source, _files.InspectDirectory(target)); Error = "登记未保存，文件夹已还原至原位置。\n" + ex.Message; }
-                catch (Exception rollback) { Error = $"登记保存失败，文件夹未能还原。请将 {target} 移回 {source} 后重试。\n{ex.Message}\n{rollback.Message}"; lock (_gate) _loadFailed = true; }
+                try { await _files!.MoveDirectoryAsync(target, source, _files.InspectDirectory(target)); Error = Tr("登记未保存，文件夹已还原至原位置。\n") + ex.Message; }
+                catch (Exception rollback) { Error = TrFormat($"登记保存失败，文件夹未能还原。请将 {target} 移回 {source} 后重试。\n{ex.Message}\n{rollback.Message}"); lock (_gate) _loadFailed = true; }
             }
-            else Error = "目录未修改：" + ex.Message;
+            else Error = Tr("目录未修改：") + ex.Message;
             return false;
         }
     }
 
     private async Task<bool> RunFileOperationAsync(Func<InstanceCatalog, Task<bool>> operation)
     {
-        await _catalogWriter.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            if (_files is null) throw new InvalidOperationException(Tr("当前环境未提供游戏文件操作服务。"));
+            return await RunExclusiveFileOperationAsync(operation, CancellationToken.None).ConfigureAwait(false);
+        }
+        catch (Exception ex) { lock (_gate) Error = ex.Message; Notify(); return false; }
+    }
+
+    private async Task<T> RunExclusiveFileOperationAsync<T>(Func<InstanceCatalog, Task<T>> operation, CancellationToken ct,
+        string? preparingInstanceId = null)
+    {
+        await _catalogWriter.WaitAsync(ct).ConfigureAwait(false);
         var started = false;
         try
         {
             InstanceCatalog catalog;
             lock (_gate)
             {
-                RequireFileOperationAvailable(writerHeld: true);
+                RequireIdleForFileOperation(writerHeld: true, preparingInstanceId);
                 catalog = _catalog;
                 _fileOperation = _operation = started = true;
                 Error = null;
             }
             Notify();
-            return await Task.Run(() => operation(catalog)).ConfigureAwait(false);
+            return await Task.Run(() => operation(catalog), ct).ConfigureAwait(false);
         }
-        catch (Exception ex) { lock (_gate) Error = ex.Message; return false; }
         finally
         {
             if (started) lock (_gate) _fileOperation = _operation = false;
@@ -177,25 +190,30 @@ public sealed partial class InstanceService
         }
     }
 
-    private void RequireFileOperationAvailable(bool writerHeld = false)
+    private void RequireFileOperationAvailable()
     {
-        if (_loadFailed) throw new InvalidOperationException("实例索引读取失败，请先修复再进行文件操作。");
-        if (_operation || _pendingLoad || _launchId is not null || !writerHeld && _pendingSaves != 0)
-            throw new InvalidOperationException("实例正在启动、运行或读取，暂不能修改游戏文件。");
-        if (_files is null) throw new InvalidOperationException("当前环境未提供游戏文件操作服务。");
+        RequireIdleForFileOperation(writerHeld: false);
+        if (_files is null) throw new InvalidOperationException(Tr("当前环境未提供游戏文件操作服务。"));
+    }
+
+    private void RequireIdleForFileOperation(bool writerHeld, string? preparingInstanceId = null)
+    {
+        if (_loadFailed) throw new InvalidOperationException(Tr("实例索引读取失败，请先修复再进行文件操作。"));
+        if (_operation || _pendingLoad || _launchId != preparingInstanceId || !writerHeld && _pendingSaves != 0)
+            throw new InvalidOperationException(Tr("实例正在启动、运行或读取，暂不能修改游戏文件。"));
     }
     private void ValidateOwnedPath(string path)
     {
         var dataDirectory = Path.GetDirectoryName(Full(_cacheDirectory))!;
-        if (Within(dataDirectory, path) || Within(path, dataDirectory) || Within(AppContext.BaseDirectory, path) || Within(path, AppContext.BaseDirectory)) throw new InvalidOperationException("不能修改包含 Wonder 程序或数据的目录。");
+        if (Within(dataDirectory, path) || Within(path, dataDirectory) || Within(AppContext.BaseDirectory, path) || Within(path, AppContext.BaseDirectory)) throw new InvalidOperationException(Tr("不能修改包含 Wonder 程序或数据的目录。"));
     }
     private static void EnsureNoOtherReferences(InstanceCatalog catalog, string path, string[] excluded)
     {
         if (catalog.GameDirectories.Any(root => !Same(root, path) && Within(root, path)))
-            throw new InvalidOperationException("此目录包含其他已登记游戏目录，请先分别处理。");
+            throw new InvalidOperationException(Tr("此目录包含其他已登记游戏目录，请先分别处理。"));
         foreach (var other in catalog.Instances.Where(x => !excluded.Contains(x.Id)))
             if (new[] { other.SourcePath, other.DefaultGameDirectory, other.LibraryDirectory, other.AssetsDirectory, other.VersionsDirectory, other.LocalLibraryDirectory, other.ResolveSettings(catalog.GlobalSettings).GameDirectory, other.ResolveSettings(catalog.GlobalSettings).JavaPath }.Concat(other.MetadataPaths).Any(p => p is not null && Path.IsPathFullyQualified(p) && Within(p, path)))
-                throw new InvalidOperationException("此目录仍被其他实例引用，不能删除：" + other.Name);
+                throw new InvalidOperationException(Tr("此目录仍被其他实例引用，不能删除：") + other.Name);
     }
     private static bool SameSource(GameInstance left, GameInstance right)
     {
@@ -227,7 +245,7 @@ public sealed partial class InstanceService
         }
         return text;
     }
-    private static InstanceSettings RebaseSettings(InstanceSettings settings, string from, string to) => settings with
+    public static InstanceSettings RebaseSettings(InstanceSettings settings, string from, string to) => settings with
     {
         JavaPath = settings.JavaPath is { } java ? MapPath(java, from, to) : null,
         GameDirectory = settings.GameDirectory is { } game ? MapPath(game, from, to) : null,

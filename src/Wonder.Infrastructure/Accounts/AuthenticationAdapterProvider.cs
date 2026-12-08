@@ -3,6 +3,7 @@
 using System.Security.Cryptography;
 using Wonder.Application;
 using Wonder.Core;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Infrastructure;
 
@@ -21,7 +22,7 @@ public sealed class AuthenticationAdapterProvider(string directory, HttpClient? 
         {
             var hash = expectedSha256 ?? OfficialSha256;
             if (hash.Length != 64 || !hash.All(char.IsAsciiHexDigit))
-                throw new AccountAuthenticationException("第三方登录组件的固定校验值无效。");
+                throw new AccountAuthenticationException(Tr("第三方登录组件的固定校验值无效。"));
             var path = Path.Combine(Path.GetFullPath(directory), "authlib-injector-" + Version + ".jar");
             if (File.Exists(path))
             {
@@ -31,19 +32,19 @@ public sealed class AuthenticationAdapterProvider(string directory, HttpClient? 
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
             timeout.CancelAfter(TimeSpan.FromSeconds(60));
             using var response = await (httpClient ?? DefaultHttp).GetAsync(Download, HttpCompletionOption.ResponseHeadersRead, timeout.Token).ConfigureAwait(false);
-            if (response.StatusCode != System.Net.HttpStatusCode.OK) throw new AccountAuthenticationException("第三方登录组件下载失败，请检查网络后重试。");
+            if (response.StatusCode != System.Net.HttpStatusCode.OK) throw new AccountAuthenticationException(Tr("第三方登录组件下载失败，请检查网络后重试。"));
             var bytes = await AccountHttp.ReadBoundedAsync(response.Content, 64 * 1024 * 1024, timeout.Token).ConfigureAwait(false);
             if (bytes.Length == 0 || !Convert.ToHexString(SHA256.HashData(bytes)).Equals(hash, StringComparison.OrdinalIgnoreCase))
-                throw new AccountAuthenticationException("第三方登录组件校验失败，已阻止使用此下载文件。");
+                throw new AccountAuthenticationException(Tr("第三方登录组件校验失败，已阻止使用此下载文件。"));
             ct.ThrowIfCancellationRequested(); Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
             await File.WriteAllBytesAsync(temporary, bytes, ct).ConfigureAwait(false);
             ct.ThrowIfCancellationRequested(); File.Move(temporary, path, true);
             return new(path, hash);
         }
-        catch (OperationCanceledException) when (!ct.IsCancellationRequested) { throw new AccountAuthenticationException("第三方登录组件下载超时，请重试。"); }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested) { throw new AccountAuthenticationException(Tr("第三方登录组件下载超时，请重试。")); }
         catch (Exception ex) when (ex is HttpRequestException or IOException or InvalidDataException or UnauthorizedAccessException)
-        { throw new AccountAuthenticationException("无法准备第三方登录组件，请检查网络和数据目录权限。"); }
+        { throw new AccountAuthenticationException(Tr("无法准备第三方登录组件，请检查网络和数据目录权限。")); }
         finally
         {
             try { if (temporary is not null && File.Exists(temporary)) File.Delete(temporary); }

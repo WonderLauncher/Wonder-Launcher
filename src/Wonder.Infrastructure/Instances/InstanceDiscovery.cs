@@ -8,6 +8,7 @@ using System.Text.Json;
 using Wonder.Application;
 using Wonder.Core;
 using static Wonder.Infrastructure.LocalFiles;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Infrastructure;
 
@@ -18,7 +19,7 @@ public sealed class InstanceDiscovery : IInstanceDiscovery
     private static DiscoveryResult Discover(string selectedPath, CancellationToken ct)
     {
         var selected = Path.TrimEndingDirectorySeparator(Path.GetFullPath(selectedPath));
-        if (!Directory.Exists(selected)) throw new DirectoryNotFoundException("所选目录不存在：" + selected);
+        if (!Directory.Exists(selected)) throw new DirectoryNotFoundException(Tr("所选目录不存在：") + selected);
         var found = new List<GameInstance>();
         var diagnostics = new List<string>();
         bool Add(Func<GameInstance?> create)
@@ -78,7 +79,7 @@ public sealed class InstanceDiscovery : IInstanceDiscovery
                                 latest ??= LatestInstalledVersions(versionDirectories, ct);
                                 if (!latest.TryGetValue(channel, out id))
                                 {
-                                    if (diagnostics.Count < 100) diagnostics.Add($"官方 profile {profile.Name}（{alias}）没有对应的已安装版本。请在原启动器安装后重新读取。");
+                                    if (diagnostics.Count < 100) diagnostics.Add(TrFormat($"官方 profile {profile.Name}（{alias}）没有对应的已安装版本。请在原启动器安装后重新读取。"));
                                     continue;
                                 }
                             }
@@ -91,7 +92,7 @@ public sealed class InstanceDiscovery : IInstanceDiscovery
                             })) profiles.Add(id);
                         }
                 }
-                catch (Exception ex) when (ex is IOException or JsonException or ArgumentException) { diagnostics.Add("官方配置读取失败：" + ex.Message); }
+                catch (Exception ex) when (ex is IOException or JsonException or ArgumentException) { diagnostics.Add(Tr("官方配置读取失败：") + ex.Message); }
             }
             foreach (var dir in versionDirectories)
                 if (!profiles.Contains(Path.GetFileName(dir))) Add(() => ReadStandard(root, dir));
@@ -101,7 +102,7 @@ public sealed class InstanceDiscovery : IInstanceDiscovery
                 else if (NativeRoot(dir) is { } native) Add(() => WonderInstanceConfigurationStore.Read(native));
                 else if (File.Exists(Path.Combine(dir, "mmc-pack.json"))) Add(() => ReadPrism(dir));
         }
-        if (found.Count == 0 && diagnostics.Count == 0) diagnostics.Add("未找到 versions/<版本>/<版本>.json 或 Prism/MultiMC 的 mmc-pack.json。");
+        if (found.Count == 0 && diagnostics.Count == 0) diagnostics.Add(Tr("未找到 versions/<版本>/<版本>.json 或 Prism/MultiMC 的 mmc-pack.json。"));
         return new(found, diagnostics);
     }
 
@@ -146,12 +147,12 @@ public sealed class InstanceDiscovery : IInstanceDiscovery
         var id = Path.GetFileName(versionDirectory);
         var metadataPath = Path.Combine(versionDirectory, id + ".json");
         var json = Json(metadataPath);
-        if (json.ValueKind != JsonValueKind.Object) throw new InvalidDataException("版本描述无效：" + metadataPath);
+        if (json.ValueKind != JsonValueKind.Object) throw new InvalidDataException(Tr("版本描述无效：") + metadataPath);
         var settings = new InstanceSettings();
         var gameDir = root;
         var warnings = new List<string>();
         var source = InstanceSource.Official;
-        var config = "标准版本描述";
+        var config = Tr("标准版本描述");
         if (profileId is not null)
         {
             gameDir = ResolveDirectory(profile.Get("gameDir").Text(), root) ?? root;
@@ -178,13 +179,13 @@ public sealed class InstanceDiscovery : IInstanceDiscovery
             }
         }
         catch (Exception ex) when (ex is IOException or JsonException or ArgumentException or InvalidOperationException)
-        { warnings.Add("启动器配置读取不完整：" + ex.Message); }
+        { warnings.Add(Tr("启动器配置读取不完整：") + ex.Message); }
         settings = Normalize(settings, warnings);
         return new()
         {
             Id = latestChannel is null ? Identity(versionDirectory + (profileId is null ? "" : "|profile:" + profileId)) : Identity(root, "|profile:" + profileId),
             SourceProfileId = profileId,
-            Name = NonEmpty(profile.Get("name").Text()) ?? (latestChannel switch { "release" => "最新正式版", "snapshot" => "最新快照版", _ => id }), SourcePath = profileId is null ? versionDirectory : root,
+            Name = NonEmpty(profile.Get("name").Text()) ?? (latestChannel switch { "release" => Tr("最新正式版"), "snapshot" => Tr("最新快照版"), _ => id }), SourcePath = profileId is null ? versionDirectory : root,
             RootDirectory = root, DefaultGameDirectory = gameDir, VersionId = id, Source = source,
             GameVersion = InstanceVersionMetadata.ReadStandard(metadataPath, Path.Combine(root, "versions")),
             ModLoaders = InstanceVersionMetadata.ReadModLoaders([metadataPath], Path.Combine(root, "versions")),
@@ -210,22 +211,22 @@ public sealed class InstanceDiscovery : IInstanceDiscovery
         string? Value(string key, string flag) => bool.TryParse(local.GetValueOrDefault(flag), out var enabled) && enabled ? local.GetValueOrDefault(key) : global.GetValueOrDefault(key);
         int? Number(string key, string flag) => int.TryParse(Value(key, flag), out var number) ? Positive(number) : null;
         var warnings = new List<string>();
-        if (!File.Exists(globalPath)) warnings.Add("未找到启动器全局配置，继承项将使用 Wonder 默认值。");
+        if (!File.Exists(globalPath)) warnings.Add(Tr("未找到启动器全局配置，继承项将使用 Wonder 默认值。"));
         var pack = Json(Path.Combine(dir, "mmc-pack.json"));
-        if (pack.Get("formatVersion").Number() != 1) throw new InvalidDataException("不支持的 Prism/MultiMC pack 格式。");
+        if (pack.Get("formatVersion").Number() != 1) throw new InvalidDataException(Tr("不支持的 Prism/MultiMC pack 格式。"));
         var metadata = new List<string>();
-        var version = "未知";
+        var version = Tr("未知");
         var gameVersion = "";
         foreach (var entry in pack.Get("components").Items().Take(128))
         {
             if (entry.Get("disabled").Boolean() == true) continue;
-            var uid = Segment(entry.Get("uid").Text() ?? throw new InvalidDataException("组件缺少 uid。"));
-            var componentVersion = Segment(entry.Get("version").Text() ?? throw new InvalidDataException("组件缺少版本。"));
+            var uid = Segment(entry.Get("uid").Text() ?? throw new InvalidDataException(Tr("组件缺少 uid。")));
+            var componentVersion = Segment(entry.Get("version").Text() ?? throw new InvalidDataException(Tr("组件缺少版本。")));
             if (uid == "net.minecraft") { version = componentVersion; gameVersion = componentVersion; }
             var patch = Path.Combine(dir, "patches", uid + ".json");
             var path = File.Exists(patch) ? patch : Path.Combine(root, "meta", uid, componentVersion + ".json");
             if (File.Exists(path)) { Json(path); metadata.Add(path); }
-            else warnings.Add($"缺少组件元数据：{uid} {componentVersion}；请在原启动器补全后刷新。" );
+            else warnings.Add(TrFormat($"缺少组件元数据：{uid} {componentVersion}；请在原启动器补全后刷新。") );
         }
         var settings = new InstanceSettings
         {
@@ -234,7 +235,7 @@ public sealed class InstanceDiscovery : IInstanceDiscovery
             MinimumMemoryMb = Number("MinMemAlloc", "OverrideMemory"), MaximumMemoryMb = Number("MaxMemAlloc", "OverrideMemory"),
             WindowWidth = Number("MinecraftWinWidth", "OverrideWindow"), WindowHeight = Number("MinecraftWinHeight", "OverrideWindow")
         };
-        if (bool.TryParse(Value("LaunchMaximized", "OverrideWindow") ?? Value("MinecraftWinMaximized", "OverrideWindow"), out var maximized) && maximized) warnings.Add("来源的最大化窗口设置无法等同于全屏；可在 Wonder 中单独设置全屏。");
+        if (bool.TryParse(Value("LaunchMaximized", "OverrideWindow") ?? Value("MinecraftWinMaximized", "OverrideWindow"), out var maximized) && maximized) warnings.Add(Tr("来源的最大化窗口设置无法等同于全屏；可在 Wonder 中单独设置全屏。"));
         return new()
         {
             Id = Identity(dir), Name = NonEmpty(local.GetValueOrDefault("name")) ?? Path.GetFileName(dir), SourcePath = dir, RootDirectory = root,
@@ -251,7 +252,7 @@ public sealed class InstanceDiscovery : IInstanceDiscovery
     {
         if (settings.MaximumMemoryMb is < 512 && settings.MinimumMemoryMb is null) settings = settings with { MinimumMemoryMb = settings.MaximumMemoryMb };
         try { settings.Validate(); return settings; }
-        catch (ArgumentException ex) { warnings.Add("来源设置无效，使用 Wonder 默认值；请细调后再启动。" + ex.Message); return new(); }
+        catch (ArgumentException ex) { warnings.Add(Tr("来源设置无效，使用 Wonder 默认值；请细调后再启动。") + ex.Message); return new(); }
     }
     internal static string? ResolveDirectory(string? path, string root) => NonEmpty(path) is null ? null : Path.GetFullPath(path!, root);
     private static string Identity(string path, string suffix = "") => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes((OperatingSystem.IsWindows() ? path.ToUpperInvariant() : path) + suffix)))[..32].ToLowerInvariant();

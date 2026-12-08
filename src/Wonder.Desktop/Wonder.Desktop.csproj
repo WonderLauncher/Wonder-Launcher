@@ -9,14 +9,23 @@
     <RootNamespace>Wonder.Desktop</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets/Brand/wonder.ico</ApplicationIcon>
+    <!-- Public Sentry client address. Forks can set WonderSentryDsn to their own DSN or an empty value. -->
+    <WonderSentryDsn Condition="'$(WonderSentryDsn)' == ''">https://270f478376e98c4abbe894e381b20809@o4512554608689152.ingest.us.sentry.io/4512558848344064</WonderSentryDsn>
   </PropertyGroup>
   <ItemGroup>
+    <Using Include="Wonder.UI.Avalonia" />
     <InternalsVisibleTo Include="Wonder.Desktop.Tests" />
     <AvaloniaResource Include="Assets/InstanceIcons/*.png" />
     <AvaloniaResource Include="Assets/Brand/*.png" />
     <AvaloniaResource Include="Assets/Brand/*.svg" />
+    <EmbeddedResource Include="Assets/Presets/DefaultHome.wonderdesktop" LogicalName="Wonder.DefaultHome" />
+    <AssemblyMetadata Include="WonderSentryDsn" Value="$(WonderSentryDsn)" />
+    <AssemblyMetadata Include="WonderDistribution" Value="$(WonderDistribution)" />
+    <AssemblyMetadata Include="WonderReleaseTagSuffix" Value="$(WonderReleaseTagSuffix)" />
     <PackageReference Include="Avalonia.Desktop" Version="12.1.1" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="12.1.1" />
+    <PackageReference Include="Tmds.DBus.Protocol" Version="0.94.1" />
+    <ProjectReference Include="../Wonder.UI.Avalonia/Wonder.UI.Avalonia.csproj" />
     <ProjectReference Include="../Wonder.Workspace/Wonder.Workspace.csproj" />
     <ProjectReference Include="../Wonder.Application/Wonder.Application.csproj" />
     <ProjectReference Include="../Wonder.Infrastructure/Wonder.Infrastructure.csproj" />

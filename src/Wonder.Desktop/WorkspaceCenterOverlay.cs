@@ -5,6 +5,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
 using Wonder.Workspace;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Desktop;
 
@@ -50,7 +51,7 @@ internal sealed class WorkspaceCenterOverlay(Area area) : Control
             }
             context.DrawGeometry(Palette.Accent, null, geometry);
         }
-        var text = new FormattedText($"中心 ({area.CenterX:0}, {area.CenterY:0}) · 拖动画布平移 · Esc 退出",
+        var text = new FormattedText(TrFormat($"中心 ({area.CenterX:0}, {area.CenterY:0}) · 拖动画布平移 · Esc 退出"),
             CultureInfo.CurrentCulture, FlowDirection.LeftToRight, new Typeface(FontFamily.Default), 12, Palette.Accent);
         context.DrawRectangle(Palette.Background, null, new Rect(8, 8, Math.Min(width - 16, text.Width + 16), 26));
         context.DrawText(text, new Point(16, 12));

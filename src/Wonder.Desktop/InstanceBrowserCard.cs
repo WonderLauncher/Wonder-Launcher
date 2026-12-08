@@ -8,6 +8,7 @@ using Avalonia.Controls.Templates;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Wonder.Core;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Desktop;
 
@@ -17,6 +18,7 @@ internal sealed class InstanceBrowserCard : Border
     public Button SelectButton { get; }
     public Button SettingsButton { get; }
     public Button DeleteButton { get; }
+    public Button UntrackButton { get; }
     private bool _selected;
     public bool Selected
     {
@@ -24,9 +26,9 @@ internal sealed class InstanceBrowserCard : Border
         set { _selected = value; Classes.Set("selected", value); SelectButton.Classes.Set("selected", value); Paint(); }
     }
 
-    public InstanceBrowserCard(string name, string title, string version, string path, Action select, Action settings, Action delete, GameInstance? instance = null)
+    public InstanceBrowserCard(string name, string title, string version, string path, Action select, Action settings, Action delete, Action untrack, GameInstance? instance = null)
     {
-        CornerRadius = new CornerRadius(12); BorderThickness = new Thickness(1);
+        CornerRadius = PageStyles.CardRadius; BorderThickness = new Thickness(1);
         HorizontalAlignment = HorizontalAlignment.Stretch;
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
         var content = new StackPanel { Spacing = 5 };
@@ -44,15 +46,16 @@ internal sealed class InstanceBrowserCard : Border
         SelectButton = new Button
         {
             HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch,
-            Template = new FuncControlTemplate<Button>((_, _) => new Border { Background = Brushes.Transparent, Padding = new Thickness(12, 10, 72, 10), Child = selectionContent })
+            Template = new FuncControlTemplate<Button>((_, _) => new Border { Background = Brushes.Transparent, Padding = new Thickness(12, 10, 84, 10), Child = selectionContent })
         };
         AutomationProperties.SetName(SelectButton, name);
         SelectButton.Click += (_, e) => { e.Handled = true; select(); };
         Grid.SetColumnSpan(SelectButton, 2); grid.Children.Add(SelectButton);
-        var actions = new StackPanel { Spacing = 5, Margin = new Thickness(0, 8, 8, 8), VerticalAlignment = VerticalAlignment.Top };
-        SettingsButton = ActionButton("设置", "设置" + name, settings);
-        DeleteButton = ActionButton("删除", "删除" + name, delete);
-        actions.Children.Add(SettingsButton); actions.Children.Add(DeleteButton);
+        var actions = new StackPanel { Spacing = 5, Margin = new Thickness(0, 8, 8, 20), VerticalAlignment = VerticalAlignment.Top };
+        SettingsButton = ActionButton(Tr("设置"), TrFormat($"设置{name}"), settings);
+        DeleteButton = ActionButton(Tr("删除"), TrFormat($"删除{name}"), delete);
+        UntrackButton = ActionButton(instance is null ? Tr("停止跟踪") : Tr("取消登记"), (instance is null ? Tr("停止跟踪") : Tr("取消登记")) + name, untrack);
+        actions.Children.Add(SettingsButton); actions.Children.Add(UntrackButton); actions.Children.Add(DeleteButton);
         Grid.SetColumn(actions, 1); grid.Children.Add(actions); Child = grid;
         ToolTip.SetTip(SelectButton, title + "\n" + version + "\n" + path);
         PropertyChanged += (_, e) => { if (e.Property == IsPointerOverProperty || e.Property == IsKeyboardFocusWithinProperty || e.Property == IsEnabledProperty) Paint(); };

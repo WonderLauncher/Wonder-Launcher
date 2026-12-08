@@ -6,6 +6,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Wonder.Core;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Infrastructure;
 
@@ -31,11 +32,11 @@ internal static class InstanceContentMetadataReader
             var dependencies = Property(fabric, "depends");
             var contact = Property(fabric, "contact");
             return new(Text(fabric, "name") ?? id, Text(fabric, "description"),
-                Details(("加载器", "Fabric"), ("模组 ID", id), ("版本", Text(fabric, "version")),
-                    ("作者", Join(Array(fabric, "authors").Select(author => Text(author) ?? Text(author, "name")))),
-                    ("许可证", TextList(Property(fabric, "license"))), ("运行端", Text(fabric, "environment")),
-                    ("依赖", Join(Properties(dependencies).Select(dependency => LabelValue(dependency.Name, TextList(dependency.Value))))),
-                    ("主页", Text(contact, "homepage")), ("源码", Text(contact, "sources"))),
+                Details((Tr("加载器"), "Fabric"), (Tr("模组 ID"), id), (Tr("版本"), Text(fabric, "version")),
+                    (Tr("作者"), Join(Array(fabric, "authors").Select(author => Text(author) ?? Text(author, "name")))),
+                    (Tr("许可证"), TextList(Property(fabric, "license"))), (Tr("运行端"), Text(fabric, "environment")),
+                    (Tr("依赖"), Join(Properties(dependencies).Select(dependency => LabelValue(dependency.Name, TextList(dependency.Value))))),
+                    (Tr("主页"), Text(contact, "homepage")), (Tr("源码"), Text(contact, "sources"))),
                 FindIcon(exists, Icon(Property(fabric, "icon")), id));
         }
 
@@ -45,12 +46,12 @@ internal static class InstanceContentMetadataReader
             var metadata = Property(quilt, "metadata");
             var contact = Property(metadata, "contact");
             return new(Text(metadata, "name") ?? id, Text(metadata, "description"),
-                Details(("加载器", "Quilt"), ("模组 ID", id), ("版本", Text(quilt, "version")), ("项目组", Text(quilt, "group")),
-                    ("贡献者", Join(Properties(Property(metadata, "contributors")).Select(author => author.Name))),
-                    ("许可证", Join(Items(Property(metadata, "license")).Select(license => Text(license) ?? Text(license, "id")))),
-                    ("依赖", Join(Array(quilt, "depends").Select(dependency =>
+                Details((Tr("加载器"), "Quilt"), (Tr("模组 ID"), id), (Tr("版本"), Text(quilt, "version")), (Tr("项目组"), Text(quilt, "group")),
+                    (Tr("贡献者"), Join(Properties(Property(metadata, "contributors")).Select(author => author.Name))),
+                    (Tr("许可证"), Join(Items(Property(metadata, "license")).Select(license => Text(license) ?? Text(license, "id")))),
+                    (Tr("依赖"), Join(Array(quilt, "depends").Select(dependency =>
                         Text(dependency) ?? LabelValue(Text(dependency, "id"), TextList(Property(dependency, "versions")))))),
-                    ("主页", Text(contact, "homepage")), ("源码", Text(contact, "sources"))),
+                    (Tr("主页"), Text(contact, "homepage")), (Tr("源码"), Text(contact, "sources"))),
                 FindIcon(exists, Icon(Property(metadata, "icon")), id));
         }
 
@@ -69,9 +70,9 @@ internal static class InstanceContentMetadataReader
             {
                 var id = Text(mod, "modid");
                 return new(Text(mod, "name") ?? id, Text(mod, "description"),
-                    Details(("加载器", "Forge"), ("模组 ID", id), ("版本", Text(mod, "version")),
-                        ("Minecraft", Text(mod, "mcversion")), ("作者", TextList(Property(mod, "authorList"))),
-                        ("依赖", TextList(Property(mod, "dependencies"))), ("主页", Text(mod, "url"))),
+                    Details((Tr("加载器"), "Forge"), (Tr("模组 ID"), id), (Tr("版本"), Text(mod, "version")),
+                        ("Minecraft", Text(mod, "mcversion")), (Tr("作者"), TextList(Property(mod, "authorList"))),
+                        (Tr("依赖"), TextList(Property(mod, "dependencies"))), (Tr("主页"), Text(mod, "url"))),
                     FindIcon(exists, Text(mod, "logoFile"), id));
             }
         }
@@ -133,13 +134,13 @@ internal static class InstanceContentMetadataReader
         }
 
         return new(Clean(primary.GetValueOrDefault("displayName"), 512) ?? Clean(id, 512), Clean(primary.GetValueOrDefault("description"), 4096),
-            Details(("加载器", loader), ("加载器要求", global.GetValueOrDefault("loaderVersion")),
-                ("模组 ID", id), ("版本", version), ("作者", primary.GetValueOrDefault("authors")),
-                ("许可证", global.GetValueOrDefault("license")),
-                ("包含模组", mods.Count > 1 ? Join(mods.Select(mod => mod.GetValueOrDefault("modId"))) : null),
-                ("依赖", Join(dependencies.Where(dependency => dependency.ModId == id).Select(dependency =>
+            Details((Tr("加载器"), loader), (Tr("加载器要求"), global.GetValueOrDefault("loaderVersion")),
+                (Tr("模组 ID"), id), (Tr("版本"), version), (Tr("作者"), primary.GetValueOrDefault("authors")),
+                (Tr("许可证"), global.GetValueOrDefault("license")),
+                (Tr("包含模组"), mods.Count > 1 ? Join(mods.Select(mod => mod.GetValueOrDefault("modId"))) : null),
+                (Tr("依赖"), Join(dependencies.Where(dependency => dependency.ModId == id).Select(dependency =>
                     LabelValue(dependency.Fields.GetValueOrDefault("modId"), dependency.Fields.GetValueOrDefault("versionRange"))))),
-                ("主页", primary.GetValueOrDefault("displayURL")), ("问题反馈", global.GetValueOrDefault("issueTrackerURL"))),
+                (Tr("主页"), primary.GetValueOrDefault("displayURL")), (Tr("问题反馈"), global.GetValueOrDefault("issueTrackerURL"))),
             FindIcon(exists, primary.GetValueOrDefault("logoFile") ?? global.GetValueOrDefault("logoFile"), id));
     }
 
@@ -204,7 +205,7 @@ internal static class InstanceContentMetadataReader
                 if (separator > 8 && text.StartsWith("profile.", StringComparison.Ordinal))
                     profiles.Add(text[8..separator].Trim());
             }
-            if (Join(profiles) is { } label) details.Add(new("光影预设", label));
+            if (Join(profiles) is { } label) details.Add(new(Tr("光影预设"), label));
         }
         return pack with
         {
@@ -229,7 +230,7 @@ internal static class InstanceContentMetadataReader
         var description = new StringBuilder();
         AppendMinecraftText(Property(pack, "description"), description);
         return new(Text(pack, "name") ?? Text(root, "name"), Clean(description.ToString(), 4096), Details(
-            ("资源包格式", Number(Property(pack, "pack_format"))), ("兼容格式", modernRange ?? legacyRange)));
+            (Tr("资源包格式"), Number(Property(pack, "pack_format"))), (Tr("兼容格式"), modernRange ?? legacyRange)));
     }
 
     private static string? VersionParts(JsonElement format) =>
@@ -279,7 +280,7 @@ internal static class InstanceContentMetadataReader
         }
         catch (JsonException error)
         {
-            throw new InvalidDataException($"无法读取 {path} 中的资源信息。", error);
+            throw new InvalidDataException(TrFormat($"无法读取 {path} 中的资源信息。"), error);
         }
     }
 
@@ -316,7 +317,7 @@ internal static class InstanceContentMetadataReader
     }
 
     private static string? LabelValue(string? name, string? value) => name is not null && value is not null ? $"{name} {value}" : name;
-    private static string? Join(IEnumerable<string?> values) => Clean(string.Join("、", values.Where(value => !string.IsNullOrWhiteSpace(value)).Take(20)));
+    private static string? Join(IEnumerable<string?> values) => Clean(string.Join(Tr("、"), values.Where(value => !string.IsNullOrWhiteSpace(value)).Take(20)));
     private static string? TextList(JsonElement value) => Join(Items(value).Select(Text));
     private static JsonElement Property(JsonElement value, string name) =>
         value.ValueKind == JsonValueKind.Object && value.TryGetProperty(name, out var property) ? property : default;

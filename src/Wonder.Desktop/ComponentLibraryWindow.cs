@@ -4,6 +4,7 @@
 using Avalonia.Controls;
 using Avalonia.Input;
 using Wonder.Workspace;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Desktop;
 
@@ -14,13 +15,12 @@ internal sealed class ComponentLibraryWindow : ToolWindow
 
     public ComponentLibraryWindow(WorkspaceView workspace, ComponentItem[] items)
     {
-        Title = "组件库 · Wonder";
+        Title = Tr("组件库 · Wonder");
         Width = 690;
         Height = 670;
         MinWidth = 390;
         MinHeight = 440;
-        Background = Palette.Background;
-        Foreground = Palette.Text;
+        PageStyles.ApplyWindowTheme(this);
         WonderMark.ApplyIcon(this);
         _library = new ComponentLibraryView(workspace, items, Close);
         Content = _library;

@@ -6,6 +6,7 @@ using System.Text;
 using System.Text.Json;
 using Wonder.Application;
 using Wonder.Core;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Infrastructure;
 
@@ -110,8 +111,8 @@ internal sealed class KeyringAccountStore : IAccountStore
         var key = _secrets.ReadKey(id.ToString("N"));
         if (key is { Length: 32 }) return key;
         if (key is not null) CryptographicOperations.ZeroMemory(key);
-        throw new AccountAuthenticationException("账户密钥不可用。请解锁原系统用户的密钥环后重试；原账户文件已保留。复制账户文件不会复制系统密钥。");
+        throw new AccountAuthenticationException(Tr("账户密钥不可用。请解锁原系统用户的密钥环后重试；原账户文件已保留。复制账户文件不会复制系统密钥。"));
     }
 
-    private static InvalidDataException InvalidVault() => new("账户库无法读取、解密或格式无效，原文件已保留。请检查原系统用户的密钥环；其他平台的账户文件不能直接解密。");
+    private static InvalidDataException InvalidVault() => new(Tr("账户库无法读取、解密或格式无效，原文件已保留。请检查原系统用户的密钥环；其他平台的账户文件不能直接解密。"));
 }

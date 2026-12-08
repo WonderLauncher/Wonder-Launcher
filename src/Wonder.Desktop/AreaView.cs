@@ -2,11 +2,13 @@
 // Additional terms: see ADDITIONAL_TERMS.md in the repository root.
 
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Wonder.Workspace;
 using Wonder.Desktop.Components;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Desktop;
 
@@ -14,16 +16,23 @@ internal sealed class AreaView : Border, IDisposable
 {
     public const double HeaderHeight = 46;
     public const double Inset = 14;
+    private const int EditingPanelZIndex = 1000;
     public Area Area { get; }
     public Dictionary<string, ComponentView> Components { get; } = new();
     private readonly Canvas _canvas;
+    private TextBlock? _placeholder;
     private readonly TextBlock _title;
     private readonly TextBlock _hint;
     private readonly TextBlock _number;
     private readonly WorkspaceCenterOverlay _centerOverlay;
     private readonly WorkspaceGridOverlay _gridOverlay;
     private readonly ComponentHost _host;
+    private readonly Button _panelSwitch = new() { IsVisible = false, VerticalAlignment = VerticalAlignment.Center };
+    private ComponentItem[] _panels = [];
+    private string? _activePanelId;
     private double _scale = 1;
+    private int _componentOpacityPercent = 100;
+    internal ComponentPositionMode PositionMode { get; set; }
 
     public AreaView(Area area, int index, ComponentHost host, bool showNumber = false)
     {
@@ -35,16 +44,26 @@ internal sealed class AreaView : Border, IDisposable
         CornerRadius = new CornerRadius(16);
         ClipToBounds = true;
         var grid = new Grid { RowDefinitions = new RowDefinitions("46,*") };
-        var header = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), Margin = new Thickness(17, 0, 17, 0), Background = Brushes.Transparent };
+        var header = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto,Auto"), Margin = new Thickness(17, 0, 17, 0), Background = Brushes.Transparent };
         _number = new TextBlock { FontFamily = new FontFamily("Cascadia Mono,Consolas,monospace"), Foreground = Palette.Muted, FontSize = 11, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0), IsVisible = showNumber };
         _title = new TextBlock { FontSize = 14, FontWeight = FontWeight.SemiBold, Foreground = Palette.Text, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 0, 10, 0) };
         _hint = new TextBlock { Text = "⠿", FontSize = 18, Foreground = Palette.Muted, VerticalAlignment = VerticalAlignment.Center };
         Grid.SetColumn(_title, 1);
-        Grid.SetColumn(_hint, 2);
+        Grid.SetColumn(_panelSwitch, 2);
+        Grid.SetColumn(_hint, 3);
+        AutomationProperties.SetName(_panelSwitch, Tr("切换功能区面板"));
+        _panelSwitch.Click += (_, _) =>
+        {
+            if (_panels.Length == 0) return;
+            var next = (ActivePanelIndex + 1) % PanelCount;
+            _activePanelId = _panels[next].Id;
+            (Parent as WorkspaceView)?.InvalidateArrange();
+        };
         header.Children.Add(_number);
         header.Children.Add(_title);
+        header.Children.Add(_panelSwitch);
         header.Children.Add(_hint);
-        ToolTip.SetTip(header, "长按顶边栏拖动：目标边缘上下左右摆放，中央交换位置");
+        ToolTip.SetTip(header, Tr("长按顶边栏拖动：目标边缘上下左右摆放，中央交换位置"));
         _canvas = new Canvas { ClipToBounds = true, Margin = new Thickness(Inset, 0, Inset, Inset) };
         Grid.SetRow(_canvas, 1);
         grid.Children.Add(header);
@@ -61,37 +80,110 @@ internal sealed class AreaView : Border, IDisposable
 
     internal void RefreshContents(int index)
     {
+        RefreshPanelSlots();
         _number.Text = (index + 1).ToString("00");
-        _title.Text = Area.Title;
-        ToolTip.SetTip(_title, Area.Title + "\n右键可重命名功能区");
-        foreach (var old in Components.Values) old.Dispose();
-        Components.Clear();
-        _canvas.Children.Clear();
-        foreach (var component in Area.Components)
+        if (_title.Text != Area.Title)
         {
-            if (_host.Registry.Find(component.DefinitionId) is null) continue;
-            var view = new ComponentView(component, _host);
-            view.SetAreaPresentation(Area.SidebarEdge != SidebarEdge.None);
-            Components.Add(component.Id, view);
-            _canvas.Children.Add(view);
+            _title.Text = Area.Title;
+            ToolTip.SetTip(_title, Area.Title + Tr("\n右键可重命名功能区"));
         }
-        if (Components.Count == 0)
+        var current = Area.Components.ToHashSet();
+        foreach (var view in Components.Values.ToArray())
         {
-            var placeholder = new TextBlock { Text = "右键打开组件库，或拖入组件", FontSize = 12, Foreground = Palette.Muted, IsHitTestVisible = false };
-            Canvas.SetLeft(placeholder, 10);
-            Canvas.SetTop(placeholder, 12);
-            _canvas.Children.Add(placeholder);
+            if (current.Contains(view.Item) && view.BoundApplication == view.Item.Application) continue;
+            Components.Remove(view.Item.Id);
+            view.Dispose();
+            _canvas.Children.Remove(view);
+        }
+        var empty = Area.Components.Count == 0;
+        if (empty && _placeholder is null)
+        {
+            _placeholder = new TextBlock { Text = Tr("右键打开组件库，或拖入组件"), FontSize = 12, Foreground = Palette.Muted, IsHitTestVisible = false };
+            Canvas.SetLeft(_placeholder, 10);
+            Canvas.SetTop(_placeholder, 12);
+            _canvas.Children.Add(_placeholder);
+        }
+        else if (!empty && _placeholder is not null)
+        {
+            _canvas.Children.Remove(_placeholder);
+            _placeholder = null;
+        }
+        for (var i = 0; i < Area.Components.Count; i++)
+        {
+            var item = Area.Components[i];
+            if (!Components.TryGetValue(item.Id, out var view))
+            {
+                view = new ComponentView(item, _host);
+                view.SetScale(_scale);
+                view.ApplyOpacity(_componentOpacityPercent);
+                view.SetAreaPresentation(Area.SidebarEdge != SidebarEdge.None);
+                Components.Add(item.Id, view);
+                _canvas.Children.Insert(i, view);
+            }
+            else if (_canvas.Children[i] != view)
+                _canvas.Children.Move(_canvas.Children.IndexOf(view), i);
         }
     }
 
     public void ShowNumber(bool visible) => _number.IsVisible = visible;
 
+    internal void ApplyComponentOpacity(int percent)
+    {
+        _componentOpacityPercent = percent;
+        foreach (var view in Components.Values) view.ApplyOpacity(percent);
+    }
+
+    internal IEnumerable<ComponentView> ComponentsInHitOrder() =>
+        _canvas.Children.OfType<ComponentView>().Reverse().OrderByDescending(view => view.ZIndex);
+
     public void ShowCenter(bool visible) => _centerOverlay.IsVisible = visible;
 
     public void ShowGrid(bool visible) => _gridOverlay.IsVisible = visible;
 
+    private int PanelCount => _panels.Length;
+    private int ActivePanelIndex => _activePanelId is null ? 0 :
+        Math.Max(0, Array.FindIndex(_panels, item => item.Id == _activePanelId));
+
+    internal void RefreshPanelSlots()
+    {
+        _panels = Area.Components.Where(item => item.LayoutMode == ComponentLayoutMode.Fill).ToArray();
+        if (!_panels.Any(item => item.Id == _activePanelId)) _activePanelId = null;
+    }
+
+    internal void SelectPanel(ComponentItem? item)
+    {
+        _activePanelId = item?.Id;
+        (Parent as WorkspaceView)?.InvalidateArrange();
+    }
+
+    private static WonderPanelLayout PanelLayout(Size size, int count) => new(new LayoutRect(Inset + 1, HeaderHeight + 1,
+        Math.Max(0, size.Width - 2 * (Inset + 1)), Math.Max(0, size.Height - HeaderHeight - Inset - 2)), count);
+
+    internal Rect? PanelBounds(ComponentItem item, Size areaSize)
+    {
+        if (Area.SidebarEdge != SidebarEdge.None || item.LayoutMode != ComponentLayoutMode.Fill) return null;
+        var index = Array.IndexOf(_panels, item);
+        var incoming = index < 0;
+        var layout = PanelLayout(areaSize, PanelCount + (incoming ? 1 : 0));
+        var slot = layout.Slot(incoming ? PanelCount : index);
+        var bounds = new Rect(slot.X, slot.Y, slot.Width, slot.Height);
+        if (_host.Registry.ResolveVariant(item.DefinitionId, item.RequestedVariant, sidebar: false).Variant == ComponentVariant.Panel)
+            return bounds;
+
+        // Keep the page and its position in the tiled layout. A card used as a
+        // fallback keeps its own aspect ratio instead of becoming a stretched panel.
+        var definition = _host.GetDefinition(item);
+        var scale = Math.Min(_scale, Math.Min(bounds.Width / definition.Width, bounds.Height / definition.Height));
+        var fallback = new Rect(0, 0, definition.Width * scale, definition.Height * scale);
+        return bounds.CenterRect(fallback);
+    }
+
+    internal bool IsPanelSwitcher(Visual? source) => source == _panelSwitch ||
+        source is not null && Avalonia.VisualTree.VisualExtensions.IsVisualAncestorOf(_panelSwitch, source);
+
     public void SetScale(double scale)
     {
+        if (_scale == scale) return;
         _scale = scale;
         _gridOverlay.Unit = ComponentGrid.Unit * scale;
         _gridOverlay.InvalidateVisual();
@@ -115,17 +207,24 @@ internal sealed class AreaView : Border, IDisposable
         Opacity = source ? .65 : 1;
         _hint.Text = target ? placement switch
         {
-            AreaPlacement.Top => "放在上方", AreaPlacement.Bottom => "放在下方",
-            AreaPlacement.Left => "放在左侧", AreaPlacement.Right => "放在右侧", _ => "松开交换"
-        } : source ? "拖动中" : pending ? "按住…" : "⠿";
+            AreaPlacement.Top => Tr("放在上方"), AreaPlacement.Bottom => Tr("放在下方"),
+            AreaPlacement.Left => Tr("放在左侧"), AreaPlacement.Right => Tr("放在右侧"), _ => Tr("松开交换")
+        } : source ? Tr("拖动中") : pending ? Tr("按住…") : "⠿";
         _hint.FontSize = source || target || pending ? 11 : 18;
     }
 
     public Rect ComponentRect(ComponentView view, Size areaSize)
     {
-        view.SetAreaPresentation(Area.SidebarEdge != SidebarEdge.None);
-        return ComponentRect(areaSize, view.Footprint, view.Item.X + Area.CenterX, view.Item.Y + Area.CenterY,
-            view.IsSidebarButton ? Inset + 1 : null);
+        var panel = PanelBounds(view.Item, areaSize);
+        view.SetAreaPresentation(Area.SidebarEdge != SidebarEdge.None, panel?.Size);
+        if (panel.HasValue) return panel.Value;
+        var margin = ShortcutMargin(view.EffectiveVariant);
+        var footprint = view.Footprint;
+        var centerRect = ComponentRect(areaSize, footprint, view.Item.X + Area.CenterX, view.Item.Y + Area.CenterY, margin);
+        if (!UsesBorderPosition(view.Item)) return centerRect;
+        var travel = BorderTravel(areaSize, footprint, margin);
+        var border = view.Item.BorderPosition ?? ToBorderPosition(travel, centerRect.Position);
+        return new Rect(travel.X + travel.Width * border.X, travel.Y + travel.Height * border.Y, footprint.Width, footprint.Height);
     }
 
     internal static Rect ComponentRect(Size areaSize, Size size, double offsetX, double offsetY, double? horizontalMargin)
@@ -139,23 +238,89 @@ internal sealed class AreaView : Border, IDisposable
         return new Rect(position.X, position.Y, size.Width, size.Height);
     }
 
-    public Size GetComponentFootprint(ComponentItem item) => ComponentView.GetFootprint(
-        _host.GetDefinition(item), _scale,
-        Area.SidebarEdge != SidebarEdge.None && _host.Registry.Find(item.DefinitionId)?.SidebarEntry is not null);
+    internal static double? ShortcutMargin(ComponentVariant variant) =>
+        variant == ComponentVariant.Compact ? Inset + 1 : null;
 
-    public void PositionComponents(Size size)
+    public Size GetComponentFootprint(ComponentItem item) => PanelBounds(item, Bounds.Size)?.Size ??
+        ComponentView.GetFootprint(_host, item, _scale, Area.SidebarEdge != SidebarEdge.None);
+
+    private bool UsesBorderPosition(ComponentItem item) => PositionMode == ComponentPositionMode.BorderProportional &&
+        Area.SidebarEdge == SidebarEdge.None && item.LayoutMode == ComponentLayoutMode.Free;
+
+    private static Rect BorderTravel(Size area, Size footprint, double? horizontalMargin)
     {
-        _gridOverlay.Origin = new Point(size.Width / 2 + Area.CenterX - Inset - 1, size.Height / 2 + Area.CenterY - HeaderHeight - 1);
+        var left = horizontalMargin ?? Inset + 1;
+        var top = HeaderHeight + 1;
+        return new Rect(left, top, Math.Max(0, area.Width - 2 * left - footprint.Width),
+            Math.Max(0, area.Height - top - Inset - 1 - footprint.Height));
+    }
+
+    private static ComponentBorderPosition ToBorderPosition(Rect travel, Point position, ComponentBorderPosition? previous = null) =>
+        new(travel.Width > 0 ? Math.Clamp((position.X - travel.X) / travel.Width, 0, 1) : previous?.X ?? .5,
+            travel.Height > 0 ? Math.Clamp((position.Y - travel.Y) / travel.Height, 0, 1) : previous?.Y ?? .5);
+
+    internal static ComponentBorderPosition MakeBorderPosition(Size areaSize, Rect rect, double? horizontalMargin,
+        ComponentBorderPosition? previous = null) =>
+        ToBorderPosition(BorderTravel(areaSize, rect.Size, horizontalMargin), rect.Position, previous);
+
+    internal bool ReturnToCenterOffsets()
+    {
+        var changed = false;
+        foreach (var view in Components.Values)
+        {
+            if (view.Item.BorderPosition is null) continue;
+            if (UsesBorderPosition(view.Item) && Bounds.Width > 0 && Bounds.Height > 0)
+            {
+                var rect = ComponentRect(view, Bounds.Size);
+                view.Item.X = rect.Center.X - Bounds.Width / 2 - Area.CenterX;
+                view.Item.Y = rect.Center.Y - Bounds.Height / 2 - Area.CenterY;
+            }
+            view.Item.BorderPosition = null;
+            changed = true;
+        }
+        return changed;
+    }
+
+    public bool PositionComponents(Size size)
+    {
+        _gridOverlay.Origin = PositionMode == ComponentPositionMode.BorderProportional && Area.SidebarEdge == SidebarEdge.None
+            ? new Point() : new Point(size.Width / 2 + Area.CenterX - Inset - 1, size.Height / 2 + Area.CenterY - HeaderHeight - 1);
         _gridOverlay.InvalidateVisual();
         _centerOverlay.Origin = new Point(size.Width / 2 + Area.CenterX - 1, size.Height / 2 + Area.CenterY - HeaderHeight - 1);
         _centerOverlay.InvalidateVisual();
+        var hasPanels = _panels.Length > 0 && Area.SidebarEdge == SidebarEdge.None;
+        var layout = PanelLayout(size, Math.Max(1, PanelCount));
+        var paged = hasPanels && layout.IsPaged;
+        var active = ActivePanelIndex;
+        _panelSwitch.IsVisible = paged;
+        if (paged)
+        {
+            var label = TrFormat($"面板 {active + 1}/{PanelCount} ›");
+            if (!Equals(_panelSwitch.Content, label)) _panelSwitch.Content = label;
+        }
+        var seededPositions = false;
         foreach (var view in Components.Values)
         {
+            var index = hasPanels ? Array.IndexOf(_panels, view.Item) : -1;
+            // Free shortcuts retain their own transient emphasis z-order above the fill layer.
+            var visible = index < 0 || !paged || index == active;
+            if (!visible && view.PanelEditor is { IsEditing: true } editor) editor.SetEditing(false);
+            if (index >= 0) view.ZIndex = view.PanelEditor?.IsEditing == true ? EditingPanelZIndex : -1;
+            else if (view.ZIndex is -1 or EditingPanelZIndex) view.ZIndex = 0;
+            view.IsVisible = visible;
             var rect = ComponentRect(view, size);
+            if (UsesBorderPosition(view.Item) && view.Item.BorderPosition is null &&
+                size.Width > 2 * (Inset + 1) && size.Height > HeaderHeight + Inset + 2)
+            {
+                var margin = ShortcutMargin(view.EffectiveVariant);
+                view.Item.BorderPosition = MakeBorderPosition(size, rect, margin);
+                seededPositions = true;
+            }
             view.Width = rect.Width;
             view.Height = rect.Height;
             Canvas.SetLeft(view, rect.X - Inset - 1);
             Canvas.SetTop(view, rect.Y - HeaderHeight - 1);
         }
+        return seededPositions;
     }
 }

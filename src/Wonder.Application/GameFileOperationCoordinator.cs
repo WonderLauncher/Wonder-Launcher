@@ -2,6 +2,7 @@
 // Additional terms: see ADDITIONAL_TERMS.md in the repository root.
 
 using Wonder.Core;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Application;
 
@@ -26,8 +27,8 @@ public sealed class GameFileOperationCoordinator
                 if (download && existing.Download) continue;
                 if (!normalized.Any(path => existing.Paths.Any(other => Overlaps(path, other)))) continue;
                 throw new InvalidOperationException(existing.Download
-                    ? "此目录仍被下载任务占用（含排队、暂停或失败任务）。请完成或取消相关任务，等待停止后再修改文件。"
-                    : "目标目录正在移动、删除或修改资源，请操作完成后重试。");
+                    ? Tr("此目录仍被下载任务占用（含排队、暂停或失败任务）。请完成或取消相关任务，等待停止后再修改文件。")
+                    : Tr("目标目录正在移动、删除或修改资源，请操作完成后重试。"));
             }
             var reservation = new Reservation(this, normalized, download);
             _reservations.Add(reservation);
