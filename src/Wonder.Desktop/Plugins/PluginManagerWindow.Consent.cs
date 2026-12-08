@@ -4,12 +4,13 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Wonder.Extensibility;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Desktop;
 
 internal sealed partial class PluginManagerWindow
 {
-    private Task SetPluginEnabledAsync(InstalledPlugin plugin) => RunAsync("正在切换插件状态…", async token =>
+    private Task SetPluginEnabledAsync(InstalledPlugin plugin) => RunAsync(Tr("正在切换插件状态…"), async token =>
     {
         var request = plugin.Enabled ? null : await Task.Run(() => _manager.GetConsentRequest(plugin.Manifest.Id), token);
         token.ThrowIfCancellationRequested();
@@ -19,7 +20,7 @@ internal sealed partial class PluginManagerWindow
             token.ThrowIfCancellationRequested();
             if (!accepted)
             {
-                ShowStatus("未同意启用，插件保持关闭。");
+                ShowStatus(Tr("未同意启用，插件保持关闭。"));
                 return;
             }
             _manager.AcceptAndEnable(plugin.Manifest.Id, request.Fingerprint);
@@ -27,7 +28,7 @@ internal sealed partial class PluginManagerWindow
         else
             _manager.SetEnabled(plugin.Manifest.Id, !plugin.Enabled);
         var current = _manager.Plugins.FirstOrDefault(item => item.Manifest.Id == plugin.Manifest.Id);
-        ShowStatus(current?.Error ?? (current?.Enabled == true ? "插件已启用。" : "插件已关闭。"), current?.Error is not null);
+        ShowStatus(current?.Error ?? (current?.Enabled == true ? Tr("插件已启用。") : Tr("插件已关闭。")), current?.Error is not null);
     });
 
     private Task<bool> ConfirmPluginAsync(PluginConsentRequest request)
@@ -35,7 +36,7 @@ internal sealed partial class PluginManagerWindow
         var manifest = request.Manifest;
         var dialog = new Window
         {
-            Title = "启用插件前确认 · " + manifest.Name,
+            Title = Tr("启用插件前确认 · ") + manifest.Name,
             Width = 700, Height = 650, MinWidth = 500, MinHeight = 400,
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
             Background = Palette.Background, Foreground = Palette.Text, FontFamily = FontFamily
@@ -43,9 +44,9 @@ internal sealed partial class PluginManagerWindow
         WonderMark.ApplyIcon(dialog);
         var layout = new Grid { RowDefinitions = new RowDefinitions("Auto,*,Auto"), Margin = new Thickness(24) };
         var title = new StackPanel { Spacing = 8, Margin = new Thickness(0, 0, 0, 18) };
-        title.Children.Add(Heading("启用前请了解这个插件", 23));
+        title.Children.Add(Heading(Tr("启用前请了解这个插件"), 23));
         title.Children.Add(Hint($"{manifest.Name} · {manifest.Version} · {manifest.Author}"));
-        var notice = Hint("同意后，插件可用当前系统用户权限访问文件、联网和启动程序。分析与人工验证不保证安全。不同意则保持关闭。");
+        var notice = Hint(Tr("同意后，插件可用当前系统用户权限访问文件、联网和启动程序。分析与人工验证不保证安全。不同意则保持关闭。"));
         notice.Foreground = Palette.PluginUnverified;
         title.Children.Add(notice);
         layout.Children.Add(title);
@@ -58,22 +59,22 @@ internal sealed partial class PluginManagerWindow
             details.Children.Add(ReviewLabel(reviewed.Review));
         else
         {
-            var status = Hint("人工验证：尚未确认此本地安装包的验证记录。");
+            var status = Hint(Tr("人工验证：尚未确认此本地安装包的验证记录。"));
             status.Foreground = Palette.PluginUnverified;
             details.Children.Add(status);
         }
-        details.Children.Add(Heading("启动器静态分析"));
+        details.Children.Add(Heading(Tr("启动器静态分析")));
         if (request.Analysis.Findings.Count == 0)
-            details.Children.Add(Hint("未识别到常见敏感调用；这不表示插件没有这些能力。"));
+            details.Children.Add(Hint(Tr("未识别到常见敏感调用；这不表示插件没有这些能力。")));
         else
             foreach (var finding in request.Analysis.Findings)
                 details.Children.Add(Hint("• " + finding));
         foreach (var limitation in request.Analysis.Limitations)
             details.Children.Add(Hint(limitation));
-        details.Children.Add(Hint("静态分析不能完整识别反射、动态代码和本地库的行为。"));
+        details.Children.Add(Hint(Tr("静态分析不能完整识别反射、动态代码和本地库的行为。")));
         if (manifest.Permissions is { Length: > 0 } permissions)
         {
-            details.Children.Add(Heading("作者补充说明"));
+            details.Children.Add(Heading(Tr("作者补充说明")));
             foreach (var permission in permissions)
             {
                 details.Children.Add(Heading(permission.Name, 14));
@@ -81,18 +82,18 @@ internal sealed partial class PluginManagerWindow
             }
         }
         var warning = new StackPanel { Spacing = 8 };
-        warning.Children.Add(Heading("同意后，插件将以当前系统用户权限运行", 15));
-        warning.Children.Add(Hint("插件可以访问文件、网络并启动其他程序。Wonder 不对这些行为逐项限制。插件可能读取或修改你的数据，请自行决定是否信任它。"));
-        warning.Children.Add(Hint("静态分析、作者说明和人工验证均不构成安全保证。不同意则保持关闭。"));
+        warning.Children.Add(Heading(Tr("同意后，插件将以当前系统用户权限运行"), 15));
+        warning.Children.Add(Hint(Tr("插件可以访问文件、网络并启动其他程序。Wonder 不对这些行为逐项限制。插件可能读取或修改你的数据，请自行决定是否信任它。")));
+        warning.Children.Add(Hint(Tr("静态分析、作者说明和人工验证均不构成安全保证。不同意则保持关闭。")));
         details.Children.Add(Card(warning));
         var scroll = Scroll(details);
         Grid.SetRow(scroll, 1);
         layout.Children.Add(scroll);
         var buttons = new WrapPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 18, 0, 0) };
-        var decline = ActionButton("不同意，保持关闭", () => dialog.Close(false));
+        var decline = ActionButton(Tr("不同意，保持关闭"), () => dialog.Close(false));
         decline.IsCancel = true;
         buttons.Children.Add(decline);
-        buttons.Children.Add(ActionButton("同意并启用", () => dialog.Close(true)));
+        buttons.Children.Add(ActionButton(Tr("同意并启用"), () => dialog.Close(true)));
         Grid.SetRow(buttons, 2);
         layout.Children.Add(buttons);
         dialog.Content = layout;

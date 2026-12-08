@@ -7,6 +7,7 @@
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Wonder.Desktop" />
+    <ProjectReference Include="../Wonder.Core/Wonder.Core.csproj" />
     <ProjectReference Include="../Wonder.Extensibility.Contracts/Wonder.Extensibility.Contracts.csproj" />
   </ItemGroup>
 </Project>

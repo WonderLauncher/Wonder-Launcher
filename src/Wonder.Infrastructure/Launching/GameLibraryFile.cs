@@ -3,6 +3,7 @@
 
 using System.Text.Json;
 using static Wonder.Infrastructure.LocalFiles;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Infrastructure;
 
@@ -11,7 +12,7 @@ internal readonly record struct GameLibraryFile(JsonElement Library, string? Nat
     internal static readonly IReadOnlyDictionary<string, bool> Features = new Dictionary<string, bool>
         { ["has_custom_resolution"] = true, ["is_demo_user"] = false };
 
-    public string Name => Library.Get("name").Text() ?? throw new InvalidDataException("依赖库缺少坐标。");
+    public string Name => Library.Get("name").Text() ?? throw new InvalidDataException(Tr("依赖库缺少坐标。"));
     public JsonElement Descriptor => NativeClassifier is { } classifier
         ? Library.Get("downloads").Get("classifiers").Get(classifier) : Library.Get("downloads").Get("artifact");
     public string RelativePath => Descriptor.Get("path").Text() ?? LaunchArguments.Maven(Name, NativeClassifier);

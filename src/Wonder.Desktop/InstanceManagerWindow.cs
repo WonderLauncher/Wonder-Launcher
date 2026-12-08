@@ -12,6 +12,7 @@ using Avalonia.Threading;
 using Wonder.Application;
 using Wonder.Core;
 using Wonder.Workspace;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Desktop;
 
@@ -22,7 +23,7 @@ internal sealed class InstanceManagerWindow : ToolWindow
     private readonly StackPanel _roots = new() { Spacing = 12 };
     private readonly WrapPanel _list = new();
     private readonly ScrollViewer _instanceScroll;
-    private readonly ToggleButton _listView = new() { Content = "列表", MinHeight = 34 }, _gridView = new() { Content = "网格", MinHeight = 34 };
+    private readonly ToggleButton _listView = new() { Content = Tr("列表"), MinHeight = 34 }, _gridView = new() { Content = Tr("网格"), MinHeight = 34 };
     private readonly Action<InstanceLayout>? _layoutChanged;
     private InstanceLayout _layout;
     private RootRow[] _rootRows = [];
@@ -45,34 +46,34 @@ internal sealed class InstanceManagerWindow : ToolWindow
     {
         _service = service; _pickDirectory = pickDirectory; _layoutChanged = layoutChanged;
         _contentPage = new InstanceContentPage(service, this, browseResources) { Margin = new Thickness(0, 12, 0, 0) };
-        Title = "实例管理 · Wonder Launcher"; Width = 1050; Height = 820; MinWidth = 800; MinHeight = 580;
+        Title = Tr("实例管理 · Wonder Launcher"); Width = 1050; Height = 820; MinWidth = 800; MinHeight = 580;
         WindowStartupLocation = WindowStartupLocation.CenterOwner; PageStyles.ApplyWindowTheme(this);
         WonderMark.ApplyIcon(this);
         var layout = new Grid { RowDefinitions = new RowDefinitions("Auto,*,Auto"), Margin = new Thickness(24) };
         var heading = new StackPanel { Spacing = 6, Margin = new Thickness(0, 0, 0, 20) };
-        heading.Children.Add(new TextBlock { Text = "实例管理", FontSize = 28, FontWeight = FontWeight.SemiBold, Foreground = Palette.Text });
-        heading.Children.Add(PageStyles.Hint("点击实例选择启动目标；通过卡片右侧按钮打开设置或删除。")); layout.Children.Add(heading);
+        heading.Children.Add(new TextBlock { Text = Tr("实例管理"), FontSize = 28, FontWeight = FontWeight.SemiBold, Foreground = Palette.Text });
+        heading.Children.Add(PageStyles.Hint(Tr("点击实例选择启动目标；通过卡片右侧按钮打开设置或删除。"))); layout.Children.Add(heading);
         var body = new Grid();
         _browser.ColumnDefinitions = new ColumnDefinitions("280,22,*");
         var sidebar = new Grid { RowDefinitions = new RowDefinitions("Auto,*,Auto") };
         var rootHeader = new StackPanel { Spacing = 12 };
-        rootHeader.Children.Add(new TextBlock { Text = "游戏目录", FontSize = 17, Foreground = Palette.Text });
-        _import = Button("选择实例目录", "添加游戏目录…", async () => await Import()); rootHeader.Children.Add(_import); sidebar.Children.Add(rootHeader);
-        _fromBackup = Button("从备份还原实例", "从备份还原…", () => InstanceBackupWindow.ShowAsync(this, _service, null));
+        rootHeader.Children.Add(new TextBlock { Text = Tr("游戏目录"), FontSize = 17, Foreground = Palette.Text });
+        _import = Button(Tr("选择实例目录"), Tr("添加游戏目录…"), async () => await Import()); rootHeader.Children.Add(_import); sidebar.Children.Add(rootHeader);
+        _fromBackup = Button(Tr("从备份还原实例"), Tr("从备份还原…"), () => InstanceBackupWindow.ShowAsync(this, _service, null));
         rootHeader.Children.Add(_fromBackup);
         if (downloadService is not null)
-            rootHeader.Children.Add(Button("导入本地整合包", "导入本地整合包…", () => ModpackArchiveWindow.ImportAsync(this, service, downloadService)));
-        AutomationProperties.SetName(_roots, "游戏根目录列表");
+            rootHeader.Children.Add(Button(Tr("导入本地整合包"), Tr("导入本地整合包…"), () => ModpackArchiveWindow.ImportAsync(this, service, downloadService)));
+        AutomationProperties.SetName(_roots, Tr("游戏根目录列表"));
         var rootScroll = new ScrollViewer { Content = _roots, Margin = new Thickness(0, 12, 0, 12), HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
         Grid.SetRow(rootScroll, 1); sidebar.Children.Add(rootScroll);
         var rootActions = new StackPanel { Spacing = 10 };
-        _refreshRoot = Button("刷新游戏目录", "重新扫描此目录", async () =>
+        _refreshRoot = Button(Tr("刷新游戏目录"), Tr("重新扫描此目录"), async () =>
         {
             if (_rootPath is not { } path) return;
             _localError = null; await _service.ReadGameDirectoryAsync(path); _localError = _service.Error; Refresh();
         });
         rootActions.Children.Add(_refreshRoot);
-        rootActions.Children.Add(PageStyles.Hint("可添加 .minecraft、versions 或单个实例目录，也支持 Prism / MultiMC。"));
+        rootActions.Children.Add(PageStyles.Hint(Tr("可添加 .minecraft、versions 或单个实例目录，也支持 Prism / MultiMC。")));
         Grid.SetRow(rootActions, 2); sidebar.Children.Add(rootActions); _browser.Children.Add(sidebar);
         var children = new Grid { RowDefinitions = new RowDefinitions("Auto,Auto,*") };
         var instanceHeader = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
@@ -80,13 +81,13 @@ internal sealed class InstanceManagerWindow : ToolWindow
         _rootHeading.TextWrapping = TextWrapping.NoWrap; _rootHeading.TextTrimming = TextTrimming.CharacterEllipsis;
         _rootHeading.Margin = new Thickness(0, 0, 12, 0); instanceHeader.Children.Add(_rootHeading);
         var viewModes = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
-        AutomationProperties.SetName(_listView, "实例列表视图"); AutomationProperties.SetName(_gridView, "实例网格视图");
-        ToolTip.SetTip(_listView, "长条卡片，纵向排列"); ToolTip.SetTip(_gridView, "紧凑卡片，网格排列");
+        AutomationProperties.SetName(_listView, Tr("实例列表视图")); AutomationProperties.SetName(_gridView, Tr("实例网格视图"));
+        ToolTip.SetTip(_listView, Tr("长条卡片，纵向排列")); ToolTip.SetTip(_gridView, Tr("紧凑卡片，网格排列"));
         _listView.Click += (_, _) => ChangeLayout(InstanceLayout.List); _gridView.Click += (_, _) => ChangeLayout(InstanceLayout.Grid);
         viewModes.Children.Add(_listView); viewModes.Children.Add(_gridView); Grid.SetColumn(viewModes, 1); instanceHeader.Children.Add(viewModes);
         children.Children.Add(instanceHeader);
-        var childHint = PageStyles.Hint("高亮实例是启动游戏组件的当前目标。"); childHint.Margin = new Thickness(0, 6, 0, 12); Grid.SetRow(childHint, 1); children.Children.Add(childHint);
-        AutomationProperties.SetName(_list, "目录中的实例");
+        var childHint = PageStyles.Hint(Tr("高亮实例是启动游戏组件的当前目标。")); childHint.Margin = new Thickness(0, 6, 0, 12); Grid.SetRow(childHint, 1); children.Children.Add(childHint);
+        AutomationProperties.SetName(_list, Tr("目录中的实例"));
         _list.SizeChanged += (_, _) => SizeInstanceCards();
         _instanceScroll = new ScrollViewer { Content = _list, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
         Grid.SetRow(_instanceScroll, 2); children.Children.Add(_instanceScroll);
@@ -95,7 +96,7 @@ internal sealed class InstanceManagerWindow : ToolWindow
 
         _detailPage.RowDefinitions = new RowDefinitions("Auto,*");
         var detailHeader = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,18,*,Auto"), Margin = new Thickness(0, 0, 0, 16) };
-        detailHeader.Children.Add(Button("返回游戏目录", "← 游戏目录", () =>
+        detailHeader.Children.Add(Button(Tr("返回游戏目录"), Tr("← 游戏目录"), () =>
         {
             _showDetails = false; Refresh(); ReadDetailDirectory();
         }));
@@ -108,15 +109,15 @@ internal sealed class InstanceManagerWindow : ToolWindow
         detailIdentity.Children.Add(_detailIcon); Grid.SetColumn(identity, 2); detailIdentity.Children.Add(identity);
         Grid.SetColumn(detailIdentity, 2); detailHeader.Children.Add(detailIdentity);
         var sideActions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        _refresh = Button("刷新实例来源", "重新读取来源", async () => { if (_currentId is { } id) { _localError = null; await _service.RefreshAsync(id); _localError = _service.Error; Refresh(); } });
+        _refresh = Button(Tr("刷新实例来源"), Tr("重新读取来源"), async () => { if (_currentId is { } id) { _localError = null; await _service.RefreshAsync(id); _localError = _service.Error; Refresh(); } });
         sideActions.Children.Add(_refresh);
-        _repair = Button("检查并修复实例", "检查并修复", async () =>
+        _repair = Button(Tr("检查并修复实例"), Tr("检查并修复"), async () =>
         {
             if (_service.Catalog.Instances.FirstOrDefault(item => item.Id == _currentId) is { } instance)
                 await InstanceRepairWindow.ShowAsync(this, _service, instance);
         });
         sideActions.Children.Add(_repair);
-        _backups = Button("实例克隆与备份", "克隆与备份", async () =>
+        _backups = Button(Tr("实例克隆与备份"), Tr("克隆与备份"), async () =>
         {
             if (_service.Catalog.Instances.FirstOrDefault(item => item.Id == _currentId) is { } item)
                 await InstanceBackupWindow.ShowAsync(this, _service, item);
@@ -124,29 +125,29 @@ internal sealed class InstanceManagerWindow : ToolWindow
         sideActions.Children.Add(_backups);
         Grid.SetColumn(sideActions, 3); detailHeader.Children.Add(sideActions); _detailPage.Children.Add(detailHeader);
         _settingsEditor = new InstanceLaunchSettingsEditor(service, _drafts) { Margin = new Thickness(0, 12, 0, 0) };
-        _detailTabs.Items.Add(new TabItem { Header = "启动设置", Content = _settingsEditor });
-        _detailTabs.Items.Add(new TabItem { Header = "资源管理", Content = _contentPage });
+        _detailTabs.Items.Add(new TabItem { Header = Tr("启动设置"), Content = _settingsEditor });
+        _detailTabs.Items.Add(new TabItem { Header = Tr("资源管理"), Content = _contentPage });
         if (downloadService?.Catalog is Wonder.Infrastructure.MinecraftDownloadCatalog catalog)
         {
-            var pack = PageStyles.FormSection("整合包", "可分享此实例，或为本地导入的整合包选择新版归档，核对文件变更后更新。");
-            pack.Children.Add(Button("从本地整合包更新", "从本地整合包更新…", async () =>
+            var pack = PageStyles.FormSection(Tr("整合包"), Tr("可分享此实例，或为本地导入的整合包选择新版归档，核对文件变更后更新。"));
+            pack.Children.Add(Button(Tr("从本地整合包更新"), Tr("从本地整合包更新…"), async () =>
             {
                 if (service.Catalog.Instances.FirstOrDefault(item => item.Id == _currentId) is { } instance)
                     await ModpackArchiveWindow.ImportAsync(this, service, downloadService, instance);
             }));
-            pack.Children.Add(Button("导出整合包", "导出整合包…", async () =>
+            pack.Children.Add(Button(Tr("导出整合包"), Tr("导出整合包…"), async () =>
             {
                 if (service.Catalog.Instances.FirstOrDefault(item => item.Id == _currentId) is { } instance)
                     await ModpackArchiveWindow.ExportAsync(this, catalog, downloadService.Options, instance);
             }));
-            _detailTabs.Items.Add(new TabItem { Header = "整合包", Content = pack });
+            _detailTabs.Items.Add(new TabItem { Header = Tr("整合包"), Content = pack });
         }
         _detailTabs.SelectedIndex = 0;
         Grid.SetRow(_detailTabs, 1); _detailPage.Children.Add(_detailTabs);
         body.Children.Add(_detailPage); Grid.SetRow(body, 1); layout.Children.Add(body);
         var footer = new StackPanel { Spacing = 8, Margin = new Thickness(0, 16, 0, 0) };
         _error.MaxHeight = 70; footer.Children.Add(_error); footer.Children.Add(_status);
-        _retry = Button("重试实例索引读取", "重试读取实例索引", async () => { _localError = null; await _service.ReloadAsync(); });
+        _retry = Button(Tr("重试实例索引读取"), Tr("重试读取实例索引"), async () => { _localError = null; await _service.ReloadAsync(); });
         footer.Children.Add(_retry);
         Grid.SetRow(footer, 2); layout.Children.Add(footer); Content = layout;
         _detailTabs.SelectionChanged += (_, args) =>
@@ -169,7 +170,7 @@ internal sealed class InstanceManagerWindow : ToolWindow
         try
         {
             _localError = null;
-            var path = _pickDirectory is not null ? await _pickDirectory() : (await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = "选择已有游戏或实例目录", AllowMultiple = false })).FirstOrDefault()?.TryGetLocalPath();
+            var path = _pickDirectory is not null ? await _pickDirectory() : (await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = Tr("选择已有游戏或实例目录"), AllowMultiple = false })).FirstOrDefault()?.TryGetLocalPath();
             if (path is not null)
             {
                 await _service.ImportAsync(path);
@@ -185,7 +186,7 @@ internal sealed class InstanceManagerWindow : ToolWindow
                 }
             }
         }
-        catch (Exception ex) { _localError = "目录选择失败：" + ex.Message; }
+        catch (Exception ex) { _localError = Tr("目录选择失败：") + ex.Message; }
         Refresh();
     }
     private void Changed(object? sender, EventArgs args)
@@ -206,7 +207,7 @@ internal sealed class InstanceManagerWindow : ToolWindow
             _rootRows = roots; _roots.Children.Clear();
             foreach (var root in roots)
             {
-                var card = new InstanceBrowserCard("游戏目录：" + root.Name, root.Name, root.Count + " 个实例", root.Path,
+                var card = new InstanceBrowserCard(Tr("游戏目录：") + root.Name, root.Name, root.Count + Tr(" 个实例"), root.Path,
                     () => _service.SelectGameDirectory(root.Path), () => UiOperation.Start(() => EditDirectory(root.Path), () => _closed),
                     () => UiOperation.Start(() => DeleteDirectory(root.Path), () => _closed),
                     () => UiOperation.Start(() => ConfirmUntrackAsync(root.Name, root.Path, null), () => _closed));
@@ -221,7 +222,7 @@ internal sealed class InstanceManagerWindow : ToolWindow
             _instanceRows = rows; _list.Children.Clear();
             foreach (var row in rows)
             {
-                var card = new InstanceBrowserCard("实例：" + row.Name, row.Name, row.Version, row.Source + " · " + row.Path,
+                var card = new InstanceBrowserCard(Tr("实例：") + row.Name, row.Name, row.Version, row.Source + " · " + row.Path,
                     () => UiOperation.Start(() => SelectInstanceAsync(row.Id), () => _closed), () => OpenInstance(row.Id),
                     () => UiOperation.Start(() => DeleteInstance(row.Id), () => _closed),
                     () => UiOperation.Start(() => ConfirmUntrackAsync(row.Name, row.Path, row.Id), () => _closed),
@@ -238,9 +239,9 @@ internal sealed class InstanceManagerWindow : ToolWindow
             card.UntrackButton.IsEnabled = card.DeleteButton.IsEnabled;
             card.SelectButton.IsEnabled = !_service.IsReadBlocked;
         }
-        _rootHeading.Text = roots.FirstOrDefault(x => SameRoot(x.Path, _rootPath)) is { } selectedRoot ? selectedRoot.Name + " · " + rows.Length + " 个实例" : "已有实例";
+        _rootHeading.Text = roots.FirstOrDefault(x => SameRoot(x.Path, _rootPath)) is { } selectedRoot ? selectedRoot.Name + " · " + rows.Length + Tr(" 个实例") : Tr("已有实例");
         ToolTip.SetTip(_rootHeading, _rootPath);
-        _empty.Text = roots.Length == 0 ? "还没有添加游戏目录\n\n点击左侧“添加游戏目录”，读取已经安装的 Minecraft。" : "此目录暂无实例\n\n安装游戏后可重新扫描，也可以通过目录卡片设置或删除这个目录。";
+        _empty.Text = roots.Length == 0 ? Tr("还没有添加游戏目录\n\n点击左侧“添加游戏目录”，读取已经安装的 Minecraft。") : Tr("此目录暂无实例\n\n安装游戏后可重新扫描，也可以通过目录卡片设置或删除这个目录。");
         _empty.IsVisible = rows.Length == 0;
         if (instance is null) { _showDetails = false; _currentId = null; }
         _browser.IsVisible = !_showDetails; _detailPage.IsVisible = _showDetails;
@@ -253,7 +254,7 @@ internal sealed class InstanceManagerWindow : ToolWindow
         _error.Text = _service.IsReadBlocked ? _service.Error : _localError ?? "";
         _error.IsVisible = !string.IsNullOrEmpty(_error.Text); ToolTip.SetTip(_error, _error.Text);
         _retry.IsVisible = _service.IsReadBlocked;
-        _status.Text = selected is null ? "尚未选择启动实例。" : "当前启动实例：" + selected.Name; ToolTip.SetTip(_status, _status.Text);
+        _status.Text = selected is null ? Tr("尚未选择启动实例。") : Tr("当前启动实例：") + selected.Name; ToolTip.SetTip(_status, _status.Text);
         _import.IsEnabled = !_service.IsBusy; _refresh.IsEnabled = instance is not null && !_service.IsBusy;
         _refreshRoot.IsEnabled = _rootPath is not null && !_service.IsBusy;
         _repair.IsEnabled = instance is not null && _service.CanRepair && !_service.IsBusy && !_service.IsReadBlocked;
@@ -302,20 +303,20 @@ internal sealed class InstanceManagerWindow : ToolWindow
     private Task DeleteInstance(string id) => ConfirmDelete(() => _service.PrepareDeleteInstance(id));
     private async Task ConfirmUntrackAsync(string name, string path, string? instanceId)
     {
-        var label = instanceId is null ? "停止跟踪目录" : "取消实例登记";
+        var label = instanceId is null ? Tr("停止跟踪目录") : Tr("取消实例登记");
         var dialog = new Window { Title = label, Width = 500, SizeToContent = SizeToContent.Height,
             FontFamily = FontFamily, WindowStartupLocation = WindowStartupLocation.CenterOwner };
         WonderMark.ApplyIcon(dialog);
         PageStyles.ApplyWindowTheme(dialog);
         var actions = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right };
-        actions.Children.Add(Button("保留登记", "保留登记", () => dialog.Close(false)));
-        actions.Children.Add(Button("确认" + label, label, () => dialog.Close(true)));
+        actions.Children.Add(Button(Tr("保留登记"), Tr("保留登记"), () => dialog.Close(false)));
+        actions.Children.Add(Button(Tr("确认") + label, label, () => dialog.Close(true)));
         dialog.Content = new StackPanel { Margin = new Thickness(24), Spacing = 12, Children =
         {
             PageStyles.DialogTitle(label + " · " + name), PageStyles.Body(path, selectable: true),
             PageStyles.Hint(instanceId is null
-                ? "Wonder 将移除这个目录及其下属实例的登记。磁盘上的文件会保留。以后可通过「添加游戏目录」重新登记。"
-                : "Wonder 将从列表移除这个实例。磁盘上的文件会保留，重新扫描会跳过它。以后可通过「添加游戏目录」手动重新导入。"), actions
+                ? Tr("Wonder 将移除这个目录及其下属实例的登记。磁盘上的文件会保留。以后可通过「添加游戏目录」重新登记。")
+                : Tr("Wonder 将从列表移除这个实例。磁盘上的文件会保留，重新扫描会跳过它。以后可通过「添加游戏目录」手动重新导入。")), actions
         } };
         if (!await dialog.ShowDialog<bool>(this)) return;
         _localError = instanceId is null ? await _service.StopTrackingDirectoryAsync(path) : await _service.UntrackInstanceAsync(instanceId);
@@ -335,7 +336,7 @@ internal sealed class InstanceManagerWindow : ToolWindow
             var dialog = new DeleteConfirmationWindow(plan.Title, plan.Path, plan.Description, async word =>
             {
                 var deleted = await _service.DeleteAsync(plan, word);
-                return deleted ? null : _service.Error ?? "删除未完成。";
+                return deleted ? null : _service.Error ?? Tr("删除未完成。");
             }) { FontFamily = FontFamily };
             await dialog.ShowDialog<bool>(this);
             foreach (var id in _drafts.Keys.Where(id => !_service.Catalog.Instances.Any(x => x.Id == id)).ToArray()) _drafts.Remove(id);
@@ -351,7 +352,7 @@ internal sealed class InstanceManagerWindow : ToolWindow
             var dialog = new DirectorySettingsWindow(path, async target =>
             {
                 var moved = await _service.MoveDirectoryAsync(path, target);
-                if (!moved) return _service.Error ?? "目录修改未完成。";
+                if (!moved) return _service.Error ?? Tr("目录修改未完成。");
                 if (_closed) return null;
                 _service.SelectGameDirectory(target);
                 await _service.ReadGameDirectoryAsync(target);

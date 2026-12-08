@@ -79,8 +79,8 @@ internal sealed class ComponentContent(Control control, Action? refresh = null, 
             HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center,
             IsHitTestVisible = false };
         glyphTile.Child = glyphHost;
-        var eyebrow = new TextBlock { Text = context.Definition.Title, FontSize = 8.5, LineHeight = 11, MaxLines = 1,
-            TextTrimming = TextTrimming.CharacterEllipsis, LetterSpacing = 1.0 };
+        var eyebrow = new TextBlock { Text = context.Definition.Title, FontSize = 11, LineHeight = 14, MaxLines = 1,
+            TextTrimming = TextTrimming.CharacterEllipsis };
         TextBlock summaryText = scrollSummaryOnHover ? new HoverScrollTextBlock() : new TextBlock();
         summaryText.FontSize = 12.5;
         summaryText.LineHeight = 16;
@@ -91,7 +91,7 @@ internal sealed class ComponentContent(Control control, Action? refresh = null, 
         var centre = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center,
             Children = { eyebrow, summaryText } };
         var pillDot = new Ellipse { Width = 6, Height = 6, VerticalAlignment = VerticalAlignment.Center };
-        var pillWord = new TextBlock { FontSize = 9.5, LineHeight = 12, MaxLines = 1,
+        var pillWord = new TextBlock { FontSize = 11, LineHeight = 14, MaxLines = 1,
             VerticalAlignment = VerticalAlignment.Center };
         var pill = new Border { CornerRadius = new CornerRadius(8), Padding = new Thickness(8, 3, 9, 3),
             BorderThickness = new Thickness(1), VerticalAlignment = VerticalAlignment.Center,

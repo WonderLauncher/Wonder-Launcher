@@ -4,6 +4,7 @@
 using System.Net;
 using System.Net.Sockets;
 using Wonder.Application;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Infrastructure;
 
@@ -56,7 +57,7 @@ internal sealed class TextureConnectionPolicy(
             ? [literal]
             : await (resolve ?? ResolveAsync)(host, ct).ConfigureAwait(false);
         ct.ThrowIfCancellationRequested();
-        if (addresses.Length == 0) throw new HttpRequestException("纹理来源未解析到可用地址。");
+        if (addresses.Length == 0) throw new HttpRequestException(Tr("纹理来源未解析到可用地址。"));
         // Reject a mixed answer as a whole, before trying any address or falling back.
         if (addresses.Any(address => !IsAllowedAddress(address, allowPrivateNetwork))) throw Blocked();
         SocketException? lastError = null;
@@ -66,7 +67,7 @@ internal sealed class TextureConnectionPolicy(
             try { return await (connect ?? ConnectSocketAsync)(address, endpoint.Port, ct).ConfigureAwait(false); }
             catch (SocketException error) { lastError = error; }
         }
-        throw new HttpRequestException("无法连接纹理来源。", lastError);
+        throw new HttpRequestException(Tr("无法连接纹理来源。"), lastError);
     }
 
     private static Task<IPAddress[]> ResolveAsync(string host, CancellationToken ct) => Dns.GetHostAddressesAsync(host, ct);
@@ -104,5 +105,5 @@ internal sealed class TextureConnectionPolicy(
         return allowPrivateNetwork || (address.ScopeId == 0 && PublicV6.Contains(address) && !RestrictedV6.Any(range => range.Contains(address)));
     }
 
-    internal static AccountAuthenticationException Blocked() => new("纹理来源指向受限网络，已阻止连接。");
+    internal static AccountAuthenticationException Blocked() => new(Tr("纹理来源指向受限网络，已阻止连接。"));
 }

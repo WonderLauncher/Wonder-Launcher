@@ -7,6 +7,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Wonder.Application;
 using Wonder.Core;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Infrastructure;
 
@@ -34,7 +35,7 @@ public sealed class DownloadEngine : IDownloadEngine, IDisposable
     {
         _requestTimeout = requestTimeout ?? TimeSpan.FromSeconds(30);
         if (_requestTimeout <= TimeSpan.Zero || _requestTimeout > TimeSpan.FromMinutes(5))
-            throw new ArgumentOutOfRangeException(nameof(requestTimeout), "下载超时必须大于零且不超过五分钟。");
+            throw new ArgumentOutOfRangeException(nameof(requestTimeout), Tr("下载超时必须大于零且不超过五分钟。"));
         _ownsClient = http is null;
         if (http is not null) { _http = http; return; }
         var handler = new TextureConnectionPolicy().CreateHandler(allowPrivateNetwork: false);
@@ -48,7 +49,7 @@ public sealed class DownloadEngine : IDownloadEngine, IDisposable
         ObjectDisposedException.ThrowIf(_disposed, this); options.Validate();
         var source = DownloadSourceResolver.RequireUrl(url);
         if (source.Host == DownloadSourceResolver.MirrorHost)
-            throw new InvalidDataException("下载元数据必须来自官方端点。");
+            throw new InvalidDataException(Tr("下载元数据必须来自官方端点。"));
         Exception? last = null;
         for (var attempt = 0; attempt <= options.RetryCount; attempt++)
         {
@@ -61,14 +62,14 @@ public sealed class DownloadEngine : IDownloadEngine, IDisposable
                     using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct); timeout.CancelAfter(_requestTimeout);
                     using var response = await SendFollowingRedirectsAsync(source, null, metadata: true, timeout.Token).ConfigureAwait(false);
                     response.EnsureSuccessStatusCode();
-                    if (response.Content.Headers.ContentLength > MaximumMetadataBytes) throw new InvalidDataException("下载元数据超过大小限制。");
+                    if (response.Content.Headers.ContentLength > MaximumMetadataBytes) throw new InvalidDataException(Tr("下载元数据超过大小限制。"));
                     await using var stream = await response.Content.ReadAsStreamAsync(timeout.Token).ConfigureAwait(false);
                     using var memory = new MemoryStream();
                     var buffer = new byte[BufferSize];
                     int count;
                     while ((count = await stream.ReadAsync(buffer, timeout.Token).ConfigureAwait(false)) != 0)
                     {
-                        if (memory.Length + count > MaximumMetadataBytes) throw new InvalidDataException("下载元数据超过大小限制。");
+                        if (memory.Length + count > MaximumMetadataBytes) throw new InvalidDataException(Tr("下载元数据超过大小限制。"));
                         memory.Write(buffer, 0, count);
                     }
                     return Encoding.UTF8.GetString(memory.GetBuffer(), 0, checked((int)memory.Length)).TrimStart('\uFEFF');
@@ -132,7 +133,7 @@ public sealed class DownloadEngine : IDownloadEngine, IDisposable
                     if (!await IsValidAsync(part, file, ct).ConfigureAwait(false))
                     {
                         DeleteParts(part, segments);
-                        throw new InvalidDataException("下载文件的长度或校验值不符，请重试或切换下载源。");
+                        throw new InvalidDataException(Tr("下载文件的长度或校验值不符，请重试或切换下载源。"));
                     }
                     ct.ThrowIfCancellationRequested();
                     var length = new FileInfo(part).Length;
@@ -151,13 +152,13 @@ public sealed class DownloadEngine : IDownloadEngine, IDisposable
     public async Task DownloadManyAsync(IReadOnlyList<DownloadFile> files, DownloadOptions options, IProgress<DownloadProgress>? progress = null, CancellationToken ct = default)
     {
         ObjectDisposedException.ThrowIf(_disposed, this); options.Validate();
-        if (files.Count == 0) { progress?.Report(new("下载完成")); return; }
+        if (files.Count == 0) { progress?.Report(new(Tr("下载完成"))); return; }
         // Exact duplicates are cheap to coalesce, conflicting writes are caller errors.
         var unique = new Dictionary<string, DownloadFile>(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
         foreach (var file in files)
         {
             Validate(file); var path = Path.GetFullPath(file.Destination);
-            if (unique.TryGetValue(path, out var previous) && previous != file) throw new ArgumentException("多个下载指向同一目标文件。");
+            if (unique.TryGetValue(path, out var previous) && previous != file) throw new ArgumentException(Tr("多个下载指向同一目标文件。"));
             unique[path] = file;
         }
         var values = unique.Values.ToArray(); var received = new long[values.Length]; var rates = new double[values.Length]; var completed = 0;
@@ -173,7 +174,7 @@ public sealed class DownloadEngine : IDownloadEngine, IDisposable
                 if (!finish && watch.ElapsedMilliseconds - lastReport < 100) return;
                 lastReport = watch.ElapsedMilliseconds;
                 var sum = received.Sum();
-                progress?.Report(new(completed == values.Length ? "下载完成" : $"下载文件 {completed}/{values.Length}", sum, total,
+                progress?.Report(new(completed == values.Length ? Tr("下载完成") : TrFormat($"下载文件 {completed}/{values.Length}"), sum, total,
                     completed, values.Length, rates.Sum()));
             }
         }
@@ -183,7 +184,7 @@ public sealed class DownloadEngine : IDownloadEngine, IDisposable
         {
             DownloadProgress? last = null;
             await DownloadAsync(values[index], options, new CallbackProgress(value => { last = value; Report(index, value); }), token).ConfigureAwait(false);
-            Report(index, last ?? new("下载完成"), true);
+            Report(index, last ?? new(Tr("下载完成")), true);
         }).ConfigureAwait(false);
     }
 
@@ -198,27 +199,27 @@ public sealed class DownloadEngine : IDownloadEngine, IDisposable
             using var response = await SendAsync(source, offset > 0 ? new RangeHeaderValue(offset, null) : null, ct).ConfigureAwait(false);
             // A server may drop its Range support between attempts. Restart from the full response.
             if (offset > 0 && response.StatusCode == HttpStatusCode.RequestedRangeNotSatisfiable)
-            { File.Delete(part); throw new IOException("服务器拒绝续传，已重置临时文件。"); }
+            { File.Delete(part); throw new IOException(Tr("服务器拒绝续传，已重置临时文件。")); }
             response.EnsureSuccessStatusCode();
             if (response.StatusCode == HttpStatusCode.PartialContent)
             {
                 var range = response.Content.Headers.ContentRange;
                 if (offset == 0 || range?.Unit != "bytes" || range.From != offset || range.To is null ||
                     range.Length is null || range.To != range.Length - 1 || file.Size is { } expected && range.Length != expected)
-                { File.Delete(part); throw new InvalidDataException("服务器返回了无效的续传范围。"); }
+                { File.Delete(part); throw new InvalidDataException(Tr("服务器返回了无效的续传范围。")); }
             }
             else { offset = 0; tracker.Reset(0); }
             var contentLength = response.Content.Headers.ContentLength;
             if (contentLength > MaximumFileBytes - offset)
-                throw new InvalidDataException("下载响应超过文件大小限制。");
+                throw new InvalidDataException(Tr("下载响应超过文件大小限制。"));
             var expectedSize = file.Size ?? (contentLength is { } bodyLength ? offset + bodyLength : null);
             if (file.Size is { } size && contentLength is { } content && offset + content != size)
-                throw new InvalidDataException("下载响应长度与文件清单不符。");
+                throw new InvalidDataException(Tr("下载响应长度与文件清单不符。"));
             await using var target = new FileStream(part, offset > 0 ? FileMode.Open : FileMode.Create, FileAccess.Write, FileShare.None, BufferSize, FileOptions.Asynchronous);
             target.Position = offset;
             await using var input = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
             var read = await CopyAsync(input, target, (expectedSize ?? MaximumFileBytes) - offset, tracker.Add, ct).ConfigureAwait(false);
-            if (expectedSize is { } expectedLength && offset + read != expectedLength) throw new IOException("下载连接提前结束，临时文件已保留供续传。");
+            if (expectedSize is { } expectedLength && offset + read != expectedLength) throw new IOException(Tr("下载连接提前结束，临时文件已保留供续传。"));
             await target.FlushAsync(ct).ConfigureAwait(false);
         }
         finally { _connections.Release(); }
@@ -251,7 +252,7 @@ public sealed class DownloadEngine : IDownloadEngine, IDisposable
                     target.Position = offset;
                     await using var input = await response.Content.ReadAsStreamAsync(linked.Token).ConfigureAwait(false);
                     var read = await CopyAsync(input, target, segment.Length - offset, tracker.Add, linked.Token).ConfigureAwait(false);
-                    if (offset + read != segment.Length) throw new IOException("分段下载连接提前结束。");
+                    if (offset + read != segment.Length) throw new IOException(Tr("分段下载连接提前结束。"));
                     await target.FlushAsync(linked.Token).ConfigureAwait(false);
                 }
                 finally { _connections.Release(); }
@@ -273,7 +274,7 @@ public sealed class DownloadEngine : IDownloadEngine, IDisposable
         {
             await using var input = new FileStream(segment.Path, FileMode.Open, FileAccess.Read, FileShare.Read, BufferSize, FileOptions.Asynchronous | FileOptions.SequentialScan);
             if (await CopyAsync(input, output, segment.Length, null, ct).ConfigureAwait(false) != segment.Length)
-                throw new IOException("分段文件长度不符。");
+                throw new IOException(Tr("分段文件长度不符。"));
         }
         await output.FlushAsync(ct).ConfigureAwait(false);
     }
@@ -282,7 +283,7 @@ public sealed class DownloadEngine : IDownloadEngine, IDisposable
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct); timeout.CancelAfter(_requestTimeout);
         try { return await SendFollowingRedirectsAsync(DownloadSourceResolver.RequireUrl(source), range, metadata: false, timeout.Token).ConfigureAwait(false); }
-        catch (OperationCanceledException) when (!ct.IsCancellationRequested) { throw new TimeoutException("下载服务器响应超时。"); }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested) { throw new TimeoutException(Tr("下载服务器响应超时。")); }
     }
 
     private async Task<HttpResponseMessage> SendFollowingRedirectsAsync(Uri source, RangeHeaderValue? range, bool metadata, CancellationToken ct)
@@ -300,10 +301,10 @@ public sealed class DownloadEngine : IDownloadEngine, IDisposable
             {
                 if (hop == MaximumRedirects || response.Headers.Location is not { } location ||
                     !Uri.TryCreate(current, location, out var target))
-                    throw new InvalidDataException("下载重定向无效或次数过多。");
+                    throw new InvalidDataException(Tr("下载重定向无效或次数过多。"));
                 var next = DownloadSourceResolver.RequireRedirectUrl(source, target.OriginalString, metadata);
                 if (!DownloadSourceResolver.IsAllowedRedirect(source, next, metadata))
-                    throw new InvalidDataException("下载重定向指向未经允许的主机。");
+                    throw new InvalidDataException(Tr("下载重定向指向未经允许的主机。"));
                 current = next;
             }
         }
@@ -319,10 +320,10 @@ public sealed class DownloadEngine : IDownloadEngine, IDisposable
             {
                 timeout.CancelAfter(_requestTimeout);
                 try { count = await input.ReadAsync(buffer, timeout.Token).ConfigureAwait(false); }
-                catch (OperationCanceledException) when (!ct.IsCancellationRequested) { throw new TimeoutException("下载连接长时间没有返回数据。"); }
+                catch (OperationCanceledException) when (!ct.IsCancellationRequested) { throw new TimeoutException(Tr("下载连接长时间没有返回数据。")); }
             }
             if (count == 0) return total;
-            if (count > maximum - total) throw new InvalidDataException("服务器返回的数据超过文件大小限制。");
+            if (count > maximum - total) throw new InvalidDataException(Tr("服务器返回的数据超过文件大小限制。"));
             await output.WriteAsync(buffer.AsMemory(0, count), ct).ConfigureAwait(false);
             total += count; progress?.Invoke(count);
         }
@@ -349,7 +350,7 @@ public sealed class DownloadEngine : IDownloadEngine, IDisposable
         using HashAlgorithm algorithm = file.HashAlgorithm.Replace("-", "", StringComparison.Ordinal).ToUpperInvariant() switch
         {
             "MD5" => MD5.Create(), "SHA1" => SHA1.Create(), "SHA256" => SHA256.Create(), "SHA512" => SHA512.Create(),
-            _ => throw new ArgumentException("不支持的下载校验算法。")
+            _ => throw new ArgumentException(Tr("不支持的下载校验算法。"))
         };
         var hash = await algorithm.ComputeHashAsync(stream, ct).ConfigureAwait(false);
         return CryptographicOperations.FixedTimeEquals(hash, Convert.FromHexString(file.Hash));
@@ -358,20 +359,20 @@ public sealed class DownloadEngine : IDownloadEngine, IDisposable
     private static void Validate(DownloadFile file)
     {
         ArgumentNullException.ThrowIfNull(file); DownloadSourceResolver.Resolve(file.Url, DownloadSource.Official);
-        if (!Path.IsPathFullyQualified(file.Destination)) throw new ArgumentException("下载目标必须为完整路径。");
-        if (file.Size is < 0 or > MaximumFileBytes) throw new InvalidDataException("下载文件大小超出限制。");
+        if (!Path.IsPathFullyQualified(file.Destination)) throw new ArgumentException(Tr("下载目标必须为完整路径。"));
+        if (file.Size is < 0 or > MaximumFileBytes) throw new InvalidDataException(Tr("下载文件大小超出限制。"));
         ValidateHash(file);
     }
 
     internal static void ValidateHash(DownloadFile file)
     {
-        if (file.Hash is null) throw new InvalidDataException("下载文件缺少完整性校验值。");
+        if (file.Hash is null) throw new InvalidDataException(Tr("下载文件缺少完整性校验值。"));
         var length = file.HashAlgorithm.Replace("-", "", StringComparison.Ordinal).ToUpperInvariant() switch { "MD5" => 32, "SHA1" => 40, "SHA256" => 64, "SHA512" => 128, _ => 0 };
-        if (length == 0 || file.Hash.Length != length || file.Hash.Any(c => !Uri.IsHexDigit(c))) throw new InvalidDataException("下载校验值或算法无效。");
+        if (length == 0 || file.Hash.Length != length || file.Hash.Any(c => !Uri.IsHexDigit(c))) throw new InvalidDataException(Tr("下载校验值或算法无效。"));
     }
     private static void DeleteParts(string part, Segment[] segments) { File.Delete(part); foreach (var segment in segments) File.Delete(segment.Path); }
     private static bool IsRetryable(Exception ex, CancellationToken ct) => !ct.IsCancellationRequested && ex is HttpRequestException or IOException or InvalidDataException or TimeoutException or OperationCanceledException;
-    private static Exception Failure(Exception last) => last is OperationCanceledException ? new TimeoutException("下载请求超时，请重试或切换下载源。", last) : last;
+    private static Exception Failure(Exception last) => last is OperationCanceledException ? new TimeoutException(Tr("下载请求超时，请重试或切换下载源。"), last) : last;
     private static Task RetryDelay(int attempt, CancellationToken ct) => Task.Delay(TimeSpan.FromMilliseconds(Math.Min(4000, 250 * (1 << attempt))), ct);
     public void Dispose() { if (_disposed) return; _disposed = true; if (_ownsClient) _http.Dispose(); }
     private sealed record Segment(long Start, long End, string Path) { public long Length => End - Start + 1; }
@@ -396,7 +397,7 @@ public sealed class DownloadEngine : IDownloadEngine, IDisposable
         private void Publish(bool completed = false)
         {
             _reportedAt = _watch.ElapsedMilliseconds;
-            progress?.Report(new(completed ? "下载完成" : "下载 " + name, _received, total, completed ? 1 : 0, 1, _network / Math.Max(.1, _watch.Elapsed.TotalSeconds)));
+            progress?.Report(new(completed ? Tr("下载完成") : Tr("下载 ") + name, _received, total, completed ? 1 : 0, 1, _network / Math.Max(.1, _watch.Elapsed.TotalSeconds)));
         }
     }
 }

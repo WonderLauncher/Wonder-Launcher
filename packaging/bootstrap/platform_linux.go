@@ -19,6 +19,28 @@ const appName, hostName = "Wonder.Desktop", "dotnet"
 const runtimeURL = "https://builds.dotnet.microsoft.com/dotnet/Runtime/10.0.15/dotnet-runtime-10.0.15-linux-x64.tar.gz"
 const runtimeSHA512 = "a90177d75bc891f71aa814dde3bcf76a356f5a506824669f1891754457954a3d13b72f3ca04c98fa0fe588514a5a781f8a87b17930ee802105c14f9edb28318a"
 
+func systemUsesEnglish() bool {
+	for _, name := range []string{"LC_ALL", "LC_MESSAGES", "LANG"} {
+		locale := strings.TrimSpace(os.Getenv(name))
+		if locale == "" {
+			continue
+		}
+		parts := strings.FieldsFunc(strings.ToLower(locale), func(c rune) bool {
+			return c == '_' || c == '-' || c == '.' || c == '@'
+		})
+		if len(parts) == 0 || len(parts[0]) < 2 || len(parts[0]) > 3 || parts[0] == "zh" {
+			return false
+		}
+		for _, part := range parts[1:] {
+			if part == "posix" {
+				return false
+			}
+		}
+		return true
+	}
+	return false
+}
+
 func privateRuntimePath() (string, error) {
 	data := os.Getenv("XDG_DATA_HOME")
 	if !filepath.IsAbs(data) {
@@ -99,7 +121,7 @@ func unpackRuntime(path, root string) error {
 			}
 			err = writeFile(dest, r, mode)
 		default:
-			return fmt.Errorf("微软运行库包含不支持的文件类型：%s", header.Name)
+			return fmt.Errorf(tr("微软运行库包含不支持的文件类型：%s", "The Microsoft runtime contains an unsupported file type: %s"), header.Name)
 		}
 		if err != nil {
 			return err
@@ -139,7 +161,8 @@ func (p *progress) show(message string) {
 			if path, err := exec.LookPath("kdialog"); err == nil {
 				cmd = exec.Command(path, "--title", "Wonder Launcher", "--passivepopup", message, "300")
 			} else if path, err := exec.LookPath("xmessage"); err == nil {
-				cmd = exec.Command(path, "-center", "-title", "Wonder Launcher", "-buttons", "", message+"\n正在准备应用和所需的运行库，请稍候。")
+				cmd = exec.Command(path, "-center", "-title", "Wonder Launcher", "-buttons", "",
+					message+tr("\n正在准备应用和所需的运行库，请稍候。", "\nPreparing the app and its runtime. Please wait."))
 			} else if path, err := exec.LookPath("notify-send"); err == nil {
 				cmd = exec.Command(path, "Wonder Launcher", message)
 			}
@@ -182,6 +205,6 @@ func showMaterials(dir string) error {
 	if open, err := exec.LookPath("xdg-open"); err == nil {
 		return exec.Command(open, dir).Run()
 	}
-	showFailure("使用指南和许可位置：" + dir)
+	showFailure(tr("使用指南和许可位置：", "Guides and licenses: ") + dir)
 	return nil
 }

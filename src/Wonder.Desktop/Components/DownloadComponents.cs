@@ -12,7 +12,9 @@ using Avalonia.Threading;
 using Wonder.Application;
 using Wonder.Core;
 using Wonder.Extensibility.Contracts;
+using Wonder.UI;
 using Wonder.Workspace;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Desktop.Components;
 
@@ -20,10 +22,10 @@ internal static class DownloadComponents
 {
     public static void Register(ComponentRegistry registry, DownloadService service, Action openCenter)
     {
-        registry.Register(new(ComponentIds.Downloads, "下载", "安装游戏、加载器、模组、整合包、资源包、光影与数据包，管理后台下载任务。", ShortcutMetrics.Card.Width, ShortcutMetrics.Card.Height),
+        registry.Register(new(ComponentIds.Downloads, Tr("下载"), Tr("安装游戏、加载器、模组、整合包、资源包、光影与数据包，管理后台下载任务。"), ShortcutMetrics.Card.Width, ShortcutMetrics.Card.Height),
             _ => new Runtime(service, openCenter), Present, new("open"));
         registry.RegisterVariant(ComponentIds.Downloads, ComponentVariant.Icon, ShortcutMetrics.Icon, context =>
-            ComponentShortcuts.DrawnIconShortcut(context, "打开下载中心", _ => ShortcutGlyph.Download, _ => context.Invoke("open"),
+            ComponentShortcuts.DrawnIconShortcut(context, Tr("打开下载中心"), _ => ShortcutGlyph.Download, _ => context.Invoke("open"),
                 values => ShortcutText.Value(values, "state") switch
                 {
                     "Running" or "Queued" => ShortcutStatus.Active, "Failed" => ShortcutStatus.Error, _ => ShortcutStatus.None
@@ -33,10 +35,10 @@ internal static class DownloadComponents
             shape: ShortcutMetrics.UtilityShape);
         registry.RegisterVariant(ComponentIds.Downloads, ComponentVariant.Panel, ShortcutMetrics.Panel, DownloadCornerPanel.Present);
         registry.RegisterVariant(ComponentIds.Downloads, ComponentVariant.Compact, CompactEntry.Size, context =>
-            CompactEntry.Create(context, "打开下载中心", values => ShortcutText.Value(values, "state") switch
+            CompactEntry.Create(context, Tr("打开下载中心"), values => ShortcutText.Value(values, "state") switch
                 {
-                    "Running" => BarProgress(values) is { } percent ? FormattableString.Invariant($"下载 {percent:F0}%") : "下载中",
-                    "Queued" => "排队中", "Failed" => "下载失败", _ => "下载"
+                    "Running" => BarProgress(values) is { } percent ? TrFormat($"下载 {percent:F0}%", CultureInfo.InvariantCulture) : Tr("下载中"),
+                    "Queued" => Tr("排队中"), "Failed" => Tr("下载失败"), _ => Tr("下载")
                 }, _ => ShortcutGlyph.Download, _ => context.Invoke("open"),
                 values => ShortcutText.Value(values, "state") switch
                 {
@@ -45,11 +47,11 @@ internal static class DownloadComponents
                 values => string.Join("\n", new[] { "title", "status", "metrics", "source" }
                     .Select(key => ShortcutText.Value(values, key)).Where(text => text.Length > 0))));
         registry.RegisterVariant(ComponentIds.Downloads, ComponentVariant.Bar, ShortcutMetrics.Bar, context =>
-            ComponentContent.FeatureBar(context, "打开下载中心", ShortcutGlyph.Download, values =>
+            ComponentContent.FeatureBar(context, Tr("打开下载中心"), ShortcutGlyph.Download, values =>
             {
                 if (values.GetValueOrDefault("active") != "true" && values.GetValueOrDefault("status") is { Length: > 0 } status)
                     return status;
-                return string.Join(" · ", new[] { values.GetValueOrDefault("title", "没有进行中的下载"), values.GetValueOrDefault("metrics") }
+                return string.Join(" · ", new[] { values.GetValueOrDefault("title", Tr("没有进行中的下载")), values.GetValueOrDefault("metrics") }
                     .Where(text => !string.IsNullOrEmpty(text)));
             }, _ => context.Invoke("open"),
                 description: values => string.Join("\n", new[] { "title", "status", "metrics", "source" }
@@ -60,7 +62,7 @@ internal static class DownloadComponents
                 },
                 stateWord: values => values.GetValueOrDefault("state") switch
                 {
-                    "Running" => "下载中", "Queued" => "排队中", "Failed" => "失败", _ => ""
+                    "Running" => Tr("下载中"), "Queued" => Tr("排队中"), "Failed" => Tr("失败"), _ => ""
                 },
                 meter: BarProgress, scrollSummaryOnHover: true));
     }
@@ -71,29 +73,25 @@ internal static class DownloadComponents
 
     private static ComponentContent Present(ComponentPresentationContext context)
     {
-        // Card anatomy: a 30-DIP glass glyph tile beside an eyebrow + task title, the live step and metrics below,
-        // and the shared 2-DIP meter at the foot instead of a stock progress bar.
-        var body = new StackPanel { Spacing = 4, VerticalAlignment = VerticalAlignment.Center };
+        var body = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
         var tile = new Border { Width = 30, Height = 30, CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1),
             VerticalAlignment = VerticalAlignment.Center };
         var glyph = new ContentControl { Content = ComponentGlyphs.Create(ShortcutGlyph.Download, 16), IsHitTestVisible = false,
             HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
             HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center };
         tile.Child = glyph;
-        var eyebrow = new TextBlock { Text = "下载", FontSize = 8.5, LineHeight = 11, LetterSpacing = 1.0, MaxLines = 1, Foreground = Palette.Muted };
-        var title = new TextBlock { FontSize = 13, LineHeight = 17, FontWeight = FontWeight.SemiBold, Foreground = Palette.Text,
-            TextTrimming = TextTrimming.CharacterEllipsis, MaxLines = 1 };
-        var heading = new StackPanel { Spacing = 1, VerticalAlignment = VerticalAlignment.Center, Children = { eyebrow, title } };
-        var source = Label(); source.VerticalAlignment = VerticalAlignment.Top;
-        var header = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,10,*,Auto") };
+        var title = new TextBlock { FontSize = 14, LineHeight = 18, FontWeight = FontWeight.SemiBold, Foreground = Palette.Text,
+            TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.CharacterEllipsis, MaxLines = 2,
+            VerticalAlignment = VerticalAlignment.Center };
+        var header = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 10 };
         header.Children.Add(tile);
-        Grid.SetColumn(heading, 2); header.Children.Add(heading);
-        Grid.SetColumn(source, 3); header.Children.Add(source);
-        var status = Label(); status.TextWrapping = TextWrapping.Wrap; status.MaxLines = 2;
+        Grid.SetColumn(title, 1); header.Children.Add(title);
+        var status = Label(maxLines: 2);
         var metrics = Label();
-        var progress = PageStyles.ProgressBar("当前下载步骤进度");
-        progress.Margin = new Thickness(0, 3, 0, 0);
-        body.Children.Add(header); body.Children.Add(status); body.Children.Add(metrics); body.Children.Add(progress);
+        var source = Label();
+        var progress = PageStyles.ProgressBar(Tr("当前下载步骤进度"));
+        progress.Margin = new Thickness(0, 2, 0, 0);
+        body.Children.Add(header); body.Children.Add(status); body.Children.Add(metrics); body.Children.Add(source); body.Children.Add(progress);
         var theme = Palette.Root;
         var active = false;
         void Paint()
@@ -102,28 +100,34 @@ internal static class DownloadComponents
             tile.Background = active ? m.ActiveGlassRim : m.GlassFace;
             tile.BorderBrush = active ? theme.AccentLine : m.GlassRim;
             glyph.Foreground = theme.Accent;
-            eyebrow.Foreground = theme.Muted;
             title.Foreground = theme.Text;
+            status.Foreground = metrics.Foreground = source.Foreground = theme.Muted;
         }
         body.ResourcesChanged += (_, _) => { theme = WonderThemeResources.Find(body) ?? Palette.Root; Paint(); };
         void Refresh()
         {
             var values = context.Values;
-            title.Text = values.GetValueOrDefault("title", "没有进行中的下载");
+            title.Text = values.GetValueOrDefault("title", Tr("没有进行中的下载"));
             status.Text = values.GetValueOrDefault("status", ""); status.IsVisible = status.Text.Length > 0;
             metrics.Text = values.GetValueOrDefault("metrics", ""); metrics.IsVisible = metrics.Text.Length > 0;
-            source.Text = values.GetValueOrDefault("source", "");
             active = values.GetValueOrDefault("active") == "true";
+            source.Text = values.GetValueOrDefault("source", "");
+            source.IsVisible = source.Text.Length > 0;
+            source.MaxLines = active ? 1 : 2;
             progress.IsVisible = active;
             progress.IsIndeterminate = values.GetValueOrDefault("indeterminate") == "true";
             progress.Value = double.TryParse(values.GetValueOrDefault("percent"), CultureInfo.InvariantCulture, out var value) ? value : 0;
             Paint();
         }
-        return ComponentContent.ActionCard(context, body, "打开下载中心", "open", Refresh, description: () =>
+        return ComponentContent.ActionCard(context, body, Tr("打开下载中心"), "open", Refresh, description: () =>
             string.Join("\n", new[] { title.Text, status.Text, metrics.Text, source.Text }.Where(text => !string.IsNullOrEmpty(text))));
     }
 
-    private static TextBlock Label() => new() { FontSize = 10, LineHeight = 14, Foreground = Palette.Muted, TextTrimming = TextTrimming.CharacterEllipsis };
+    private static TextBlock Label(int maxLines = 1) => new()
+    {
+        FontSize = WonderDesignTokens.BodySize, LineHeight = 16, Foreground = Palette.Muted, MaxLines = maxLines,
+        TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.CharacterEllipsis
+    };
 
     internal sealed record TaskRow(string Key, string Title, string State, int Percent, string Status);
 
@@ -148,14 +152,14 @@ internal static class DownloadComponents
 
     private static string StateWord(string state) => state switch
     {
-        "Running" => "下载中", "Queued" => "排队中", "Paused" => "已暂停", "Completed" => "已完成", "Failed" => "失败", "Cancelled" => "已取消", _ => state
+        "Running" => Tr("下载中"), "Queued" => Tr("排队中"), "Paused" => Tr("已暂停"), "Completed" => Tr("已完成"), "Failed" => Tr("失败"), "Cancelled" => Tr("已取消"), _ => state
     };
 
-    private static TextBlock TaskLine(string text, bool error)
+    private static TextBlock TaskLine(string text, bool error, int maxLines = 1)
     {
-        var line = error ? PageStyles.Error(text) : Label();
-        line.Text = text; line.FontSize = 10; line.LineHeight = 14; line.TextWrapping = TextWrapping.NoWrap;
-        line.TextTrimming = TextTrimming.CharacterEllipsis; line.MaxLines = 1;
+        var line = error ? PageStyles.Error(text) : Label(maxLines);
+        line.Text = text; line.LineHeight = 16; line.MaxLines = maxLines;
+        line.TextWrapping = TextWrapping.Wrap; line.TextTrimming = TextTrimming.CharacterEllipsis;
         return line;
     }
 
@@ -163,13 +167,16 @@ internal static class DownloadComponents
     {
         var failed = row.State == "Failed";
         var head = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 8 };
-        head.Children.Add(new TextBlock { Text = row.Title, FontSize = 12, LineHeight = 16, Foreground = Palette.Text, TextTrimming = TextTrimming.CharacterEllipsis, MaxLines = 1 });
+        var title = Label(maxLines: 2);
+        title.Text = row.Title;
+        title.Foreground = Palette.Text;
+        head.Children.Add(title);
         var tail = TaskLine(StateWord(row.State) + ((row.Percent >= 0 && row.State is "Running" or "Paused") ? $" · {row.Percent}%" : ""), failed);
         Grid.SetColumn(tail, 1); head.Children.Add(tail);
-        var panel = new StackPanel { Spacing = 2, Children = { head, TaskLine(row.Status, failed) } };
+        var panel = new StackPanel { Spacing = 2, Children = { head, TaskLine(row.Status, failed, maxLines: 2) } };
         if (row.State is "Running" or "Queued")
         {
-            var bar = PageStyles.ProgressBar("任务下载进度·" + row.Title, row.State == "Running" && row.Percent < 0);
+            var bar = PageStyles.ProgressBar(Tr("任务下载进度·") + row.Title, row.State == "Running" && row.Percent < 0);
             bar.Value = Math.Max(0, row.Percent);
             panel.Children.Add(bar);
         }
@@ -198,24 +205,24 @@ internal static class DownloadComponents
                 if (p is { TotalSteps: > 0 })
                 {
                     var step = string.IsNullOrWhiteSpace(p.StepName) ? p.Stage : p.StepName;
-                    status = $"第 {p.StepNumber}/{p.TotalSteps} 步 · {step}";
+                    status = TrFormat($"第 {p.StepNumber}/{p.TotalSteps} 步 · {step}");
                     if (p.Stage != step) status += "\n" + p.Stage;
                 }
                 var metrics = new List<string>();
                 if (knownTotal) metrics.Add($"{percent:F0}%");
                 if (speed.Length > 0) metrics.Add(speed);
-                if (queued > 0) metrics.Add($"{queued} 项排队");
+                if (queued > 0) metrics.Add(TrFormat($"{queued} 项排队"));
                 if (active is null && tasks.Count > 0)
-                    status = $"{tasks.Count(x => x.State == DownloadTaskState.Completed)} 项完成 · {tasks.Count(x => x.State == DownloadTaskState.Paused)} 项暂停 · {failed} 项失败";
+                    status = TrFormat($"{tasks.Count(x => x.State == DownloadTaskState.Completed)} 项完成 · {tasks.Count(x => x.State == DownloadTaskState.Paused)} 项暂停 · {failed} 项失败");
                 return new Dictionary<string, string>
                 {
-                    ["title"] = active?.Title ?? "没有进行中的下载",
+                    ["title"] = active?.Title ?? Tr("没有进行中的下载"),
                     ["status"] = status,
                     ["metrics"] = string.Join(" · ", metrics),
                     ["speed"] = speed,
                     ["queued-count"] = queued.ToString(CultureInfo.InvariantCulture),
                     ["failed-count"] = failed.ToString(CultureInfo.InvariantCulture),
-                    ["source"] = "下载源：" + DownloadCenterWindow.SourceLabel(service.Options.Source),
+                    ["source"] = Tr("下载源：") + DownloadCenterWindow.SourceLabel(service.Options.Source),
                     ["active"] = active is null ? "false" : "true",
                     ["indeterminate"] = running is not null && !knownTotal ? "true" : "false",
                     ["percent"] = percent.ToString(CultureInfo.InvariantCulture),

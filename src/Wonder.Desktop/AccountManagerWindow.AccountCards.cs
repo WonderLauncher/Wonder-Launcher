@@ -7,6 +7,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Wonder.Application;
 using Wonder.Core;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Desktop;
 
@@ -15,7 +16,7 @@ internal sealed partial class AccountManagerWindow
     private void RefreshAccounts()
     {
         if (_closed) return;
-        _count.Text = "我的账户  /  " + _service.Accounts.Count;
+        _count.Text = Tr("我的账户  /  ") + _service.Accounts.Count;
         var query = _search.Text?.Trim() ?? "";
         var profiles = _service.Accounts.ToArray();
         var key = query + "|" + _mode + "|" + _viewId + "|" + _service.SelectedAccount?.Id + "|" + _service.IsReadBlocked + "|" + _service.IsBusy;
@@ -44,9 +45,9 @@ internal sealed partial class AccountManagerWindow
                 account.Id == _viewId && _mode == "details", account.ServerUrl is { } url ? ServerName(url) : null);
             children.Add(card.Button);
         }
-        if (children.Count == 0) children.Add(PageStyles.Hint(_service.IsReadBlocked ? _service.IsBusy ? "正在读取账户库…" : "账户库暂不可用。" : profiles.Length == 0 ? "还没有账户，先添加一个吧。" : "没有匹配的账户。"));
+        if (children.Count == 0) children.Add(PageStyles.Hint(_service.IsReadBlocked ? _service.IsBusy ? Tr("正在读取账户库…") : Tr("账户库暂不可用。") : profiles.Length == 0 ? Tr("还没有账户，先添加一个吧。") : Tr("没有匹配的账户。")));
         if (_service.IsReadBlocked && !_service.IsBusy)
-            children.Add(PageStyles.Button("重新读取账户库", "重新读取账户库", () => UiOperation.Start(async () => await Run(_service.ReloadAsync), () => _closed)));
+            children.Add(PageStyles.Button(Tr("重新读取账户库"), Tr("重新读取账户库"), () => UiOperation.Start(async () => await Run(_service.ReloadAsync), () => _closed)));
         foreach (var child in _accounts.Children.Where(x => !children.Contains(x)).ToArray()) _accounts.Children.Remove(child);
         for (var i = 0; i < children.Count; i++)
         {
@@ -86,9 +87,9 @@ internal sealed partial class AccountManagerWindow
             AccountAvatarLoader.Cache cache, bool current, bool viewed, string? serverName)
         {
             _name.Text = account.Username;
-            _kind.Text = AccountService.KindLabel(account.Kind) + (current ? " · 当前使用" : "");
+            _kind.Text = AccountService.KindLabel(account.Kind) + (current ? Tr(" · 当前使用") : "");
             _server.Text = serverName; _server.IsVisible = serverName is not null;
-            AutomationProperties.SetName(Button, "查看账户 " + account.Username);
+            AutomationProperties.SetName(Button, Tr("查看账户 ") + account.Username);
             _surface.Background = viewed ? Palette.Active : Palette.Surface;
             _surface.BorderBrush = viewed ? Palette.Accent : Palette.Line;
             _surface.BorderThickness = new Thickness(viewed ? 2 : 1);

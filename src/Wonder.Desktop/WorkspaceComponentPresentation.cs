@@ -7,6 +7,7 @@ using Avalonia.Media;
 using Wonder.UI;
 using Wonder.UI.Avalonia;
 using Wonder.Workspace;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Desktop;
 
@@ -127,7 +128,7 @@ public sealed partial class WorkspaceView
             {
                 _landingOutline.Hide();
                 _dragText.Foreground = Palette.Accent;
-                _dragText.Text = "松开移除此快捷方式 · Esc 取消";
+                _dragText.Text = Tr("松开移除此快捷方式 · Esc 取消");
                 return;
             }
             item = moving;
@@ -169,12 +170,12 @@ public sealed partial class WorkspaceView
         _dragText.Foreground = allowed ? Palette.Accent : Palette.Error;
         _dragText.Text = (allowed, source, target) switch
         {
-            (false, _, { Components.Count: >= 24 }) when source != target => "功能区已满 · 松开取消",
-            (false, _, _) => "此处无法放置 · 松开取消",
-            (_, null, null) => "松开创建功能区并放置快捷方式",
-            (_, null, _) => "松开创建快捷方式",
-            _ when _gesture is { } gesture && gesture.Last == gesture.Start => "拖入功能区放置 · Esc 取消",
-            _ => "松开放入功能区 · Esc 取消"
+            (false, _, { Components.Count: >= 24 }) when source != target => Tr("功能区已满 · 松开取消"),
+            (false, _, _) => Tr("此处无法放置 · 松开取消"),
+            (_, null, null) => Tr("松开创建功能区并放置快捷方式"),
+            (_, null, _) => Tr("松开创建快捷方式"),
+            _ when _gesture is { } gesture && gesture.Last == gesture.Start => Tr("拖入功能区放置 · Esc 取消"),
+            _ => Tr("松开放入功能区 · Esc 取消")
         };
     }
 }

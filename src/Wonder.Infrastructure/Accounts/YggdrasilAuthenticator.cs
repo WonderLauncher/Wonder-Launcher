@@ -7,6 +7,7 @@ using System.Text;
 using System.Text.Json;
 using Wonder.Application;
 using Wonder.Core;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Infrastructure;
 
@@ -26,7 +27,7 @@ public sealed partial class YggdrasilAuthenticator : IYggdrasilAuthenticator, IY
             !Uri.TryCreate(serverUrl.Trim(), UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps ||
             string.IsNullOrEmpty(uri.Host) || !string.IsNullOrEmpty(uri.UserInfo) || !string.IsNullOrEmpty(uri.Query) ||
             !string.IsNullOrEmpty(uri.Fragment))
-            throw Error("第三方认证地址必须是没有用户名、密码、查询参数和片段的 HTTPS API 根地址。");
+            throw Error(Tr("第三方认证地址必须是没有用户名、密码、查询参数和片段的 HTTPS API 根地址。"));
         return uri.AbsoluteUri.TrimEnd('/') + "/";
     }
 
@@ -35,7 +36,7 @@ public sealed partial class YggdrasilAuthenticator : IYggdrasilAuthenticator, IY
         var server = NormalizeServerUrl(serverUrl);
         if (string.IsNullOrWhiteSpace(username) || username.Length > 320 || username.Any(char.IsControl) ||
             string.IsNullOrEmpty(password) || password.Length > 4096)
-            throw Error("请填写有效的第三方用户名和密码。");
+            throw Error(Tr("请填写有效的第三方用户名和密码。"));
         var clientToken = Guid.NewGuid().ToString("N");
         using var json = await SendAsync(server, "authenticate", new
         {
@@ -51,7 +52,7 @@ public sealed partial class YggdrasilAuthenticator : IYggdrasilAuthenticator, IY
         }
         var selected = OptionalProfile(root);
         if (selected is not null && profiles.Count == 0) profiles.Add(selected);
-        if (profiles.Count == 0) throw Error("第三方账户尚无游戏角色，请先到认证服务创建角色。");
+        if (profiles.Count == 0) throw Error(Tr("第三方账户尚无游戏角色，请先到认证服务创建角色。"));
         if (profiles.Select(x => x.Id).Distinct(StringComparer.Ordinal).Count() != profiles.Count ||
             selected is not null && !profiles.Any(x => x.Id == selected.Id && x.Name == selected.Name)) throw Malformed();
         ct.ThrowIfCancellationRequested();
@@ -62,12 +63,12 @@ public sealed partial class YggdrasilAuthenticator : IYggdrasilAuthenticator, IY
     {
         ArgumentNullException.ThrowIfNull(login);
         var server = NormalizeServerUrl(login.ServerUrl);
-        var selected = login.Profiles.FirstOrDefault(x => x.Id == profileId) ?? throw Error("请选择此账户提供的角色。");
+        var selected = login.Profiles.FirstOrDefault(x => x.Id == profileId) ?? throw Error(Tr("请选择此账户提供的角色。"));
         ValidateProfile(selected); ValidateCredentials(login.Credentials);
         ct.ThrowIfCancellationRequested();
         if (login.SelectedProfileId is not null)
         {
-            if (login.SelectedProfileId != profileId) throw Error("本次登录已绑定其他角色，请使用目标角色重新登录。");
+            if (login.SelectedProfileId != profileId) throw Error(Tr("本次登录已绑定其他角色，请使用目标角色重新登录。"));
             return await ReadAccountAppearanceAsync(Account(server, selected, login.Credentials), ct).ConfigureAwait(false);
         }
         using var json = await SendAsync(server, "refresh", new
@@ -95,13 +96,13 @@ public sealed partial class YggdrasilAuthenticator : IYggdrasilAuthenticator, IY
             // Yggdrasil defines 403 for an invalid token. Other failures do not justify rotation.
             if (response.StatusCode == HttpStatusCode.Forbidden) return false;
             if (response.StatusCode != HttpStatusCode.NoContent)
-                throw Error("第三方会话验证未完成，请检查服务地址和服务器状态后重试。");
+                throw Error(Tr("第三方会话验证未完成，请检查服务地址和服务器状态后重试。"));
             ct.ThrowIfCancellationRequested();
             return true;
         }
-        catch (OperationCanceledException) when (!ct.IsCancellationRequested) { throw Error("第三方认证服务连接超时，请稍后重试。"); }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested) { throw Error(Tr("第三方认证服务连接超时，请稍后重试。")); }
         catch (Exception ex) when (ex is HttpRequestException or IOException)
-        { throw Error("无法安全连接第三方认证服务，请检查网络和 HTTPS 证书。"); }
+        { throw Error(Tr("无法安全连接第三方认证服务，请检查网络和 HTTPS 证书。")); }
         finally { CryptographicOperations.ZeroMemory(bytes); }
     }
 
@@ -127,7 +128,7 @@ public sealed partial class YggdrasilAuthenticator : IYggdrasilAuthenticator, IY
 
     private static string ValidateExisting(AccountProfile profile, AccountCredentials credentials)
     {
-        if (profile.Kind != AccountKind.Yggdrasil) throw Error("该会话不是第三方认证会话。");
+        if (profile.Kind != AccountKind.Yggdrasil) throw Error(Tr("该会话不是第三方认证会话。"));
         ValidateProfile(new(profile.Uuid, profile.Username)); ValidateCredentials(credentials);
         return NormalizeServerUrl(profile.ServerUrl!);
     }
@@ -146,10 +147,10 @@ public sealed partial class YggdrasilAuthenticator : IYggdrasilAuthenticator, IY
             using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token).ConfigureAwait(false);
             if (response.StatusCode != (empty ? HttpStatusCode.NoContent : HttpStatusCode.OK))
                 throw Error((int)response.StatusCode is >= 300 and < 400
-                    ? "第三方认证服务要求重定向，已阻止转发凭据；请核对 HTTPS API 根地址。"
+                    ? Tr("第三方认证服务要求重定向，已阻止转发凭据；请核对 HTTPS API 根地址。")
                     : response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden
-                        ? "第三方账户登录或会话验证失败，请检查凭据并重新登录。"
-                        : "第三方认证服务请求失败，请检查服务地址和服务器状态。");
+                        ? Tr("第三方账户登录或会话验证失败，请检查凭据并重新登录。")
+                        : Tr("第三方认证服务请求失败，请检查服务地址和服务器状态。"));
             if (empty) return null;
             if (response.Content.Headers.ContentLength > MaximumResponseBytes) throw Malformed();
             await using var stream = await response.Content.ReadAsStreamAsync(timeout.Token).ConfigureAwait(false);
@@ -171,8 +172,8 @@ public sealed partial class YggdrasilAuthenticator : IYggdrasilAuthenticator, IY
             }
             finally { CryptographicOperations.ZeroMemory(chunk); CryptographicOperations.ZeroMemory(buffer.GetBuffer()); }
         }
-        catch (OperationCanceledException) when (!ct.IsCancellationRequested) { throw Error("第三方认证服务连接超时，请稍后重试。"); }
-        catch (HttpRequestException) { throw Error("无法安全连接第三方认证服务，请检查网络和 HTTPS 证书。"); }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested) { throw Error(Tr("第三方认证服务连接超时，请稍后重试。")); }
+        catch (HttpRequestException) { throw Error(Tr("无法安全连接第三方认证服务，请检查网络和 HTTPS 证书。")); }
         catch (Exception ex) when (ex is JsonException or InvalidOperationException or KeyNotFoundException or IOException) { throw Malformed(); }
         finally { if (bytes is not null) CryptographicOperations.ZeroMemory(bytes); }
     }
@@ -180,14 +181,14 @@ public sealed partial class YggdrasilAuthenticator : IYggdrasilAuthenticator, IY
     private static (PlayerProfile Profile, AccountCredentials Credentials) ReadBound(JsonElement root, string expectedProfile, string clientToken)
     {
         var selected = OptionalProfile(root) ?? throw Malformed();
-        if (!string.Equals(selected.Id, expectedProfile, StringComparison.OrdinalIgnoreCase)) throw Error("认证服务返回了不同的角色，已停止登录。");
+        if (!string.Equals(selected.Id, expectedProfile, StringComparison.OrdinalIgnoreCase)) throw Error(Tr("认证服务返回了不同的角色，已停止登录。"));
         return (selected, ReadCredentials(root, clientToken));
     }
 
     private static AccountCredentials ReadCredentials(JsonElement root, string expectedClient)
     {
         var access = String(root, "accessToken"); var client = String(root, "clientToken");
-        if (client != expectedClient) throw Error("认证服务返回的客户端凭据不一致，已停止登录。");
+        if (client != expectedClient) throw Error(Tr("认证服务返回的客户端凭据不一致，已停止登录。"));
         // Yggdrasil does not advertise a token expiry. AccountService still refreshes before every launch.
         var result = new AccountCredentials { AccessToken = access, ClientToken = client, ExpiresAt = DateTimeOffset.MaxValue };
         ValidateCredentials(result); return result;
@@ -214,6 +215,6 @@ public sealed partial class YggdrasilAuthenticator : IYggdrasilAuthenticator, IY
         var id = "yggdrasil-" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(server + "\n" + profile.Id))).ToLowerInvariant();
         return new(new(id, AccountKind.Yggdrasil, profile.Name, profile.Id, server), credentials);
     }
-    private static AccountAuthenticationException Malformed() => Error("第三方认证服务返回了无效或过大的账户数据。");
+    private static AccountAuthenticationException Malformed() => Error(Tr("第三方认证服务返回了无效或过大的账户数据。"));
     private static AccountAuthenticationException Error(string message) => new(message);
 }

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Additional terms: see ADDITIONAL_TERMS.md in the repository root.
 using Wonder.Extensibility.Contracts;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Extensibility;
 
@@ -64,7 +65,7 @@ public sealed class PluginObservationHub(TimeProvider? timeProvider = null)
         {
             if (_instance == instance) return;
             _instance = instance;
-            RecordInteraction("instance.select", instance?.Name ?? "未选择实例", instance?.Id);
+            RecordInteraction("instance.select", instance?.Name ?? Tr("未选择实例"), instance?.Id);
         }
     }
 

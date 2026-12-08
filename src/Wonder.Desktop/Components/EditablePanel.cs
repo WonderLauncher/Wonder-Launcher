@@ -12,6 +12,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Wonder.UI.Avalonia;
 using Wonder.Workspace;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Desktop.Components;
 
@@ -38,8 +39,8 @@ internal abstract class EditablePanel : Panel
                 HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }
         };
         ShortcutBackground.Set(_handle, Palette.Surface);
-        AutomationProperties.SetName(_handle, "移动面板");
-        ToolTip.SetTip(_handle, "长按此处移动整个面板");
+        AutomationProperties.SetName(_handle, Tr("移动面板"));
+        ToolTip.SetTip(_handle, Tr("长按此处移动整个面板"));
         _handle.ZIndex = int.MaxValue;
         _outline = new PanelEditOutline(this) { IsVisible = false, IsHitTestVisible = false, ZIndex = int.MaxValue };
         AddPart("drag-handle", _handle);
@@ -83,7 +84,7 @@ internal abstract class EditablePanel : Panel
         IsEditing = editing && _save is not null;
         _hold.Interval = TimeSpan.FromMilliseconds(holdMilliseconds);
         _outline.IsVisible = IsEditing;
-        ToolTip.SetTip(_handle, IsEditing ? "长按移动拖动点" : "长按此处移动整个面板");
+        ToolTip.SetTip(_handle, IsEditing ? Tr("长按移动拖动点") : Tr("长按此处移动整个面板"));
         Background = IsEditing ? Brushes.Transparent : null;
         InvalidateArrange();
     }

@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json;
 using Wonder.Core;
 using static Wonder.Core.ModpackExportCategory;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Infrastructure;
 
@@ -32,7 +33,7 @@ public sealed partial class MinecraftDownloadCatalog
     {
         ct.ThrowIfCancellationRequested();
         var root = instance.EffectiveSettings.GameDirectory!;
-        if (!Path.IsPathFullyQualified(root)) throw new ArgumentException("实例的实际游戏目录必须是完整路径。");
+        if (!Path.IsPathFullyQualified(root)) throw new ArgumentException(Tr("实例的实际游戏目录必须是完整路径。"));
         var result = new List<ModpackExportItem>();
         var activeResources = ReadSelectedResourcePacks(ReadOptionalSettings(root, "options.txt"));
         var iris = ReadOptionalSettings(root, "config/iris.properties");
@@ -48,7 +49,7 @@ public sealed partial class MinecraftDownloadCatalog
             {
                 if (!file.Exists)
                 {
-                    if (wholeWorld) throw new FileNotFoundException("存档文件已移动。", file.FullName);
+                    if (wholeWorld) throw new FileNotFoundException(Tr("存档文件已移动。"), file.FullName);
                     return;
                 }
                 if ((file.Attributes & ExportEnumeration.AttributesToSkip) != 0) return;
@@ -58,7 +59,7 @@ public sealed partial class MinecraftDownloadCatalog
                     var configuration = ReadExportText(file.FullName);
                     if (configuration is null)
                     {
-                        if (wholeWorld) throw new IOException("无法读取存档配置：" + relative);
+                        if (wholeWorld) throw new IOException(Tr("无法读取存档配置：") + relative);
                         return;
                     }
                     if (PrivateConfig.IsMatch(configuration)) return;
@@ -255,9 +256,9 @@ public sealed partial class MinecraftDownloadCatalog
         if (parts.Length == 1) return folder switch
         {
             "options.txt" or "optionsof.txt" => Item(GameSettings, selected: true),
-            "optionsshaders.txt" => Item(ShaderPacks, group: "全局光影设置"),
-            "command_history.txt" => Item(PersonalInfo, title: "命令历史 · " + name),
-            "hotbar.nbt" => Item(PersonalInfo, title: "已保存的快捷栏 · " + name),
+            "optionsshaders.txt" => Item(ShaderPacks, group: Tr("全局光影设置")),
+            "command_history.txt" => Item(PersonalInfo, title: Tr("命令历史 · ") + name),
+            "hotbar.nbt" => Item(PersonalInfo, title: Tr("已保存的快捷栏 · ") + name),
             "servers.dat" => Item(Servers),
             _ => null
         };
@@ -276,7 +277,7 @@ public sealed partial class MinecraftDownloadCatalog
             var category = folder == "resourcepacks" ? ResourcePacks : ShaderPacks;
             var packName = parts[offset + 1];
             if (parts.Length > offset + 2)
-                return Item(category, group: stashed ? packName + "（已禁用）" : packName, title: string.Join('/', parts.Skip(offset + 2)));
+                return Item(category, group: stashed ? packName + Tr("（已禁用）") : packName, title: string.Join('/', parts.Skip(offset + 2)));
             if (stashed) return null;
             if (IsPackArchive(name))
             {
@@ -299,7 +300,7 @@ public sealed partial class MinecraftDownloadCatalog
         }
         if (folder is "config" or "defaultconfigs" && size <= MaxConfigBytes && IsConfigExtension(extension) && !PrivateConfig.IsMatch(relative))
         {
-            if (relative.Equals("config/iris.properties", StringComparison.OrdinalIgnoreCase)) return Item(ShaderPacks, group: "全局光影设置");
+            if (relative.Equals("config/iris.properties", StringComparison.OrdinalIgnoreCase)) return Item(ShaderPacks, group: Tr("全局光影设置"));
             return Item(ModConfiguration, selected: true, group: parts.Length > 2 ? string.Join('/', parts.Take(2)) : null);
         }
         return null;

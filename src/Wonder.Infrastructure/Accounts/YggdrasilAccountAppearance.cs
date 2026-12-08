@@ -7,6 +7,7 @@ using System.Text;
 using System.Text.Json;
 using Wonder.Application;
 using Wonder.Core;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Infrastructure;
 
@@ -86,6 +87,6 @@ public sealed partial class YggdrasilAuthenticator
         // Yggdrasil exposes one currently worn cape, not an owned-cape list or a cape identifier.
         var capeHash = SHA256.HashData(Encoding.UTF8.GetBytes(profile.ServerUrl + "\n" + profile.Uuid + "\n" + capeUrl));
         var capeId = new Guid(capeHash.AsSpan(0, 16)).ToString();
-        return cleared with { SkinUrl = skinUrl, SkinVariant = variant, Capes = [new(capeId, "当前披风", capeUrl)], ActiveCapeId = capeId };
+        return cleared with { SkinUrl = skinUrl, SkinVariant = variant, Capes = [new(capeId, Tr("当前披风"), capeUrl)], ActiveCapeId = capeId };
     }
 }

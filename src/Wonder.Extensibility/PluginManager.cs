@@ -7,6 +7,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Wonder.Extensibility.Contracts;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Extensibility;
 
@@ -82,7 +83,7 @@ public sealed partial class PluginManager : IDisposable
                     var enabled = _running.ContainsKey(id);
                     var error = _failures.GetValueOrDefault(id);
                     return new InstalledPlugin(item.Manifest, item.Directory, enabled,
-                        enabled ? "已启用" : error is null ? "已停用" : "加载失败", error,
+                        enabled ? Tr("已启用") : error is null ? Tr("已停用") : Tr("加载失败"), error,
                         _logs.GetValueOrDefault(id)?.Snapshot() ?? []);
                 }).ToArray();
         }
@@ -106,7 +107,7 @@ public sealed partial class PluginManager : IDisposable
         }
         catch (Exception error) when (IsFileError(error))
         {
-            problems.Add("读取插件目录失败：" + error.Message);
+            problems.Add(Tr("读取插件目录失败：") + error.Message);
         }
 
         _failures.Clear();
@@ -121,7 +122,7 @@ public sealed partial class PluginManager : IDisposable
             try { if (item.Value.Manifest.ConfigurationSchema is not null) EnsureConfiguration(item.Value.Manifest); }
             catch (Exception error) when (IsFileError(error))
             {
-                _failures[item.Key] = "生成插件配置失败：" + error.Message;
+                _failures[item.Key] = Tr("生成插件配置失败：") + error.Message;
                 continue;
             }
             if (!_settingsInvalid && _enabled.Contains(item.Key) && !_running.ContainsKey(item.Key))
@@ -137,17 +138,17 @@ public sealed partial class PluginManager : IDisposable
         {
             var manifest = ReadManifest(directory);
             if (!string.Equals(Path.GetFileName(directory), manifest.Id, StringComparison.OrdinalIgnoreCase))
-                throw new InvalidDataException("插件目录名称必须与插件 ID 一致。");
+                throw new InvalidDataException(Tr("插件目录名称必须与插件 ID 一致。"));
             if (duplicates.Contains(manifest.Id) || !found.TryAdd(manifest.Id, new(manifest, directory)))
             {
                 found.Remove(manifest.Id);
                 duplicates.Add(manifest.Id);
-                throw new InvalidDataException("插件 ID 重复：" + manifest.Id);
+                throw new InvalidDataException(Tr("插件 ID 重复：") + manifest.Id);
             }
         }
         catch (Exception error) when (IsFileError(error))
         {
-            problems.Add($"插件 {Path.GetFileName(directory)}：{error.Message}");
+            problems.Add(TrFormat($"插件 {Path.GetFileName(directory)}：{error.Message}"));
         }
     }
 
@@ -194,22 +195,22 @@ public sealed partial class PluginManager : IDisposable
         var restart = _running.ContainsKey(id);
         if (_running.TryGetValue(id, out var running) && running.Instance is IPluginConfigurationHandler handler)
         {
-            var update = handler.PrepareConfiguration(json) ?? throw new InvalidDataException("插件未返回配置更新。");
+            var update = handler.PrepareConfiguration(json) ?? throw new InvalidDataException(Tr("插件未返回配置更新。"));
             if (update.Components is null || update.Apply is null)
-                throw new InvalidDataException("插件配置更新缺少组件或应用操作。");
+                throw new InvalidDataException(Tr("插件配置更新缺少组件或应用操作。"));
             var components = update.Components.Select(component => ValidateComponent(component, id)).ToArray();
             var ids = components.Select(component => component.Definition.Id).ToArray();
             if (ids.Distinct(StringComparer.Ordinal).Count() != ids.Length || ids.Any(_reservedComponentIds.Contains) ||
                 _running.Where(item => item.Key != id).SelectMany(item => item.Value.Components)
                     .Any(component => ids.Contains(component.Definition.Id, StringComparer.Ordinal)))
-                throw new InvalidDataException("插件配置更新包含重复或保留的组件标识。");
+                throw new InvalidDataException(Tr("插件配置更新包含重复或保留的组件标识。"));
             WriteAtomic(path, json);
             try { update.Apply(); }
             catch (Exception error)
             {
                 if (old is null) File.Delete(path);
                 else WriteAtomic(path, old);
-                throw new InvalidOperationException("应用插件配置失败，已恢复原配置：" + error.Message, error);
+                throw new InvalidOperationException(Tr("应用插件配置失败，已恢复原配置：") + error.Message, error);
             }
             running.Context.ConfigurationJson = json;
             _running[id] = running with { Components = components };
@@ -227,8 +228,8 @@ public sealed partial class PluginManager : IDisposable
         if (old is null) File.Delete(path);
         else WriteAtomic(path, old);
         if (!Start(local))
-            throw new InvalidOperationException(failure + " 恢复原插件配置后仍无法启动：" + _failures[id]);
-        throw new InvalidOperationException(failure + " 已恢复原插件配置。");
+            throw new InvalidOperationException(failure + Tr(" 恢复原插件配置后仍无法启动：") + _failures[id]);
+        throw new InvalidOperationException(failure + Tr(" 已恢复原插件配置。"));
     });
 
     private LocalPlugin RequireInstalled(string id)
@@ -236,7 +237,7 @@ public sealed partial class PluginManager : IDisposable
         ObjectDisposedException.ThrowIf(_disposed, this);
         if (!_loaded) RefreshCore();
         return _installed.TryGetValue(id, out var plugin) ? plugin :
-            throw new InvalidOperationException("插件未安装：" + id);
+            throw new InvalidOperationException(Tr("插件未安装：") + id);
     }
 
     private void LoadSettings(List<string> problems)
@@ -250,11 +251,11 @@ public sealed partial class PluginManager : IDisposable
             var enabled = settings.Enabled;
             if (enabled is null || enabled.Any(id => !IsId(id)) ||
                 enabled.Distinct(StringComparer.Ordinal).Count() != enabled.Length)
-                throw new InvalidDataException("启用清单无效。");
+                throw new InvalidDataException(Tr("启用清单无效。"));
             _enabled = new(enabled, StringComparer.Ordinal);
             if (settings.Consents is { } consents && consents.Any(pair =>
                 !IsId(pair.Key) || pair.Value is not { Length: 64 } || !pair.Value.All(Uri.IsHexDigit)))
-                throw new InvalidDataException("插件同意记录无效。");
+                throw new InvalidDataException(Tr("插件同意记录无效。"));
             _consents = new(settings.Consents ?? [], StringComparer.Ordinal);
             _settingsInvalid = false;
         }
@@ -263,14 +264,14 @@ public sealed partial class PluginManager : IDisposable
             _enabled.Clear();
             _consents.Clear();
             _settingsInvalid = true;
-            problems.Add("读取插件设置失败，已保留原文件：" + error.Message);
+            problems.Add(Tr("读取插件设置失败，已保留原文件：") + error.Message);
         }
     }
 
     private void CheckWritable()
     {
         if (_settingsInvalid)
-            throw new InvalidOperationException("插件设置无法读取。请修复后刷新，再修改插件。");
+            throw new InvalidOperationException(Tr("插件设置无法读取。请修复后刷新，再修改插件。"));
     }
 
     private void StoreEnabled(string id, bool enabled)
@@ -303,9 +304,9 @@ public sealed partial class PluginManager : IDisposable
             loader = new PluginLoadContext(local.Directory, entryAssembly);
             var type = loader.LoadManaged(entryAssembly).GetType(manifest.EntryType, throwOnError: true)!;
             if (!type.IsClass || type.IsAbstract || !type.IsVisible || !typeof(IWonderPlugin).IsAssignableFrom(type))
-                throw new InvalidDataException("插件入口必须是实现 IWonderPlugin 的公共类。");
+                throw new InvalidDataException(Tr("插件入口必须是实现 IWonderPlugin 的公共类。"));
             plugin = (IWonderPlugin?)Activator.CreateInstance(type) ??
-                throw new InvalidDataException("无法创建插件入口。");
+                throw new InvalidDataException(Tr("无法创建插件入口。"));
             if (!_logs.TryGetValue(id, out var log))
                 _logs.Add(id, log = new ActivityLog());
             context = new PluginContext(configuration, data, log, id, _observationProvider, _reviewInstance, _openInstanceSettings);
@@ -314,11 +315,11 @@ public sealed partial class PluginManager : IDisposable
             finally { components = context.CompleteActivation(); }
             var reserved = components.FirstOrDefault(component => _reservedComponentIds.Contains(component.Definition.Id));
             if (reserved is not null)
-                throw new InvalidDataException("组件标识由宿主保留，插件不能注册：" + reserved.Definition.Id);
+                throw new InvalidDataException(Tr("组件标识由宿主保留，插件不能注册：") + reserved.Definition.Id);
             var existingIds = _running.Values.SelectMany(running => running.Components)
                 .Select(component => component.Definition.Id).ToHashSet(StringComparer.Ordinal);
             if (components.Any(component => existingIds.Contains(component.Definition.Id)))
-                throw new InvalidDataException("组件定义已经由其他插件注册。");
+                throw new InvalidDataException(Tr("组件定义已经由其他插件注册。"));
             _running.Add(id, new(plugin, loader, components, context));
             _failures.Remove(id);
             return true;
@@ -326,7 +327,7 @@ public sealed partial class PluginManager : IDisposable
         catch (Exception error)
         {
             if (Release(plugin, loader, context) is not null) _failedStops.Add(id);
-            _failures[id] = "启用插件失败：" + (error is TargetInvocationException { InnerException: { } inner }
+            _failures[id] = Tr("启用插件失败：") + (error is TargetInvocationException { InnerException: { } inner }
                 ? inner.Message : error.Message);
             return false;
         }
@@ -338,15 +339,15 @@ public sealed partial class PluginManager : IDisposable
         if (_running.Remove(id, out var running) && Release(running.Instance, running.Loader, running.Context) is { } error)
         {
             _failedStops.Add(id);
-            _failures[id] = "停用插件失败：" + error.Message;
+            _failures[id] = Tr("停用插件失败：") + error.Message;
         }
     }
 
     private void EnsurePackageCanChange(string id)
     {
         if (!_failedStops.Contains(id)) return;
-        var reason = _failures.GetValueOrDefault(id) ?? "此插件在本次启动中曾停用失败。";
-        throw new InvalidOperationException(reason + " 安装文件仍保留，请重启启动器后重试。");
+        var reason = _failures.GetValueOrDefault(id) ?? Tr("此插件在本次启动中曾停用失败。");
+        throw new InvalidOperationException(reason + Tr(" 安装文件仍保留，请重启启动器后重试。"));
     }
 
     private static Exception? Release(IWonderPlugin? plugin, PluginLoadContext? loader, PluginContext? context)
@@ -423,14 +424,14 @@ public sealed partial class PluginManager : IDisposable
     private static void ValidateConfiguration(string value)
     {
         if (Encoding.UTF8.GetByteCount(value) > JsonLimit)
-            throw new InvalidDataException("插件配置超过 1 MiB。");
+            throw new InvalidDataException(Tr("插件配置超过 1 MiB。"));
         try
         {
             using var document = JsonDocument.Parse(value, new JsonDocumentOptions { AllowDuplicateProperties = false });
             if (document.RootElement.ValueKind != JsonValueKind.Object)
-                throw new InvalidDataException("插件配置必须是 JSON 对象。");
+                throw new InvalidDataException(Tr("插件配置必须是 JSON 对象。"));
         }
-        catch (JsonException error) { throw new InvalidDataException("插件配置不是有效 JSON。", error); }
+        catch (JsonException error) { throw new InvalidDataException(Tr("插件配置不是有效 JSON。"), error); }
     }
 
     private static string ReadText(string path)
@@ -438,14 +439,14 @@ public sealed partial class PluginManager : IDisposable
         CheckLink(path);
         using var stream = File.OpenRead(path);
         if (stream.Length > JsonLimit)
-            throw new InvalidDataException("JSON 文件超过 1 MiB。");
+            throw new InvalidDataException(Tr("JSON 文件超过 1 MiB。"));
         using var reader = new StreamReader(stream, Encoding.UTF8, detectEncodingFromByteOrderMarks: false);
         return reader.ReadToEnd();
     }
 
     private static T ReadJson<T>(string path) where T : class =>
         JsonSerializer.Deserialize<T>(ReadText(path), Json) ??
-        throw new InvalidDataException("JSON 内容为空。");
+        throw new InvalidDataException(Tr("JSON 内容为空。"));
 
     private static void WriteAtomic(string path, string contents)
     {
@@ -502,19 +503,19 @@ public sealed partial class PluginManager : IDisposable
         public void RegisterComponent(PluginComponentRegistration registration)
         {
             if (Environment.CurrentManagedThreadId != _activationThread || !_accepting)
-                throw new InvalidOperationException("组件只能在 Activate 调用期间同步注册。");
+                throw new InvalidOperationException(Tr("组件只能在 Activate 调用期间同步注册。"));
             var snapshot = ValidateComponent(registration, pluginId);
             if (_components.Any(component => component.Definition.Id == snapshot.Definition.Id))
-                throw new InvalidDataException("组件定义重复：" + snapshot.Definition.Id);
+                throw new InvalidDataException(Tr("组件定义重复：") + snapshot.Definition.Id);
             _components.Add(snapshot);
         }
 
         public bool RegisterStartupSequence(PluginStartupSequence sequence)
         {
             if (Environment.CurrentManagedThreadId != _activationThread || !_accepting)
-                throw new InvalidOperationException("启动序列只能在 Activate 调用期间同步注册。");
+                throw new InvalidOperationException(Tr("启动序列只能在 Activate 调用期间同步注册。"));
             if (StartupSequence is not null)
-                throw new InvalidOperationException("每个插件只能注册一个启动序列。");
+                throw new InvalidOperationException(Tr("每个插件只能注册一个启动序列。"));
             StartupSequence = ValidateStartup(sequence);
             return true;
         }
@@ -522,9 +523,9 @@ public sealed partial class PluginManager : IDisposable
         public bool RegisterGuide(PluginGuideRegistration guide)
         {
             if (Environment.CurrentManagedThreadId != _activationThread || !_accepting)
-                throw new InvalidOperationException("引导只能在 Activate 调用期间同步注册。");
+                throw new InvalidOperationException(Tr("引导只能在 Activate 调用期间同步注册。"));
             if (Guide is not null)
-                throw new InvalidOperationException("每个插件只能注册一个引导。");
+                throw new InvalidOperationException(Tr("每个插件只能注册一个引导。"));
             Guide = ValidateGuide(guide);
             return true;
         }

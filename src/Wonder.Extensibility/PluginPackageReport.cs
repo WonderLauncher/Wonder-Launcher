@@ -3,6 +3,7 @@
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Extensibility;
 
@@ -43,12 +44,12 @@ public static class PluginPackageReport
         {
             var path = Path.Combine(directory, name);
             if (!File.Exists(path) || new FileInfo(path).Length is <= 0 or > 1024 * 1024)
-                throw new InvalidDataException($"发布包必须包含非空且不超过 1 MiB 的 {name}。");
+                throw new InvalidDataException(TrFormat($"发布包必须包含非空且不超过 1 MiB 的 {name}。"));
         }
         // Parse strictly, then compare the contents rather than JSON whitespace/property ordering.
         var supplied = JsonSerializer.Deserialize<PluginReport>(File.ReadAllText(Path.Combine(directory, FileName)), Json)
-            ?? throw new InvalidDataException("权限报告为空。");
+            ?? throw new InvalidDataException(Tr("权限报告为空。"));
         if (Serialize(supplied) != Serialize(Generate(directory)))
-            throw new InvalidDataException("权限报告与实际文件或当前分析器不一致，请重新生成 permissions.json。");
+            throw new InvalidDataException(Tr("权限报告与实际文件或当前分析器不一致，请重新生成 permissions.json。"));
     }
 }

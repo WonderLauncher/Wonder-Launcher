@@ -4,6 +4,7 @@
 using System.Text.Json;
 using Wonder.Application;
 using Wonder.Core;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Infrastructure;
 
@@ -12,7 +13,7 @@ public sealed class InstanceStore : IInstanceStore
     private readonly string path;
     private readonly FileOperations files;
     private const int MaximumBytes = 8 * 1024 * 1024;
-    private const string NativeConfigurationWarning = "Wonder 实例配置不可用，已保留索引中的记录。修复配置后请重新读取。";
+    private static string NativeConfigurationWarning => Tr("Wonder 实例配置不可用，已保留索引中的记录。修复配置后请重新读取。");
     private static readonly JsonSerializerOptions Options = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase, WriteIndented = true,
@@ -38,7 +39,7 @@ public sealed class InstanceStore : IInstanceStore
                 try
                 {
                     var native = WonderInstanceConfigurationStore.Read(instance.RootDirectory);
-                    if (native.Id != instance.Id) throw new InvalidDataException("Wonder 实例身份与索引不一致，原文件已保留。");
+                    if (native.Id != instance.Id) throw new InvalidDataException(Tr("Wonder 实例身份与索引不一致，原文件已保留。"));
                     (native with { GlobalSettings = catalog.GlobalSettings }).Validate();
                     catalog.Instances[index] = native with { PreviousRootDirectories = instance.PreviousRootDirectories };
                 }
@@ -68,12 +69,12 @@ public sealed class InstanceStore : IInstanceStore
         if (!File.Exists(path)) return new();
         try
         {
-            if (new FileInfo(path).Length > MaximumBytes) throw new InvalidDataException("实例索引超过大小限制。");
-            var catalog = JsonSerializer.Deserialize<InstanceCatalog>(File.ReadAllBytes(path), Options) ?? throw new InvalidDataException("实例索引为空。");
+            if (new FileInfo(path).Length > MaximumBytes) throw new InvalidDataException(Tr("实例索引超过大小限制。"));
+            var catalog = JsonSerializer.Deserialize<InstanceCatalog>(File.ReadAllBytes(path), Options) ?? throw new InvalidDataException(Tr("实例索引为空。"));
             catalog.Validate();
             return catalog;
         }
-        catch (Exception ex) when (ex is JsonException or ArgumentException) { throw new InvalidDataException("实例索引格式无效。", ex); }
+        catch (Exception ex) when (ex is JsonException or ArgumentException) { throw new InvalidDataException(Tr("实例索引格式无效。"), ex); }
     }
 
     public void Save(InstanceCatalog catalog) => Save(catalog, previous: null);
@@ -103,7 +104,7 @@ public sealed class InstanceStore : IInstanceStore
                     if (previous is not null || !HasSameNativeSettings(savedIndex ??= LoadIndex(), instance)) throw;
                     continue;
                 }
-                if (updates.Any(x => WonderPath.Comparer.Equals(x.Target, target))) throw new InvalidDataException("同一 Wonder 配置对应多个实例登记。");
+                if (updates.Any(x => WonderPath.Comparer.Equals(x.Target, target))) throw new InvalidDataException(Tr("同一 Wonder 配置对应多个实例登记。"));
                 var token = Guid.NewGuid().ToString("N");
                 updates.Add((target, bytes, target + "." + token + ".tmp", target + "." + token + ".bak"));
             }
@@ -156,7 +157,7 @@ public sealed class InstanceStore : IInstanceStore
     {
         catalog.Validate();
         var bytes = JsonSerializer.SerializeToUtf8Bytes(catalog, Options);
-        if (bytes.Length > MaximumBytes) throw new InvalidDataException("实例索引超过大小限制。");
+        if (bytes.Length > MaximumBytes) throw new InvalidDataException(Tr("实例索引超过大小限制。"));
         var target = Path.GetFullPath(path);
         Directory.CreateDirectory(Path.GetDirectoryName(target)!);
         var temporary = target + "." + Guid.NewGuid().ToString("N") + ".tmp";

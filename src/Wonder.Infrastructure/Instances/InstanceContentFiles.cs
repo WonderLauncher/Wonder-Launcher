@@ -4,6 +4,7 @@
 using System.IO.Compression;
 using System.Text.Json;
 using Wonder.Core;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Infrastructure;
 
@@ -64,7 +65,7 @@ public sealed partial class InstanceFileOperations
 
     public void SetContentEnabled(string gameDirectory, InstanceContent item, bool enabled)
     {
-        if (item.Kind == InstanceContentKind.Screenshot) throw new ArgumentException("截图没有启用状态。");
+        if (item.Kind == InstanceContentKind.Screenshot) throw new ArgumentException(Tr("截图没有启用状态。"));
         ValidatePath(item.Path);
         var child = CurrentEntry(gameDirectory, item);
         if (item.Enabled == enabled) return;
@@ -73,7 +74,7 @@ public sealed partial class InstanceFileOperations
             ? Path.Combine(enabled ? active : inactive, item.FileName)
             : Path.Combine(active, enabled ? item.FileName : item.FileName + DisabledSuffix);
         ValidatePath(destination);
-        if (Path.Exists(destination)) throw new IOException("目标位置已有同名资源，未覆盖：" + destination);
+        if (Path.Exists(destination)) throw new IOException(Tr("目标位置已有同名资源，未覆盖：") + destination);
         if (child is DirectoryInfo)
         {
             Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
@@ -92,25 +93,25 @@ public sealed partial class InstanceFileOperations
     private static FileSystemInfo CurrentEntry(string gameDirectory, InstanceContent item)
     {
         var (active, inactive) = ContentDirectories(gameDirectory, item.Kind);
-        if (!Path.IsPathFullyQualified(item.Path)) throw new ArgumentException("资源路径无效。");
+        if (!Path.IsPathFullyQualified(item.Path)) throw new ArgumentException(Tr("资源路径无效。"));
         var path = Path.TrimEndingDirectorySeparator(Path.GetFullPath(item.Path));
         var parent = Path.GetDirectoryName(path);
         var stashed = WonderPath.Comparer.Equals(parent, inactive);
         if (!WonderPath.Comparer.Equals(parent, active) && !stashed)
-            throw new IOException("资源已不在实例的游戏目录中，请刷新列表。");
+            throw new IOException(Tr("资源已不在实例的游戏目录中，请刷新列表。"));
         EnsurePathWithoutLinks(path);
         FileSystemInfo child = item.IsDirectory ? new DirectoryInfo(path) : new FileInfo(path);
         if (!child.Exists || !TryDescribe(child, item.Kind, stashed, out var name, out var enabled) ||
             !WonderPath.Comparer.Equals(name, item.FileName) || enabled != item.Enabled ||
             child.CreationTimeUtc != item.CreatedAt.UtcDateTime || child.LastWriteTimeUtc != item.ModifiedAt.UtcDateTime ||
             child is FileInfo file && file.Length != item.Size)
-            throw new IOException("资源在读取后发生变化，请刷新列表再操作。");
+            throw new IOException(Tr("资源在读取后发生变化，请刷新列表再操作。"));
         return child;
     }
 
     private static (string Active, string Inactive) ContentDirectories(string gameDirectory, InstanceContentKind kind)
     {
-        if (!Path.IsPathFullyQualified(gameDirectory)) throw new ArgumentException("游戏目录必须为完整路径。");
+        if (!Path.IsPathFullyQualified(gameDirectory)) throw new ArgumentException(Tr("游戏目录必须为完整路径。"));
         var folder = kind switch
         {
             InstanceContentKind.Mod => "mods",
@@ -179,7 +180,7 @@ public sealed partial class InstanceFileOperations
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidDataException or JsonException or NotSupportedException)
         {
-            metadata = new(Details: [new("读取详情", "无法读取包内元数据")]);
+            metadata = new(Details: [new(Tr("读取详情"), Tr("无法读取包内元数据"))]);
         }
         var title = metadata.Title ?? (child is DirectoryInfo ? name : Path.GetFileNameWithoutExtension(name));
         // Directory enumeration can return cached timestamps on Windows.
@@ -233,10 +234,10 @@ public sealed partial class InstanceFileOperations
         {
             ct.ThrowIfCancellationRequested();
             var count = stream.Read(bytes, offset, Math.Min(64 * 1024, bytes.Length - offset));
-            if (count == 0) throw new InvalidDataException("资源读取过程中发生变化。");
+            if (count == 0) throw new InvalidDataException(Tr("资源读取过程中发生变化。"));
             offset += count;
         }
-        if (stream.ReadByte() != -1) throw new InvalidDataException("资源内容超出声明大小。");
+        if (stream.ReadByte() != -1) throw new InvalidDataException(Tr("资源内容超出声明大小。"));
         return bytes;
     }
 
@@ -247,7 +248,7 @@ public sealed partial class InstanceFileOperations
             try
             {
                 if ((File.GetAttributes(part) & FileAttributes.ReparsePoint) != 0)
-                    throw new IOException("资源路径含有链接：" + part);
+                    throw new IOException(Tr("资源路径含有链接：") + part);
             }
             catch (FileNotFoundException) { }
             catch (DirectoryNotFoundException) { }

@@ -11,6 +11,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Wonder.Desktop.Components;
 using Wonder.Extensibility;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Desktop;
 
@@ -38,7 +39,7 @@ internal sealed class PluginDesktopObservation : IDisposable
             InputElement.TextInputEvent.AddClassHandler<TopLevel>((surface, args) =>
             {
                 if (EventWindow(surface, args) is { } window)
-                    _hub.RecordInteraction("text.input", Target(args.Source as Visual, window.Title ?? "启动器"));
+                    _hub.RecordInteraction("text.input", Target(args.Source as Visual, window.Title ?? Tr("启动器")));
             }, RoutingStrategies.Tunnel, handledEventsToo: true),
             DragDrop.DragEnterEvent.AddClassHandler<TopLevel>(Drag, handledEventsToo: true),
             DragDrop.DragOverEvent.AddClassHandler<TopLevel>(Drag, handledEventsToo: true),
@@ -64,13 +65,13 @@ internal sealed class PluginDesktopObservation : IDisposable
                 if (_windows.Remove(window))
                 {
                     UnwatchWindow(window);
-                    _hub.RecordInteraction("window.close", window.Title ?? "启动器");
+                    _hub.RecordInteraction("window.close", window.Title ?? Tr("启动器"));
                 }
             }),
             Window.WindowStateProperty.Changed.AddClassHandler<Window>((window, _) =>
             {
                 if (!_disposed && _windows.Contains(window))
-                    _hub.RecordInteraction("window.state", window.Title ?? "启动器", window.WindowState.ToString());
+                    _hub.RecordInteraction("window.state", window.Title ?? Tr("启动器"), window.WindowState.ToString());
             }),
             Window.IsActiveProperty.Changed.AddClassHandler<Window>((window, _) =>
             {
@@ -102,7 +103,7 @@ internal sealed class PluginDesktopObservation : IDisposable
         if (!new Rect(surface.Bounds.Size).Contains(point)) { Clear(surface); return false; }
         _lastSurface = surface;
         _hub.MovePointer(point.X, point.Y,
-            ReferenceEquals(surface, window) ? window.Title ?? "启动器" : (window.Title ?? "启动器") + " · 菜单",
+            ReferenceEquals(surface, window) ? window.Title ?? Tr("启动器") : (window.Title ?? Tr("启动器")) + Tr(" · 菜单"),
             surface.Bounds.Width, surface.Bounds.Height);
         return true;
     }
@@ -125,20 +126,20 @@ internal sealed class PluginDesktopObservation : IDisposable
             PointerUpdateKind.XButton2Pressed => "x2",
             _ => "left"
         };
-        _hub.RecordClick(Target(args.Source as Visual, window.Title ?? "启动器"), button);
+        _hub.RecordClick(Target(args.Source as Visual, window.Title ?? Tr("启动器")), button);
     }
 
     private void Release(TopLevel surface, PointerReleasedEventArgs args)
     {
         if (args.Pointer.Type != PointerType.Mouse || EventWindow(surface, args) is not { } window ||
             !ObservePosition(surface, args.GetPosition(surface), window)) return;
-        _hub.RecordInteraction("pointer.release", Target(args.Source as Visual, window.Title ?? "启动器"), args.InitialPressMouseButton.ToString().ToLowerInvariant());
+        _hub.RecordInteraction("pointer.release", Target(args.Source as Visual, window.Title ?? Tr("启动器")), args.InitialPressMouseButton.ToString().ToLowerInvariant());
     }
 
     private void Wheel(TopLevel surface, PointerWheelEventArgs args)
     {
         if (EventWindow(surface, args) is not { } window || !ObservePosition(surface, args.GetPosition(surface), window)) return;
-        _hub.RecordInteraction("pointer.wheel", Target(args.Source as Visual, window.Title ?? "启动器"),
+        _hub.RecordInteraction("pointer.wheel", Target(args.Source as Visual, window.Title ?? Tr("启动器")),
             string.Create(CultureInfo.InvariantCulture, $"{args.Delta.X:0.###},{args.Delta.Y:0.###}"));
     }
 
@@ -149,7 +150,7 @@ internal sealed class PluginDesktopObservation : IDisposable
         if (EventWindow(surface, args) is not { } window || !ObservePosition(surface, args.GetPosition(surface), window)) return;
         if (args.RoutedEvent == DragDrop.DragEnterEvent || args.RoutedEvent == DragDrop.DropEvent)
             _hub.RecordInteraction(args.RoutedEvent == DragDrop.DropEvent ? "drag.drop" : "drag.enter",
-                Target(args.Source as Visual, window.Title ?? "启动器"),
+                Target(args.Source as Visual, window.Title ?? Tr("启动器")),
                 window is PluginBoardWindow ? "board-preview" : null);
     }
 
@@ -157,7 +158,7 @@ internal sealed class PluginDesktopObservation : IDisposable
     {
         if (EventWindow(surface, args) is not { } window) return;
         if (args.Key is Key.LeftShift or Key.RightShift or Key.LeftCtrl or Key.RightCtrl or Key.LeftAlt or Key.RightAlt or Key.LWin or Key.RWin) return;
-        var target = Target(args.Source as Visual, window.Title ?? "启动器");
+        var target = Target(args.Source as Visual, window.Title ?? Tr("启动器"));
         var shortcut = (args.KeyModifiers & (KeyModifiers.Control | KeyModifiers.Alt | KeyModifiers.Meta)) != 0;
         // AltGr can produce text. Never turn it into a stream of printable input keys.
         if ((args.KeyModifiers & (KeyModifiers.Control | KeyModifiers.Alt)) == (KeyModifiers.Control | KeyModifiers.Alt)) shortcut = false;
@@ -174,13 +175,13 @@ internal sealed class PluginDesktopObservation : IDisposable
         if (source is null) return fallback;
         var ancestors = source.GetVisualAncestors().Prepend(source).OfType<Control>().ToArray();
         if (ancestors.OfType<TextBox>().FirstOrDefault() is { } input)
-            return AutomationProperties.GetName(input) is { Length: > 0 } label ? label : "文本框";
+            return AutomationProperties.GetName(input) is { Length: > 0 } label ? label : Tr("文本框");
         foreach (var control in ancestors)
         {
             if (AutomationProperties.GetName(control) is { Length: > 0 } name) return name;
             if (control is Button { Content: string content } && !string.IsNullOrWhiteSpace(content)) return content;
             if (control is MenuItem { Header: string header } && !string.IsNullOrWhiteSpace(header)) return header;
-            if (control is ComboBox) return "选项列表";
+            if (control is ComboBox) return Tr("选项列表");
         }
         return fallback;
     }
@@ -190,7 +191,7 @@ internal sealed class PluginDesktopObservation : IDisposable
         if (_disposed || Owner(window) is null || !_windows.Add(window)) return;
         window.PositionChanged += WindowMoved;
         window.Resized += WindowResized;
-        _hub.RecordInteraction("window.open", window.Title ?? "启动器");
+        _hub.RecordInteraction("window.open", window.Title ?? Tr("启动器"));
     }
     private void UnwatchWindow(Window window)
     {
@@ -200,12 +201,12 @@ internal sealed class PluginDesktopObservation : IDisposable
     private void WindowMoved(object? sender, PixelPointEventArgs args)
     {
         if (!_disposed && sender is Window window)
-            _hub.RecordInteraction("window.move", window.Title ?? "启动器", $"{args.Point.X},{args.Point.Y}");
+            _hub.RecordInteraction("window.move", window.Title ?? Tr("启动器"), $"{args.Point.X},{args.Point.Y}");
     }
     private void WindowResized(object? sender, WindowResizedEventArgs args)
     {
         if (!_disposed && sender is Window window)
-            _hub.RecordInteraction("window.resize", window.Title ?? "启动器", string.Create(CultureInfo.InvariantCulture, $"{args.ClientSize.Width:0.###},{args.ClientSize.Height:0.###}"));
+            _hub.RecordInteraction("window.resize", window.Title ?? Tr("启动器"), string.Create(CultureInfo.InvariantCulture, $"{args.ClientSize.Width:0.###},{args.ClientSize.Height:0.###}"));
     }
 
     private void Clear(TopLevel surface)

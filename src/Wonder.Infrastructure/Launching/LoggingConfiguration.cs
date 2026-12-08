@@ -3,6 +3,7 @@
 
 using System.Text.Json;
 using static Wonder.Infrastructure.LocalFiles;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Infrastructure;
 
@@ -36,10 +37,10 @@ internal static class LoggingConfiguration
                 </Configuration>
                 """;
             File.WriteAllText(path, configuration);
-            notices.Add("原启动器未缓存可选日志配置，已使用 Wonder 的本地控制台日志配置。");
+            notices.Add(Tr("原启动器未缓存可选日志配置，已使用 Wonder 的本地控制台日志配置。"));
             return argument.Replace("${path}", path);
         }
-        notices.Add("可选日志配置不可用，使用游戏自带的日志设置。");
+        notices.Add(Tr("可选日志配置不可用，使用游戏自带的日志设置。"));
         return null;
     }
 }

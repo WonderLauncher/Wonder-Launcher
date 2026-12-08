@@ -4,6 +4,7 @@
 using System.Diagnostics;
 using System.Text.RegularExpressions;
 using System.Text;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Infrastructure;
 
@@ -28,14 +29,14 @@ public sealed record JavaRuntime(string Executable, int MajorVersion, string Arc
             try { await process.WaitForExitAsync(timeout.Token); }
             catch (OperationCanceledException) { if (!process.HasExited) process.Kill(); throw; }
             var text = await output + "\n" + await error;
-            if (process.ExitCode != 0) throw new InvalidDataException("Java 检查失败：" + text[..Math.Min(text.Length, 1000)]);
+            if (process.ExitCode != 0) throw new InvalidDataException(Tr("Java 检查失败：") + text[..Math.Min(text.Length, 1000)]);
             var version = Regex.Match(text, @"java\.version\s*=\s*(?:1\.)?(\d+)");
             var arch = Regex.Match(text, @"os\.arch\s*=\s*(\S+)");
-            if (!version.Success || !arch.Success) throw new InvalidDataException("无法读取 Java 版本和架构。请指定有效的 Java 可执行文件。");
+            if (!version.Success || !arch.Success) throw new InvalidDataException(Tr("无法读取 Java 版本和架构。请指定有效的 Java 可执行文件。"));
             return new(executable, int.Parse(version.Groups[1].Value), arch.Groups[1].Value);
         }
-        catch (OperationCanceledException) when (!ct.IsCancellationRequested) { throw new InvalidDataException("Java 检查超时，请检查 Java 路径。"); }
-        catch (System.ComponentModel.Win32Exception ex) { throw new InvalidDataException("无法运行 Java，请在实例设置中指定 Java 可执行文件。" + ex.Message, ex); }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested) { throw new InvalidDataException(Tr("Java 检查超时，请检查 Java 路径。")); }
+        catch (System.ComponentModel.Win32Exception ex) { throw new InvalidDataException(Tr("无法运行 Java，请在实例设置中指定 Java 可执行文件。") + ex.Message, ex); }
     }
     internal static ProcessStartInfo StartInfo(string executable, string? directory, IEnumerable<string> arguments)
     {

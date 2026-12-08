@@ -3,6 +3,7 @@
 
 using System.Diagnostics;
 using Wonder.Core;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Application;
 
@@ -32,7 +33,7 @@ public sealed partial class InstanceService
     private CancellationTokenSource? _preparation;
     public event EventHandler? Changed;
     public string? Error { get; private set; }
-    public string StatusMessage { get; private set; } = "选择已有实例开始。";
+    public string StatusMessage { get; private set; } = Tr("选择已有实例开始。");
     public LaunchPhase LaunchPhase { get; private set; }
     public GameRunSnapshot? LatestGameRun
     {
@@ -109,7 +110,7 @@ public sealed partial class InstanceService
         catch (Exception ex)
         {
             LauncherDiagnostics.Warn("ReadInstanceCatalog", ex);
-            lock (_gate) { _loadFailed = true; Error = "实例索引读取失败，原文件已保留；修复后重试读取。\n" + ex.Message; }
+            lock (_gate) { _loadFailed = true; Error = Tr("实例索引读取失败，原文件已保留；修复后重试读取。\n") + ex.Message; }
         }
         finally { lock (_gate) _pendingLoad = false; }
     }
@@ -158,7 +159,7 @@ public sealed partial class InstanceService
                     {
                         started = _operation = true; Error = null;
                         showDiscoveryStatus = _launchId is null;
-                        if (showDiscoveryStatus) StatusMessage = "正在读取实例配置…";
+                        if (showDiscoveryStatus) StatusMessage = Tr("正在读取实例配置…");
                     }
                     else Changed += ChangedWhileBusy;
                 }
@@ -173,7 +174,7 @@ public sealed partial class InstanceService
             writerHeld = true;
             await Task.Run(() => ReadAndMergeInstancesAsync(paths, onlyId, automatic, showDiscoveryStatus, explicitImport)).ConfigureAwait(false);
         }
-        catch (Exception ex) { Error = "实例读取失败：" + ex.Message; }
+        catch (Exception ex) { Error = Tr("实例读取失败：") + ex.Message; }
         finally
         {
             if (started) lock (_gate) _operation = false;
@@ -195,7 +196,7 @@ public sealed partial class InstanceService
         {
             if (excludedRoots.Any(root => Within(path, root)))
             {
-                if (explicitImport) throw new InvalidOperationException("请先用「添加游戏目录」重新添加已停止跟踪的上级目录。");
+                if (explicitImport) throw new InvalidOperationException(Tr("请先用「添加游戏目录」重新添加已停止跟踪的上级目录。"));
                 continue;
             }
             if (automatic && !Directory.Exists(path)) continue;
@@ -216,13 +217,13 @@ public sealed partial class InstanceService
             {
                 if (!registered.Any(item => item.Source == InstanceSource.Wonder && Same(item.RootDirectory, candidate.RootDirectory) &&
                     (candidate.Source != InstanceSource.Wonder || candidate.Id != item.Id))) return true;
-                diagnostics.Add("目录中的配置与已登记的 Wonder 实例不一致，已保留原登记：" + candidate.RootDirectory);
+                diagnostics.Add(Tr("目录中的配置与已登记的 Wonder 实例不一致，已保留原登记：") + candidate.RootDirectory);
                 return false;
             }).DistinctBy(x => x.Id).ToArray();
         if (candidates.Length == 0)
         {
-            if (!automatic) throw new InvalidDataException("没有发现可登记的实例。" + string.Join("\n", diagnostics.Take(8)));
-            if (showDiscoveryStatus) StatusMessage = "已检查游戏目录。" + (diagnostics.Count > 0 ? "\n" + string.Join("\n", diagnostics.Take(8)) : "");
+            if (!automatic) throw new InvalidDataException(Tr("没有发现可登记的实例。") + string.Join("\n", diagnostics.Take(8)));
+            if (showDiscoveryStatus) StatusMessage = Tr("已检查游戏目录。") + (diagnostics.Count > 0 ? "\n" + string.Join("\n", diagnostics.Take(8)) : "");
             return;
         }
         CommitCatalog(catalog =>
@@ -237,7 +238,7 @@ public sealed partial class InstanceService
                 {
                     index = catalog.Instances.FindIndex(x => SameSource(x, candidate));
                     if (index >= 0 && catalog.Instances.FindLastIndex(x => SameSource(x, candidate)) != index)
-                        throw new InvalidDataException("此来源已有多个实例登记，无法确定要更新的记录；请分别刷新，或保留需要的设置后移除多余登记。");
+                        throw new InvalidDataException(Tr("此来源已有多个实例登记，无法确定要更新的记录；请分别刷新，或保留需要的设置后移除多余登记。"));
                 }
                 if (index < 0) catalog.Instances.Add(Copy(candidate));
                 else
@@ -253,7 +254,7 @@ public sealed partial class InstanceService
             }
             catalog.SelectedInstanceId ??= catalog.Instances.First(x => x.Id == candidates[0].Id || SameSource(x, candidates[0])).Id;
         }, onlySaveChanges: automatic);
-        if (Error is null && showDiscoveryStatus) StatusMessage = $"已读取 {candidates.Length} 个实例。" + (diagnostics.Count > 0 ? "\n" + string.Join("\n", diagnostics.Take(8)) : "");
+        if (Error is null && showDiscoveryStatus) StatusMessage = TrFormat($"已读取 {candidates.Length} 个实例。") + (diagnostics.Count > 0 ? "\n" + string.Join("\n", diagnostics.Take(8)) : "");
     }
 
     public void Select(string id) => CompleteSelection(id, Commit(c => SetSelection(c, id)));
@@ -285,7 +286,7 @@ public sealed partial class InstanceService
         {
             if (!WonderPath.Comparer.Equals(current.GameDirectoryGroup, baseline.GameDirectoryGroup) ||
                 current.Name != baseline.Name || current.Overrides != baseline.Overrides)
-                throw new InvalidOperationException("其他入口已修改此实例的启动设置，请重新核对草稿。");
+                throw new InvalidOperationException(Tr("其他入口已修改此实例的启动设置，请重新核对草稿。"));
             return current with { Name = name.Trim(), Overrides = overrides };
         }));
     public void SetOfflineUsername(string username) => Commit(c => c.OfflineUsername = username.Trim());
@@ -310,7 +311,7 @@ public sealed partial class InstanceService
     {
         lock (_gate)
         {
-            if (_fileOperation) return Error = "文件操作进行中，请稍后再修改实例。";
+            if (_fileOperation) return Error = Tr("文件操作进行中，请稍后再修改实例。");
             _pendingSaves++;
         }
         _catalogWriter.Wait();
@@ -322,7 +323,7 @@ public sealed partial class InstanceService
     {
         lock (_gate)
         {
-            if (_fileOperation) return Error = "文件操作进行中，请稍后再修改实例。";
+            if (_fileOperation) return Error = Tr("文件操作进行中，请稍后再修改实例。");
             _pendingSaves++;
         }
         await _catalogWriter.WaitAsync().ConfigureAwait(false);
@@ -345,8 +346,8 @@ public sealed partial class InstanceService
             InstanceCatalog previous, next;
             lock (_gate)
             {
-                if (_loadFailed || _pendingLoad) return Error ?? "正在读取实例设置，请稍后重试。";
-                if (_fileOperation) return Error = "文件操作进行中，请稍后再修改实例。";
+                if (_loadFailed || _pendingLoad) return Error ?? Tr("正在读取实例设置，请稍后重试。");
+                if (_fileOperation) return Error = Tr("文件操作进行中，请稍后再修改实例。");
                 previous = _catalog;
                 next = Copy(previous); change(next); next.Validate();
                 if (onlySaveChanges && next.SelectedInstanceId == _catalog.SelectedInstanceId &&
@@ -360,7 +361,7 @@ public sealed partial class InstanceService
         catch (Exception ex)
         {
             LauncherDiagnostics.Warn("SaveInstanceCatalog", ex);
-            lock (_gate) return Error = "修改未保存，保留原设置：" + ex.Message;
+            lock (_gate) return Error = Tr("修改未保存，保留原设置：") + ex.Message;
         }
     }
 
@@ -382,17 +383,17 @@ public sealed partial class InstanceService
         {
             if (_loadFailed || IsBusy) return;
             var instance = SelectedInstance;
-            if (instance is null) { Error = "请先选择一个实例。"; Notify(); return; }
+            if (instance is null) { Error = Tr("请先选择一个实例。"); Notify(); return; }
             verifier = _catalog.VerifyGameFilesBeforeLaunch ? _integrityVerifier : null;
             if (instance.NativeConfigurationDiagnostic is { } diagnostic && verifier is null)
             {
-                Error = diagnostic + "\n请在实例详情中运行「检查并修复」，按提示处理后重试。";
+                Error = diagnostic + Tr("\n请在实例详情中运行「检查并修复」，按提示处理后重试。");
                 Notify(); return;
             }
             request = new(instance, _catalog.OfflineUsername, _cacheDirectory);
             preparation = _preparation = new(); _launchId = instance.Id;
             _logs.Clear(); Error = null; LaunchPhase = LaunchPhase.Preparing;
-            StatusMessage = verifier is null ? "正在准备 " + instance.Name + "…" : "正在校验游戏完整性 · " + instance.Name;
+            StatusMessage = verifier is null ? Tr("正在准备 ") + instance.Name + "…" : Tr("正在校验游戏完整性 · ") + instance.Name;
         }
         var startedAt = DateTimeOffset.UtcNow;
         var endedAt = startedAt;
@@ -427,17 +428,17 @@ public sealed partial class InstanceService
                     if (verified is null)
                     {
                         LaunchPhase = LaunchPhase.Idle;
-                        StatusMessage = "已取消启动。";
+                        StatusMessage = Tr("已取消启动。");
                         return;
                     }
                     request = verified;
                     preparation.Token.ThrowIfCancellationRequested();
-                    Capture("游戏完整性校验通过。");
+                    Capture(Tr("游戏完整性校验通过。"));
                 }
                 preparation.Token.ThrowIfCancellationRequested();
                 if (_accounts is not null)
                 {
-                    StatusMessage = "正在准备游戏会话…";
+                    StatusMessage = Tr("正在准备游戏会话…");
                     Record(StatusMessage);
                     Notify();
                     var session = await _accounts.GetSelectedSessionAsync(preparation.Token);
@@ -445,8 +446,8 @@ public sealed partial class InstanceService
                     request = request with { Session = session };
                 }
                 preparation.Token.ThrowIfCancellationRequested();
-                StatusMessage = "正在生成启动计划…";
-                Record("正在检查 Java、版本文件和依赖并生成启动计划。");
+                StatusMessage = Tr("正在生成启动计划…");
+                Record(Tr("正在检查 Java、版本文件和依赖并生成启动计划。"));
                 Notify();
                 plan = await _launcher.BuildPlanAsync(request, preparation.Token);
                 foreach (var notice in plan.Notices)
@@ -460,7 +461,7 @@ public sealed partial class InstanceService
                     var cutoff = DateTimeOffset.UtcNow.AddSeconds(-1);
                     existingFiles = await Task.Run(() => LaunchCrashReport.FindFiles(plan.WorkingDirectory, cutoff).ToHashSet(), preparation.Token);
                 }
-                Record("启动计划已就绪，正在创建游戏进程。");
+                Record(Tr("启动计划已就绪，正在创建游戏进程。"));
                 preparation.Token.ThrowIfCancellationRequested();
                 processStartingAt = DateTimeOffset.UtcNow;
                 exitCode = await _launcher.RunAsync(plan, () =>
@@ -469,28 +470,28 @@ public sealed partial class InstanceService
                     lock (_gate)
                         _gameRun = (Guid.NewGuid().ToString("N"), request.Instance.Id, request.Instance.Name,
                             DateTimeOffset.UtcNow, Stopwatch.GetTimestamp(), null);
-                    var kind = request.Session?.Kind switch { AccountKind.Microsoft => "正版", AccountKind.Yggdrasil => "第三方", _ => "离线" };
+                    var kind = request.Session?.Kind switch { AccountKind.Microsoft => Tr("正版"), AccountKind.Yggdrasil => Tr("第三方"), _ => Tr("离线") };
                     LaunchPhase = LaunchPhase.Running;
-                    StatusMessage = request.Instance.Name + " · 游戏运行中（" + kind + "）";
+                    StatusMessage = request.Instance.Name + Tr(" · 游戏运行中（") + kind + "）";
                     Record(StatusMessage);
                     Notify();
                 }, Capture, CancellationToken.None);
                 FinishGameRun();
                 endedAt = DateTimeOffset.UtcNow;
-                StatusMessage = request.Instance.Name + $" · 已退出（代码 {exitCode}）";
+                StatusMessage = request.Instance.Name + TrFormat($" · 已退出（代码 {exitCode}）");
                 Record(StatusMessage);
             }
             catch (OperationCanceledException) when (!processStarted && preparation.IsCancellationRequested)
             {
                 LaunchPhase = LaunchPhase.Idle;
-                StatusMessage = "已取消启动准备。";
+                StatusMessage = Tr("已取消启动准备。");
                 return;
             }
             catch (Exception ex)
             {
                 if (processStarted) FinishGameRun();
                 endedAt = DateTimeOffset.UtcNow;
-                StatusMessage = processStarted ? "游戏运行异常" : "启动失败";
+                StatusMessage = processStarted ? Tr("游戏运行异常") : Tr("启动失败");
                 failureReason = StatusMessage + "：" + Redact(ex.Message);
                 Record(StatusMessage + "\n" + ex);
             }
@@ -503,13 +504,13 @@ public sealed partial class InstanceService
                         .Where(file => existingFiles?.Contains(file) != true).ToArray());
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-                { Record("无法读取游戏诊断文件：" + ex.Message); }
+                { Record(Tr("无法读取游戏诊断文件：") + ex.Message); }
             }
             var crashed = exitCode is not 0 || files.Any(file => file.IsCrashReport);
             LaunchPhase = crashed ? LaunchPhase.Failed : LaunchPhase.Exited;
             if (!crashed) return;
 
-            var reason = failureReason ?? (exitCode == 0 ? "游戏生成了崩溃报告。" : "游戏异常退出，请查看启动日志。");
+            var reason = failureReason ?? (exitCode == 0 ? Tr("游戏生成了崩溃报告。") : Tr("游戏异常退出，请查看启动日志。"));
             Error = reason;
             Record(reason);
             Notify();
@@ -521,7 +522,7 @@ public sealed partial class InstanceService
                     await _offerCrashReport(new(request.Instance, directory, startedAt, endedAt, exitCode, reason, plan,
                         Redact, transcript?.Finish(), LogLines, files));
                 }
-                catch (Exception ex) { Error += "\n无法显示错误日志保存窗口：" + Redact(ex.Message); }
+                catch (Exception ex) { Error += Tr("\n无法显示错误日志保存窗口：") + Redact(ex.Message); }
             }
         }
         finally
@@ -557,7 +558,7 @@ public sealed partial class InstanceService
             try { handler(this, EventArgs.Empty); }
             catch (Exception ex) { LauncherDiagnostics.Warn("NotifyInstancesChanged", ex); }
     }
-    private static GameInstance Require(InstanceCatalog c, string id) => c.Instances.FirstOrDefault(x => x.Id == id) ?? throw new ArgumentException("实例不存在。");
+    private static GameInstance Require(InstanceCatalog c, string id) => c.Instances.FirstOrDefault(x => x.Id == id) ?? throw new ArgumentException(Tr("实例不存在。"));
     private static void Replace(InstanceCatalog c, string id, Func<GameInstance, GameInstance> update)
     { var current = Require(c, id); c.Instances[c.Instances.IndexOf(current)] = update(current); }
     private static GameInstance Copy(GameInstance item) => item with { MetadataPaths = [.. item.MetadataPaths], Warnings = [.. item.Warnings], ModLoaders = [.. item.ModLoaders], PreviousRootDirectories = [.. item.PreviousRootDirectories], GlobalSettings = new() };

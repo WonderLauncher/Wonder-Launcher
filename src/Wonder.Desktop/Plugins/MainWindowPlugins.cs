@@ -6,6 +6,7 @@ using Wonder.Extensibility;
 using Wonder.Extensibility.Contracts;
 using Wonder.Desktop.Components;
 using Wonder.Workspace;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Desktop;
 
@@ -41,7 +42,7 @@ public sealed partial class MainWindow
         if (_instances.SelectedInstance is not { } instance) return null;
         var settings = instance.EffectiveSettings;
         return new(instance.Id, instance.Name, instance.GameVersion,
-            instance.ModLoaders.Count == 0 ? "无" : string.Join(" · ", instance.ModLoaders.Select(loader => $"{loader.Name} {loader.Version}")),
+            instance.ModLoaders.Count == 0 ? Tr("无") : string.Join(" · ", instance.ModLoaders.Select(loader => $"{loader.Name} {loader.Version}")),
             settings.JavaPath, settings.MaximumMemoryMb);
     }
 

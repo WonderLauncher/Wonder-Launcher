@@ -2,6 +2,7 @@
 // Additional terms: see ADDITIONAL_TERMS.md in the repository root.
 
 using Wonder.Application;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Desktop;
 
@@ -22,9 +23,9 @@ public sealed partial class MainWindow
     private string? RestartToInstallLauncherUpdate()
     {
         if (_launcherUpdates?.Ready != true || _waitingToClose || _workspaceStorageClosed)
-            return "当前无法重启，请稍后重试。";
+            return Tr("当前无法重启，请稍后重试。");
         if (_instances.LaunchPhase is LaunchPhase.Preparing or LaunchPhase.Running)
-            return "请先结束当前的游戏启动或关闭游戏。";
+            return Tr("请先结束当前的游戏启动或关闭游戏。");
         _restartForUpdate = true;
         Close();
         return null;

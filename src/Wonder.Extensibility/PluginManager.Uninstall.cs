@@ -2,6 +2,7 @@
 // Additional terms: see ADDITIONAL_TERMS.md in the repository root.
 
 using System.Text.Json;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Extensibility;
 
@@ -17,7 +18,7 @@ public sealed partial class PluginManager
         CheckLink(RootDirectory);
         var relative = Path.GetRelativePath(RootDirectory, local.Directory);
         if (!IsPathSegment(relative) || !string.Equals(relative, id, StringComparison.OrdinalIgnoreCase))
-            throw new InvalidDataException("插件安装目录不在本地插件根目录内。");
+            throw new InvalidDataException(Tr("插件安装目录不在本地插件根目录内。"));
         CheckUninstallTree(local.Directory);
 
         var stagingRoot = Path.Combine(_dataDirectory, ".plugin-staging");
@@ -49,7 +50,7 @@ public sealed partial class PluginManager
         try { Directory.Delete(removed, recursive: true); }
         catch (Exception error) when (IsFileError(error))
         {
-            throw new IOException($"插件已卸载，但部分程序文件未能清理。配置与数据已保留，请关闭启动器后清理：{removed}", error);
+            throw new IOException(TrFormat($"插件已卸载，但部分程序文件未能清理。配置与数据已保留，请关闭启动器后清理：{removed}"), error);
         }
     });
 

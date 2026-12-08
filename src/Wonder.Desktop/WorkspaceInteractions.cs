@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Additional terms: see ADDITIONAL_TERMS.md in the repository root.
 using System.Diagnostics;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Desktop;
 
@@ -24,7 +25,7 @@ public sealed partial class WorkspaceView
         var kind = gesture.CenterArea != null ? "center.drag" : gesture.SidebarArea != null ? "sidebar.resize" :
             gesture.Split != null ? "area.resize" : gesture.Component != null ? "component.drag" : "area.drag";
         var target = gesture.Component != null ? Components.GetDefinition(gesture.Component).Title :
-            gesture.CenterArea?.Title ?? gesture.SidebarArea?.Title ?? Document.FindArea(gesture.AreaId ?? "")?.Title ?? "功能区分隔线";
+            gesture.CenterArea?.Title ?? gesture.SidebarArea?.Title ?? Document.FindArea(gesture.AreaId ?? "")?.Title ?? Tr("功能区分隔线");
         ObserveInteraction(kind + "." + phase, target, detail);
     }
 }

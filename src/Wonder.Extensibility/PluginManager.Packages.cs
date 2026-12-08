@@ -5,6 +5,7 @@ using System.Globalization;
 using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text.Json;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Extensibility;
 
@@ -29,15 +30,15 @@ public sealed partial class PluginManager
         json.Position = 0;
         PluginCatalog? catalog;
         try { catalog = await JsonSerializer.DeserializeAsync<PluginCatalog>(json, Json, cancellationToken).ConfigureAwait(false); }
-        catch (JsonException error) { throw new InvalidDataException("插件目录 JSON 无效。", error); }
+        catch (JsonException error) { throw new InvalidDataException(Tr("插件目录 JSON 无效。"), error); }
         if (catalog is not { SchemaVersion: 1, Product: "wonder", Plugins: not null })
-            throw new InvalidDataException("插件目录格式不受支持。");
+            throw new InvalidDataException(Tr("插件目录格式不受支持。"));
         var ids = new HashSet<string>(StringComparer.Ordinal);
         foreach (var entry in catalog.Plugins)
         {
             ValidateCatalogEntry(entry);
             if (!ids.Add(entry.Id + "@" + entry.Version))
-                throw new InvalidDataException("插件目录包含重复版本：" + entry.Id + "@" + entry.Version);
+                throw new InvalidDataException(Tr("插件目录包含重复版本：") + entry.Id + "@" + entry.Version);
         }
         return Array.AsReadOnly(catalog.Plugins);
     }
@@ -52,12 +53,12 @@ public sealed partial class PluginManager
             await using (var source = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false))
             await using (var destination = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, useAsync: true))
                 if (await CopyBoundedAsync(source, destination, entry.Size, cancellationToken).ConfigureAwait(false) != entry.Size)
-                    throw new InvalidDataException("插件包大小与目录不匹配。");
+                    throw new InvalidDataException(Tr("插件包大小与目录不匹配。"));
 
             await using var verified = File.OpenRead(path);
             var hash = await SHA256.HashDataAsync(verified, cancellationToken).ConfigureAwait(false);
             if (!hash.AsSpan().SequenceEqual(Convert.FromHexString(entry.Sha256)))
-                throw new InvalidDataException("插件包 SHA-256 与目录不匹配。");
+                throw new InvalidDataException(Tr("插件包 SHA-256 与目录不匹配。"));
             return path;
         }, entry, cancellationToken);
     }
@@ -92,7 +93,7 @@ public sealed partial class PluginManager
                 manifest.ApiVersion != catalog.ApiVersion || manifest.Version != catalog.Version ||
                 !PermissionsEqual(manifest.Permissions, catalog.Permissions) ||
                 !PluginConfiguration.Equivalent(manifest.ConfigurationSchema, catalog.ConfigurationSchema)))
-                throw new InvalidDataException("插件清单与目录条目不匹配。");
+                throw new InvalidDataException(Tr("插件清单与目录条目不匹配。"));
             cancellationToken.ThrowIfCancellationRequested();
             Change(() => InstallPackage(manifest, package, backup, ref keepBackup));
         }
@@ -136,7 +137,7 @@ public sealed partial class PluginManager
         catch (Exception error) when (IsFileError(error))
         {
             if (keepBackup)
-                throw new IOException($"插件替换和回滚失败。旧包保存在 {backup}。", error);
+                throw new IOException(TrFormat($"插件替换和回滚失败。旧包保存在 {backup}。"), error);
             if (wasEnabled) StoreEnabled(id, true);
             if (wasEnabled && old is not null) Start(old);
             throw;
@@ -152,7 +153,7 @@ public sealed partial class PluginManager
             response.EnsureSuccessStatusCode();
             if (response.RequestMessage?.RequestUri is { } finalUri) RequireHttps(finalUri.AbsoluteUri);
             if (response.Content.Headers.ContentLength > limit)
-                throw new InvalidDataException("插件下载超出允许的大小。");
+                throw new InvalidDataException(Tr("插件下载超出允许的大小。"));
             return response;
         }
         catch
@@ -165,9 +166,9 @@ public sealed partial class PluginManager
     private static async Task ExtractPackageAsync(string path, string destination, CancellationToken cancellationToken)
     {
         using var input = File.OpenRead(path);
-        if (input.Length > ZipLimit) throw new InvalidDataException("插件 ZIP 超过 64 MiB。");
+        if (input.Length > ZipLimit) throw new InvalidDataException(Tr("插件 ZIP 超过 64 MiB。"));
         using var zip = new ZipArchive(input, ZipArchiveMode.Read);
-        if (zip.Entries.Count > EntryLimit) throw new InvalidDataException("插件 ZIP 的文件数量超出限制。");
+        if (zip.Entries.Count > EntryLimit) throw new InvalidDataException(Tr("插件 ZIP 的文件数量超出限制。"));
         var paths = new Dictionary<string, ArchivePath>(StringComparer.OrdinalIgnoreCase);
         long available = ExtractedLimit;
         foreach (var entry in zip.Entries)
@@ -179,21 +180,21 @@ public sealed partial class PluginManager
             var unixType = (entry.ExternalAttributes >> 16) & 0xf000;
             if ((entry.ExternalAttributes & (int)FileAttributes.ReparsePoint) != 0 ||
                 unixType != 0 && unixType != (directory ? 0x4000 : 0x8000))
-                throw new InvalidDataException("插件 ZIP 包含链接或特殊文件。");
+                throw new InvalidDataException(Tr("插件 ZIP 包含链接或特殊文件。"));
             CheckArchiveCollision(paths, segments, directory);
             var target = Path.Combine(destination, Path.Combine(segments));
             if (directory)
             {
-                if (entry.Length != 0) throw new InvalidDataException("插件 ZIP 的目录条目无效。");
+                if (entry.Length != 0) throw new InvalidDataException(Tr("插件 ZIP 的目录条目无效。"));
                 Directory.CreateDirectory(target);
                 continue;
             }
-            if (entry.Length > available) throw new InvalidDataException("插件 ZIP 解压后超过 128 MiB。");
+            if (entry.Length > available) throw new InvalidDataException(Tr("插件 ZIP 解压后超过 128 MiB。"));
             Directory.CreateDirectory(Path.GetDirectoryName(target)!);
             await using var source = entry.Open();
             await using var output = new FileStream(target, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, useAsync: true);
             var bytes = await CopyBoundedAsync(source, output, entry.Length, cancellationToken).ConfigureAwait(false);
-            if (bytes != entry.Length) throw new InvalidDataException("插件 ZIP 条目大小与声明不符。");
+            if (bytes != entry.Length) throw new InvalidDataException(Tr("插件 ZIP 条目大小与声明不符。"));
             available -= bytes;
         }
     }
@@ -209,7 +210,7 @@ public sealed partial class PluginManager
             if (paths.TryGetValue(name, out var previous))
             {
                 if (previous.Name != entry.Name || previous.Directory != entry.Directory || previous.Explicit && entry.Explicit)
-                    throw new InvalidDataException("插件 ZIP 中路径重复或冲突：" + name);
+                    throw new InvalidDataException(Tr("插件 ZIP 中路径重复或冲突：") + name);
                 if (!explicitEntry) continue;
             }
             paths[name] = entry;
@@ -224,7 +225,7 @@ public sealed partial class PluginManager
         while ((count = await source.ReadAsync(buffer, cancellationToken).ConfigureAwait(false)) != 0)
         {
             total += count;
-            if (total > maximum) throw new InvalidDataException("插件文件超出允许的大小。");
+            if (total > maximum) throw new InvalidDataException(Tr("插件文件超出允许的大小。"));
             await target.WriteAsync(buffer.AsMemory(0, count), cancellationToken).ConfigureAwait(false);
         }
         return total;
@@ -236,7 +237,7 @@ public sealed partial class PluginManager
         var manifest = ReadJson<PluginManifest>(Path.Combine(directory, ManifestFile));
         ValidateMetadata(manifest);
         if (!HasText(manifest.EntryType, 512))
-            throw new InvalidDataException("插件入口类型无效。");
+            throw new InvalidDataException(Tr("插件入口类型无效。"));
         _ = EntryPath(directory, manifest);
         return manifest;
     }
@@ -245,10 +246,10 @@ public sealed partial class PluginManager
     {
         var parts = SplitRelativePath(manifest.EntryAssembly);
         if (!parts[^1].EndsWith(".dll", StringComparison.OrdinalIgnoreCase))
-            throw new InvalidDataException("插件入口必须是 DLL。");
+            throw new InvalidDataException(Tr("插件入口必须是 DLL。"));
         var path = CheckedLocalPath(directory, Path.Combine(directory, Path.Combine(parts)));
         if (!File.Exists(path))
-            throw new InvalidDataException("找不到插件入口程序集：" + manifest.EntryAssembly);
+            throw new InvalidDataException(Tr("找不到插件入口程序集：") + manifest.EntryAssembly);
         return path;
     }
 
@@ -272,16 +273,16 @@ public sealed partial class PluginManager
         catch (FileNotFoundException) { return; }
         catch (DirectoryNotFoundException) { return; }
         if ((attributes & FileAttributes.ReparsePoint) != 0)
-            throw new InvalidDataException("插件路径不能是链接：" + Path.GetFileName(path));
+            throw new InvalidDataException(Tr("插件路径不能是链接：") + Path.GetFileName(path));
     }
 
     private static string[] SplitRelativePath(string value)
     {
         if (!HasText(value, 512))
-            throw new InvalidDataException("插件文件路径无效。");
+            throw new InvalidDataException(Tr("插件文件路径无效。"));
         var segments = value.Split('/');
         if (!segments.All(IsPathSegment))
-            throw new InvalidDataException("插件文件路径无效：" + value);
+            throw new InvalidDataException(Tr("插件文件路径无效：") + value);
         return segments;
     }
 
@@ -308,12 +309,12 @@ public sealed partial class PluginManager
     {
         if (!IsId(manifest.Id) || !HasText(manifest.Name, 256) || !HasText(manifest.Description, 4096) ||
             !HasText(manifest.Author, 256) || !HasText(manifest.Version, 32) || !IsVersion(manifest.Version))
-            throw new InvalidDataException("插件元数据无效。");
+            throw new InvalidDataException(Tr("插件元数据无效。"));
         if (manifest.ApiVersion is < 1 or > ApiVersion)
-            throw new InvalidDataException("插件 API 版本不受支持：" + manifest.ApiVersion);
+            throw new InvalidDataException(Tr("插件 API 版本不受支持：") + manifest.ApiVersion);
         if (manifest.Permissions is { } permissions && (permissions.Length > 64 || permissions.Any(permission =>
             permission is null || !HasText(permission.Name, 128) || !HasText(permission.Description, 2048))))
-            throw new InvalidDataException("插件作者提供的访问说明无效。");
+            throw new InvalidDataException(Tr("插件作者提供的访问说明无效。"));
         if (manifest.ConfigurationSchema is { } schema) PluginConfiguration.ValidateSchema(schema);
     }
 
@@ -329,24 +330,24 @@ public sealed partial class PluginManager
 
     private static void ValidateCatalogEntry(PluginCatalogEntry? entry)
     {
-        if (entry is null) throw new InvalidDataException("插件目录条目为空。");
+        if (entry is null) throw new InvalidDataException(Tr("插件目录条目为空。"));
         ValidateMetadata(entry);
         if (entry.Size is <= 0 or > ZipLimit || entry.Sha256 is not { Length: 64 } || !entry.Sha256.All(Uri.IsHexDigit))
-            throw new InvalidDataException("插件目录中的下载大小或 SHA-256 无效。");
+            throw new InvalidDataException(Tr("插件目录中的下载大小或 SHA-256 无效。"));
         RequireHttps(entry.DownloadUrl);
         RequireHttps(entry.SourceUrl);
         if (entry.Review is { } review && (review.Status is not ("verified" or "revoked") ||
             string.IsNullOrWhiteSpace(review.Reviewer) || review.Reviewer.Length > 256 ||
             review.ReviewedAt == default ||
             !string.Equals(review.Sha256, entry.Sha256, StringComparison.OrdinalIgnoreCase)))
-            throw new InvalidDataException("插件目录中的人工验证记录与此安装包不匹配。");
+            throw new InvalidDataException(Tr("插件目录中的人工验证记录与此安装包不匹配。"));
     }
 
     private static Uri RequireHttps(string url)
     {
         if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps ||
             uri.Host.Length == 0 || uri.UserInfo.Length != 0)
-            throw new InvalidDataException("插件链接必须使用 HTTPS 且不能包含登录信息。");
+            throw new InvalidDataException(Tr("插件链接必须使用 HTTPS 且不能包含登录信息。"));
         return uri;
     }
 

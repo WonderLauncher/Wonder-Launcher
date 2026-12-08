@@ -10,6 +10,7 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using Wonder.Application;
 using Wonder.Core;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Desktop;
 
@@ -24,20 +25,20 @@ internal sealed class GlobalGameSettingsEditor : UserControl, IDisposable
     private readonly InstanceService _service;
     private readonly TextBox _username = new() { MaxLength = 16 };
     private readonly StatusTextBlock _usernameStatus = new();
-    private readonly Button _saveUsername = new() { Content = "保存离线用户名" };
+    private readonly Button _saveUsername = new() { Content = Tr("保存离线用户名") };
     private string _loadedUsername = "";
     private bool _usernameDirty;
     private readonly Dictionary<string, TextBox> _fields = [];
     private readonly StackPanel _form = new() { Spacing = 16 };
-    private readonly ComboBox _fullscreen = new() { ItemsSource = new[] { "继承实例原配置", "窗口模式", "全屏模式" }, HorizontalAlignment = HorizontalAlignment.Left, MinWidth = 200 };
+    private readonly ComboBox _fullscreen = new() { ItemsSource = new[] { Tr("继承实例原配置"), Tr("窗口模式"), Tr("全屏模式") }, HorizontalAlignment = HorizontalAlignment.Left, MinWidth = 200 };
     private readonly Dictionary<string, Slider> _memorySliders = [];
     private bool _balanced;
-    private readonly CheckBox _clearJvm = new() { Content = "清空额外 JVM 参数" };
-    private readonly CheckBox _clearGame = new() { Content = "清空额外游戏参数" };
-    private readonly ToggleSwitch _versionIsolation = new() { OnContent = "开启", OffContent = "关闭" };
-    private readonly ToggleSwitch _verifyBeforeLaunch = new() { OnContent = "开启", OffContent = "关闭" };
+    private readonly CheckBox _clearJvm = new() { Content = Tr("清空额外 JVM 参数") };
+    private readonly CheckBox _clearGame = new() { Content = Tr("清空额外游戏参数") };
+    private readonly ToggleSwitch _versionIsolation = new() { OnContent = Tr("开启"), OffContent = Tr("关闭") };
+    private readonly ToggleSwitch _verifyBeforeLaunch = new() { OnContent = Tr("开启"), OffContent = Tr("关闭") };
     private readonly StatusTextBlock _status = new();
-    private readonly Button _retry = new() { Content = "重试读取实例设置", HorizontalAlignment = HorizontalAlignment.Left };
+    private readonly Button _retry = new() { Content = Tr("重试读取实例设置"), HorizontalAlignment = HorizontalAlignment.Left };
     private readonly StackPanel _actions = new() { Orientation = Orientation.Horizontal, Spacing = 10 };
     public Control Footer { get; }
     private bool _updating = true, _dirty, _disposed, _saving;
@@ -49,71 +50,71 @@ internal sealed class GlobalGameSettingsEditor : UserControl, IDisposable
     {
         _service = service;
         var body = new StackPanel { Spacing = 16 };
-        body.Children.Add(PageStyles.Card(PageStyles.Hint("留空表示继承导入的原配置或内置默认值。全局设置覆盖原配置，实例的独立设置优先于全局设置。游戏目录由各实例单独管理。")));
+        body.Children.Add(PageStyles.Card(PageStyles.Hint(Tr("留空表示继承导入的原配置或内置默认值。全局设置覆盖原配置，实例的独立设置优先于全局设置。游戏目录由各实例单独管理。"))));
         body.Children.Add(_form);
-        var identity = PageStyles.FormSection("离线玩家名预设", "此名字作为账户管理中新增离线账户的预填值。实际启动使用账户管理所选账户；修改预设不会更换当前身份。");
-        AutomationProperties.SetName(_username, "离线用户名");
-        AutomationProperties.SetName(_saveUsername, "保存离线用户名");
-        AutomationProperties.SetName(_usernameStatus, "离线用户名保存状态");
-        _username.PropertyChanged += (_, e) => { if (e.Property == TextBox.TextProperty && !_updating) { _usernameDirty = true; _usernameStatus.Text = "用户名尚未保存"; } };
+        var identity = PageStyles.FormSection(Tr("离线玩家名预设"), Tr("此名字作为账户管理中新增离线账户的预填值。实际启动使用账户管理所选账户；修改预设不会更换当前身份。"));
+        AutomationProperties.SetName(_username, Tr("离线用户名"));
+        AutomationProperties.SetName(_saveUsername, Tr("保存离线用户名"));
+        AutomationProperties.SetName(_usernameStatus, Tr("离线用户名保存状态"));
+        _username.PropertyChanged += (_, e) => { if (e.Property == TextBox.TextProperty && !_updating) { _usernameDirty = true; _usernameStatus.Text = Tr("用户名尚未保存"); } };
         _saveUsername.Click += (_, _) => UiOperation.Start(() => ApplyAsync(() => _service.SetOfflineUsernameAsync(_username.Text ?? ""), error =>
         {
             _usernameStatus.IsError = error is not null;
             if (error is not null) _usernameStatus.Text = error;
-            else { _loadedUsername = _service.Catalog.OfflineUsername; _usernameDirty = false; _usernameStatus.Text = "离线用户名已保存"; }
+            else { _loadedUsername = _service.Catalog.OfflineUsername; _usernameDirty = false; _usernameStatus.Text = Tr("离线用户名已保存"); }
         }), () => _disposed);
         identity.Children.Add(_username); identity.Children.Add(_saveUsername); identity.Children.Add(_usernameStatus);
         _form.Children.Add(PageStyles.Card(identity));
-        var isolation = PageStyles.FormSection("版本隔离", "为新安装的普通游戏实例分别保存存档、模组和配置。关闭后，新实例共用安装时所选的游戏目录。整合包使用自己的游戏目录。");
-        AutomationProperties.SetName(_versionIsolation, "新实例版本隔离");
+        var isolation = PageStyles.FormSection(Tr("版本隔离"), Tr("为新安装的普通游戏实例分别保存存档、模组和配置。关闭后，新实例共用安装时所选的游戏目录。整合包使用自己的游戏目录。"));
+        AutomationProperties.SetName(_versionIsolation, Tr("新实例版本隔离"));
         _versionIsolation.IsCheckedChanged += (_, _) => MarkDirty();
         isolation.Children.Add(_versionIsolation);
         _form.Children.Add(PageStyles.Card(isolation));
-        var integrity = PageStyles.FormSection("启动前校验游戏完整性", "每次启动游戏时先检查所需文件。若发现缺失或损坏，Wonder 会列出问题，询问是否修复并继续启动。此开关对全部实例生效。");
-        AutomationProperties.SetName(_verifyBeforeLaunch, "启动前校验游戏完整性");
+        var integrity = PageStyles.FormSection(Tr("启动前校验游戏完整性"), Tr("每次启动游戏时先检查所需文件。若发现缺失或损坏，Wonder 会列出问题，询问是否修复并继续启动。此开关对全部实例生效。"));
+        AutomationProperties.SetName(_verifyBeforeLaunch, Tr("启动前校验游戏完整性"));
         _verifyBeforeLaunch.IsCheckedChanged += (_, _) => MarkDirty();
         integrity.Children.Add(_verifyBeforeLaunch);
         _form.Children.Add(PageStyles.Card(integrity));
-        var java = PageStyles.FormSection("Java 与内存", "Java 留空时沿用实例配置；未配置时自动查找。内存单位为 MiB。");
-        java.Children.Add(Field("java", "全局 Java 路径", "继承实例原配置 / 自动查找"));
-        java.Children.Add(MemoryRow("min", "全局最小内存", "继承 / 默认 512", 512));
-        java.Children.Add(MemoryRow("max", "全局最大内存", "继承 / 默认 4096", 4096));
+        var java = PageStyles.FormSection(Tr("Java 与内存"), Tr("Java 留空时沿用实例配置；未配置时自动查找。内存单位为 MiB。"));
+        java.Children.Add(Field("java", Tr("全局 Java 路径"), Tr("继承实例原配置 / 自动查找")));
+        java.Children.Add(MemoryRow("min", Tr("全局最小内存"), Tr("继承 / 默认 512"), 512));
+        java.Children.Add(MemoryRow("max", Tr("全局最大内存"), Tr("继承 / 默认 4096"), 4096));
         LinkMemory();
         _form.Children.Add(PageStyles.Card(java));
-        var window = PageStyles.FormSection("游戏窗口", "分辨率与全屏模式应用于下次启动。");
-        window.Children.Add(Pair(Field("width", "全局窗口宽度", "继承 / 默认 854"), Field("height", "全局窗口高度", "继承 / 默认 480")));
-        AutomationProperties.SetName(_fullscreen, "全局窗口模式");
+        var window = PageStyles.FormSection(Tr("游戏窗口"), Tr("分辨率与全屏模式应用于下次启动。"));
+        window.Children.Add(Pair(Field("width", Tr("全局窗口宽度"), Tr("继承 / 默认 854")), Field("height", Tr("全局窗口高度"), Tr("继承 / 默认 480"))));
+        AutomationProperties.SetName(_fullscreen, Tr("全局窗口模式"));
         _fullscreen.SelectionChanged += (_, _) => MarkDirty();
-        window.Children.Add(PageStyles.Field("窗口模式", _fullscreen));
+        window.Children.Add(PageStyles.Field(Tr("窗口模式"), _fullscreen));
         _form.Children.Add(PageStyles.Card(window));
-        var arguments = PageStyles.FormSection("额外启动参数", "留空继续继承；勾选清空可明确移除继承的额外参数。");
-        arguments.Children.Add(Field("jvm", "全局额外 JVM 参数", "例如 -XX:+UseG1GC"));
-        AutomationProperties.SetName(_clearJvm, "清空全局额外 JVM 参数");
+        var arguments = PageStyles.FormSection(Tr("额外启动参数"), Tr("留空继续继承；勾选清空可明确移除继承的额外参数。"));
+        arguments.Children.Add(Field("jvm", Tr("全局额外 JVM 参数"), Tr("例如 -XX:+UseG1GC")));
+        AutomationProperties.SetName(_clearJvm, Tr("清空全局额外 JVM 参数"));
         _clearJvm.IsCheckedChanged += (_, _) => { _fields["jvm"].IsEnabled = _clearJvm.IsChecked != true; MarkDirty(); };
         arguments.Children.Add(_clearJvm);
-        arguments.Children.Add(Field("game", "全局额外游戏参数", "例如 --server localhost"));
-        AutomationProperties.SetName(_clearGame, "清空全局额外游戏参数");
+        arguments.Children.Add(Field("game", Tr("全局额外游戏参数"), Tr("例如 --server localhost")));
+        AutomationProperties.SetName(_clearGame, Tr("清空全局额外游戏参数"));
         _clearGame.IsCheckedChanged += (_, _) => { _fields["game"].IsEnabled = _clearGame.IsChecked != true; MarkDirty(); };
         arguments.Children.Add(_clearGame);
         _form.Children.Add(PageStyles.Card(arguments));
-        var save = new Button { Content = "保存全局设置" };
-        AutomationProperties.SetName(save, "保存全局设置");
+        var save = new Button { Content = Tr("保存全局设置") };
+        AutomationProperties.SetName(save, Tr("保存全局设置"));
         save.Click += (_, _) => UiOperation.Start(SaveAsync, () => _disposed);
-        var reset = new Button { Content = "恢复继承设置" };
-        AutomationProperties.SetName(reset, "恢复全局继承设置");
+        var reset = new Button { Content = Tr("恢复继承设置") };
+        AutomationProperties.SetName(reset, Tr("恢复全局继承设置"));
         reset.Click += (_, _) => UiOperation.Start(() => ApplyAsync(() => _service.UpdateGlobalSettingsAsync(new(), true, true), error =>
         {
             if (error is not null) Report(error, true);
-            else { LoadValues(); Report("已恢复继承 · 实例的独立设置保持不变", false); }
+            else { LoadValues(); Report(Tr("已恢复继承 · 实例的独立设置保持不变"), false); }
         }), () => _disposed);
         // Saving is the primary action; restoring inheritance is destructive and stays quiet on the left.
         save.Background = Palette.Accent; save.Foreground = Palette.OnAccent; save.MinHeight = 36; save.Padding = new Thickness(18, 8);
         reset.Background = Brushes.Transparent; reset.BorderThickness = new Thickness(0); reset.Foreground = Palette.Muted; reset.Margin = new Thickness(0, 0, 20, 0);
-        ToolTip.SetTip(reset, "恢复全局启动参数的继承设置，并开启新实例版本隔离和启动前完整性校验。");
+        ToolTip.SetTip(reset, Tr("恢复全局启动参数的继承设置，并开启新实例版本隔离和启动前完整性校验。"));
         _actions.HorizontalAlignment = HorizontalAlignment.Right;
         _actions.Children.Add(reset); _actions.Children.Add(save);
         _status.Name = "GlobalSettingsStatus";
-        AutomationProperties.SetName(_retry, "重试全局设置读取");
+        AutomationProperties.SetName(_retry, Tr("重试全局设置读取"));
         _retry.Click += (_, _) => UiOperation.Start(_service.ReloadAsync, () => _disposed);
         var footer = new StackPanel { Spacing = 10, Margin = new Thickness(26, 14, 26, 18) };
         footer.Children.Add(_status); footer.Children.Add(_retry); footer.Children.Add(_actions);
@@ -140,7 +141,7 @@ internal sealed class GlobalGameSettingsEditor : UserControl, IDisposable
             await ApplyAsync(() => _service.UpdateGlobalSettingsAsync(settings, _versionIsolation.IsChecked == true, _verifyBeforeLaunch.IsChecked == true), error =>
             {
                 if (error is not null) Report(error, true);
-                else { LoadValues(); Report("已保存 · 下次启动游戏时生效", false); }
+                else { LoadValues(); Report(Tr("已保存 · 下次启动游戏时生效"), false); }
             });
         }
         catch (ArgumentException ex) { Report(ex.Message, true); }
@@ -185,7 +186,7 @@ internal sealed class GlobalGameSettingsEditor : UserControl, IDisposable
         _clearGame.IsChecked = _loaded.GameArguments == "";
         _dirty = false; _updating = false;
         RebalanceMemory();
-        Report("已载入 · 编辑后点击保存全局设置", false);
+        Report(Tr("已载入 · 编辑后点击保存全局设置"), false);
     }
 
     private void ServiceChanged(object? sender, EventArgs args)
@@ -208,22 +209,22 @@ internal sealed class GlobalGameSettingsEditor : UserControl, IDisposable
             _loadedUsername = catalog.OfflineUsername; _username.Text = _loadedUsername; _updating = updating;
         }
         _retry.IsVisible = _service.IsReadBlocked;
-        if (_service.IsReadBlocked) Report(_service.Error ?? "实例设置读取失败。原文件已保留。", true);
+        if (_service.IsReadBlocked) Report(_service.Error ?? Tr("实例设置读取失败。原文件已保留。"), true);
         else if (!_dirty && !_saving && (wasBlocked || _loaded != catalog.GlobalSettings ||
             _loadedIsolation != catalog.VersionIsolationEnabled || _loadedVerifyBeforeLaunch != catalog.VerifyGameFilesBeforeLaunch)) LoadValues();
     }
 
-    private void MarkDirty() { if (!_updating) { _dirty = true; Report("尚未保存 · 点击保存后应用于下次启动", false); } }
+    private void MarkDirty() { if (!_updating) { _dirty = true; Report(Tr("尚未保存 · 点击保存后应用于下次启动"), false); } }
     private void Report(string message, bool error) { _status.Text = message; _status.IsError = error; }
     private string? Optional(string key) => string.IsNullOrWhiteSpace(_fields[key].Text) ? null : _fields[key].Text!.Trim();
-    private int? Number(string key) => Optional(key) is not { } value ? null : int.TryParse(value, out var number) ? number : throw new ArgumentException("内存和窗口尺寸必须填写整数，或留空继承。");
+    private int? Number(string key) => Optional(key) is not { } value ? null : int.TryParse(value, out var number) ? number : throw new ArgumentException(Tr("内存和窗口尺寸必须填写整数，或留空继承。"));
     private Control Field(string key, string label, string placeholder)
     {
         var box = new TextBox { PlaceholderText = placeholder, MaxLength = 32768, HorizontalAlignment = HorizontalAlignment.Stretch };
         AutomationProperties.SetName(box, label);
         box.PropertyChanged += (_, args) => { if (args.Property == TextBox.TextProperty) MarkDirty(); };
         _fields.Add(key, box);
-        return PageStyles.Field(label.Replace("全局", ""), box);
+        return PageStyles.Field(label.Replace(Tr("全局"), "", StringComparison.Ordinal).TrimStart(), box);
     }
     /// <summary>
     /// A memory field: the number box stays for exact values and for inheritance (empty = inherit),
@@ -240,8 +241,8 @@ internal sealed class GlobalGameSettingsEditor : UserControl, IDisposable
             Minimum = 512, Maximum = 32768, Value = inherited, SmallChange = 512, LargeChange = 1024, TickFrequency = 512,
             IsSnapToTickEnabled = true, MinHeight = 30, Margin = new Thickness(0, 2, 0, 0),
         };
-        AutomationProperties.SetName(slider, label + "滑块");
-        AutomationProperties.SetHelpText(slider, "拖动调整，或在上方直接输入精确值；留空表示继承。");
+        AutomationProperties.SetName(slider, label + Tr("滑块"));
+        AutomationProperties.SetHelpText(slider, Tr("拖动调整，或在上方直接输入精确值；留空表示继承。"));
         var syncing = false;
         slider.PropertyChanged += (_, e) =>
         {

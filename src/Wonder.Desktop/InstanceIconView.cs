@@ -8,6 +8,7 @@ using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using Wonder.Core;
 using Wonder.Infrastructure;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Desktop;
 
@@ -80,6 +81,6 @@ internal sealed class InstanceIconView : Image
             }
             Source = bitmap;
         }
-        AutomationProperties.SetName(this, _preset is not null ? "实例预设图标" : _key + " 官方图标");
+        AutomationProperties.SetName(this, _preset is not null ? Tr("实例预设图标") : _key + Tr(" 官方图标"));
     }
 }

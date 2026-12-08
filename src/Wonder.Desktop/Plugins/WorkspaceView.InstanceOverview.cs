@@ -4,6 +4,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Wonder.Extensibility;
 using Wonder.Workspace;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Desktop;
 
@@ -18,7 +19,7 @@ public sealed partial class WorkspaceView
             .OrderByDescending(item => Snapshot.Areas[item.Id].Width).FirstOrDefault();
         if (area is null)
         {
-            area = Document.AddArea(); area.Title = "实例工作区";
+            area = Document.AddArea(); area.Title = Tr("实例工作区");
             Rebuild(); UpdateLayout();
         }
         var bounds = GetAreaBounds(area.Id);
@@ -78,7 +79,7 @@ public sealed partial class WorkspaceView
         target.ZIndex = _areas[targetArea.Id].Components.Values.Max(view => view.ZIndex) + 1;
         target.SetSelected(true);
         target.BringIntoView();
-        ObserveInteraction("instance.overview", "实例工作区", focusDefinitionId);
+        ObserveInteraction("instance.overview", Tr("实例工作区"), focusDefinitionId);
     }
 
     private (double X, double Y)? FindGuideEntryPosition(ComponentItem item, Area area, LayoutRect bounds,

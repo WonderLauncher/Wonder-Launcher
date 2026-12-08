@@ -2,6 +2,7 @@
 // Additional terms: see ADDITIONAL_TERMS.md in the repository root.
 
 using Wonder.Core;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Application;
 
@@ -23,7 +24,7 @@ public sealed partial class AccountService : ILaunchAccountProvider
     private AuthenticatedAccount? _pendingCredentialSave;
     public event EventHandler? Changed;
     public string? Error { get; private set; }
-    public string Status { get; private set; } = "正在读取账户库…";
+    public string Status { get; private set; } = Tr("正在读取账户库…");
     public bool IsReadBlocked => _readBlocked;
     public bool IsBusy { get { lock (_gate) return _operation is not null; } }
     public bool IsLoggingIn { get { lock (_gate) return _operation is not null && _operationIsLogin; } }
@@ -47,7 +48,7 @@ public sealed partial class AccountService : ILaunchAccountProvider
     {
         var operation = TryBeginLocal(allowBlocked: true);
         if (operation is null) return Task.CompletedTask;
-        Status = "正在读取账户库…";
+        Status = Tr("正在读取账户库…");
         Error = null;
         Notify();
         return Task.Run(() =>
@@ -61,17 +62,17 @@ public sealed partial class AccountService : ILaunchAccountProvider
                 {
                     _vault = vault;
                     _readBlocked = false;
-                    Status = vault.Accounts.Count == 0 ? "添加账户后即可选择启动身份。" : "账户库已读取。";
+                    Status = vault.Accounts.Count == 0 ? Tr("添加账户后即可选择启动身份。") : Tr("账户库已读取。");
                 }
             }
             catch (AccountAuthenticationException ex) when (_pendingCredentialSave is not null) { Error = ex.Message; }
             catch (AccountAuthenticationException ex) { LauncherDiagnostics.Warn("ReadAccounts", ex); _readBlocked = true; Error = ex.Message; }
-            catch (AccountLimitException ex) { LauncherDiagnostics.Warn("ReadAccounts", ex); _readBlocked = true; Error = ex.Message + "原账户库已保留，请修复后重新读取。"; }
+            catch (AccountLimitException ex) { LauncherDiagnostics.Warn("ReadAccounts", ex); _readBlocked = true; Error = ex.Message + Tr("原账户库已保留，请修复后重新读取。"); }
             catch (Exception ex)
             {
                 LauncherDiagnostics.Warn("ReadAccounts", ex);
                 _readBlocked = true;
-                Error = "账户库读取或解密失败，原文件已保留。请使用原系统用户，并检查系统凭据保护、桌面密钥环或 macOS 钥匙串，或修复文件后重新读取。";
+                Error = Tr("账户库读取或解密失败，原文件已保留。请使用原系统用户，并检查系统凭据保护、桌面密钥环或 macOS 钥匙串，或修复文件后重新读取。");
             }
             finally { End(operation); }
         });
@@ -93,7 +94,7 @@ public sealed partial class AccountService : ILaunchAccountProvider
 
     public Task SelectAsync(string id) => MutateAsync(vault =>
     {
-        if (!vault.Accounts.Any(x => x.Profile.Id == id)) throw new AccountAuthenticationException("账户不存在。");
+        if (!vault.Accounts.Any(x => x.Profile.Id == id)) throw new AccountAuthenticationException(Tr("账户不存在。"));
         vault.SelectedAccountId = id;
     });
 
@@ -101,7 +102,7 @@ public sealed partial class AccountService : ILaunchAccountProvider
     {
         if (!Path.IsPathFullyQualified(path) || !path.EndsWith(".jar", StringComparison.OrdinalIgnoreCase) ||
             sha256.Length != 64 || !sha256.All(char.IsAsciiHexDigit))
-            throw new AccountAuthenticationException("请选择可信来源的 authlib-injector JAR 文件。");
+            throw new AccountAuthenticationException(Tr("请选择可信来源的 authlib-injector JAR 文件。"));
         vault.AuthlibInjectorPath = path; vault.AuthlibInjectorSha256 = sha256.ToUpperInvariant();
     }).GetAwaiter().GetResult();
 
@@ -114,12 +115,12 @@ public sealed partial class AccountService : ILaunchAccountProvider
             lock (_gate)
             {
                 if (ct.IsCancellationRequested) return;
-                DevicePrompt = prompt; Status = "在微软官方页面输入设备码，确认应用名称为 Wonder Launcher。";
+                DevicePrompt = prompt; Status = Tr("在微软官方页面输入设备码，确认应用名称为 Wonder Launcher。");
             }
             Notify();
         }, ct).ConfigureAwait(false);
         if (account.Profile.Kind != AccountKind.Microsoft || account.Profile.ClientId != MicrosoftClientId || account.Profile.ServerUrl is not null)
-            throw new AccountAuthenticationException("微软登录返回的应用或账户类型不匹配。");
+            throw new AccountAuthenticationException(Tr("微软登录返回的应用或账户类型不匹配。"));
         if (expected is not null) VerifyIdentity(expected.Profile, account.Profile, allowNewMicrosoftApplication: true);
         SaveAccount(account, ct, select: expected is null);
     }, login: true);
@@ -129,11 +130,11 @@ public sealed partial class AccountService : ILaunchAccountProvider
         ClearPending();
         var expected = reauthenticateId is null ? null : GetAccount(reauthenticateId, AccountKind.Yggdrasil);
         if (expected is not null && NormalizeServer(serverUrl) != NormalizeServer(expected.Profile.ServerUrl!))
-            throw new AccountAuthenticationException("重新登录必须使用原账户的认证服务器。");
+            throw new AccountAuthenticationException(Tr("重新登录必须使用原账户的认证服务器。"));
         var login = await _yggdrasil.SignInAsync(serverUrl, username, password, ct).ConfigureAwait(false);
         ct.ThrowIfCancellationRequested();
         if (NormalizeServer(login.ServerUrl) != NormalizeServer(serverUrl))
-            throw new AccountAuthenticationException("认证服务器返回的地址不匹配。");
+            throw new AccountAuthenticationException(Tr("认证服务器返回的地址不匹配。"));
         if (login.Profiles.Count == 1)
         {
             var account = await _yggdrasil.SelectProfileAsync(login, login.Profiles[0].Id, ct).ConfigureAwait(false);
@@ -146,7 +147,7 @@ public sealed partial class AccountService : ILaunchAccountProvider
             lock (_gate)
             {
                 ct.ThrowIfCancellationRequested(); _pendingLogin = login; _pendingReauthenticateId = reauthenticateId;
-                Status = "请选择此第三方账户的游戏角色。";
+                Status = Tr("请选择此第三方账户的游戏角色。");
             }
         }
     }, login: true);
@@ -156,11 +157,11 @@ public sealed partial class AccountService : ILaunchAccountProvider
         ThirdPartyLogin login; AuthenticatedAccount? expected;
         lock (_gate)
         {
-            login = _pendingLogin ?? throw new AccountAuthenticationException("请先登录第三方账户。");
+            login = _pendingLogin ?? throw new AccountAuthenticationException(Tr("请先登录第三方账户。"));
             expected = _pendingReauthenticateId is null ? null : GetAccount(_pendingReauthenticateId, AccountKind.Yggdrasil);
         }
         if (expected is not null && !string.Equals(expected.Profile.Uuid, profileId, StringComparison.OrdinalIgnoreCase))
-            throw new AccountAuthenticationException("请选择正在重新登录的原游戏角色。");
+            throw new AccountAuthenticationException(Tr("请选择正在重新登录的原游戏角色。"));
         var account = await _yggdrasil.SelectProfileAsync(login, profileId, ct).ConfigureAwait(false);
         VerifyThirdPartyLogin(login, account);
         if (expected is not null) VerifyIdentity(expected.Profile, account.Profile);
@@ -173,18 +174,18 @@ public sealed partial class AccountService : ILaunchAccountProvider
         AccountVault next;
         lock (_gate)
         {
-            account = _vault.Accounts.FirstOrDefault(x => x.Profile.Id == id) ?? throw new AccountAuthenticationException("账户不存在。");
+            account = _vault.Accounts.FirstOrDefault(x => x.Profile.Id == id) ?? throw new AccountAuthenticationException(Tr("账户不存在。"));
             next = Copy(_vault); next.Accounts.RemoveAll(x => x.Profile.Id == id);
             if (next.SelectedAccountId == id) next.SelectedAccountId = next.Accounts.FirstOrDefault()?.Profile.Id;
         }
-        Persist(next); Status = "账户和本机保存的凭据已移除。";
+        Persist(next); Status = Tr("账户和本机保存的凭据已移除。");
         if (account.Profile.Kind == AccountKind.Yggdrasil)
         {
             try { await _yggdrasil.InvalidateAsync(account.Profile, account.Credentials, ct).ConfigureAwait(false); }
             catch (Exception ex)
             {
                 if (ex is not OperationCanceledException) LauncherDiagnostics.Warn("InvalidateAccountSession", ex);
-                Status = "本机账户已移除；服务器会话注销未确认，可在第三方网站撤销会话。";
+                Status = Tr("本机账户已移除；服务器会话注销未确认，可在第三方网站撤销会话。");
             }
         }
     }, finishLocalChange: true);
@@ -208,15 +209,15 @@ public sealed partial class AccountService : ILaunchAccountProvider
         ct.ThrowIfCancellationRequested();
         AuthenticatedAccount current;
         lock (_gate) current = _vault.Accounts.FirstOrDefault(x => x.Profile.Id == _vault.SelectedAccountId)
-            ?? throw new AccountAuthenticationException("请先在账户管理中添加并选择账户。");
+            ?? throw new AccountAuthenticationException(Tr("请先在账户管理中添加并选择账户。"));
         if (current.Profile.Kind != AccountKind.Offline)
         {
-            Status = "正在验证所选账户…"; Notify();
+            Status = Tr("正在验证所选账户…"); Notify();
             current = await RefreshAccount(current, ct).ConfigureAwait(false);
         }
         if (current.Profile.Kind == AccountKind.Yggdrasil && _adapter is not null)
         {
-            Status = "正在准备第三方认证适配器…"; Notify();
+            Status = Tr("正在准备第三方认证适配器…"); Notify();
             var adapter = await _adapter.EnsureAsync(ct).ConfigureAwait(false);
             ct.ThrowIfCancellationRequested();
             AccountVault next;
@@ -227,7 +228,7 @@ public sealed partial class AccountService : ILaunchAccountProvider
         ct.ThrowIfCancellationRequested();
         var p = current.Profile; var c = current.Credentials;
         if (p.Kind != AccountKind.Offline && (string.IsNullOrEmpty(c.AccessToken) || c.ExpiresAt <= DateTimeOffset.UtcNow))
-            throw new AccountAuthenticationException("账户会话已过期，请重新登录。");
+            throw new AccountAuthenticationException(Tr("账户会话已过期，请重新登录。"));
         lock (_gate) return new(p.Kind, p.Username, p.Uuid, p.Kind == AccountKind.Offline ? "0" : c.AccessToken,
             p.ClientId ?? "", c.Xuid, p.ServerUrl,
             p.Kind == AccountKind.Yggdrasil ? _vault.AuthlibInjectorPath : null,
@@ -270,7 +271,7 @@ public sealed partial class AccountService : ILaunchAccountProvider
                 await action(operation.Token).ConfigureAwait(false);
             }).ConfigureAwait(false);
         }
-        catch (OperationCanceledException) { Status = "操作已取消。"; }
+        catch (OperationCanceledException) { Status = Tr("操作已取消。"); }
         catch (Exception ex) { Error = SafeError(ex); }
         finally { End(operation); }
     }
@@ -278,8 +279,8 @@ public sealed partial class AccountService : ILaunchAccountProvider
     {
         lock (_gate)
         {
-            if (IsReadBlocked) throw new AccountAuthenticationException("账户库不可读取，已阻止修改与启动。");
-            if (_operation is not null) throw new AccountAuthenticationException("账户操作正在进行，请稍后重试。");
+            if (IsReadBlocked) throw new AccountAuthenticationException(Tr("账户库不可读取，已阻止修改与启动。"));
+            if (_operation is not null) throw new AccountAuthenticationException(Tr("账户操作正在进行，请稍后重试。"));
             Error = null; _operationIsLogin = login;
             _operationCompleted = new(TaskCreationOptions.RunContinuationsAsynchronously);
             return _operation = CancellationTokenSource.CreateLinkedTokenSource(ct);
@@ -339,13 +340,13 @@ public sealed partial class AccountService : ILaunchAccountProvider
         ImportAccountServers(next);
         ct.ThrowIfCancellationRequested();
         Persist(next, preserveCredentialsOnFailure ? account : null);
-        Status = (select ? "已选择 " : "已更新 ") + account.Profile.Username + " · " + KindLabel(account.Profile.Kind);
+        Status = (select ? Tr("已选择 ") : Tr("已更新 ")) + account.Profile.Username + " · " + KindLabel(account.Profile.Kind);
     }
     private Task MutateAsync(Action<AccountVault> change, Action? afterSave = null)
     {
         var operation = TryBeginLocal();
         if (operation is null) return Task.CompletedTask;
-        Status = "正在保存账户库…";
+        Status = Tr("正在保存账户库…");
         Error = null;
         Notify();
         return Task.Run(() =>
@@ -356,9 +357,9 @@ public sealed partial class AccountService : ILaunchAccountProvider
                 AccountVault next;
                 lock (_gate) { next = Copy(_vault); change(next); }
                 Persist(next);
-                lock (_gate) { afterSave?.Invoke(); Status = "账户设置已保存。"; }
+                lock (_gate) { afterSave?.Invoke(); Status = Tr("账户设置已保存。"); }
             }
-            catch (OperationCanceledException) { Status = "操作已取消。"; }
+            catch (OperationCanceledException) { Status = Tr("操作已取消。"); }
             catch (Exception ex) { Error = SafeError(ex); }
             finally { End(operation); }
         });
@@ -377,7 +378,7 @@ public sealed partial class AccountService : ILaunchAccountProvider
             LauncherDiagnostics.Warn("SaveAccounts", ex);
             if (rotatedAccount is null) throw;
             _pendingCredentialSave = rotatedAccount;
-            throw new AccountAuthenticationException("新账户凭据已在服务器生效，但本机保存失败。请不要退出启动器，修复数据目录权限或磁盘空间后刷新账户或重试启动；将先重试保存。若已退出，请重新登录。");
+            throw new AccountAuthenticationException(Tr("新账户凭据已在服务器生效，但本机保存失败。请不要退出启动器，修复数据目录权限或磁盘空间后刷新账户或重试启动；将先重试保存。若已退出，请重新登录。"));
         }
         // The reserved operation serializes persistence. UI readers keep the last committed snapshot.
         lock (_gate)
@@ -387,8 +388,8 @@ public sealed partial class AccountService : ILaunchAccountProvider
         }
     }
     private static string SafeError(Exception ex) => ex is AccountAuthenticationException or AccountLimitException ? ex.Message :
-        ex is ArgumentException ? "输入无效，请检查用户名或服务器地址。" :
-        "账户操作未完成，请检查网络、数据目录权限或重新登录。如已提交外观修改，请刷新账户核对。";
+        ex is ArgumentException ? Tr("输入无效，请检查用户名或服务器地址。") :
+        Tr("账户操作未完成，请检查网络、数据目录权限或重新登录。如已提交外观修改，请刷新账户核对。");
     private static AccountVault Copy(AccountVault value) => new()
     {
         Version = value.Version, Accounts = value.Accounts.Select(x => new AuthenticatedAccount(x.Profile with
@@ -427,7 +428,7 @@ public sealed partial class AccountService : ILaunchAccountProvider
         }
         if (value.SelectedAccountId is not null && !ids.Contains(value.SelectedAccountId)) throw new InvalidDataException();
     }
-    public static string KindLabel(AccountKind kind) => kind switch { AccountKind.Microsoft => "微软正版", AccountKind.Yggdrasil => "第三方", _ => "离线" };
+    public static string KindLabel(AccountKind kind) => kind switch { AccountKind.Microsoft => Tr("微软正版"), AccountKind.Yggdrasil => Tr("第三方"), _ => Tr("离线") };
     public static string OfflineUuid(string username) => OfflineIdentity.CreateUuid(username);
     private void Notify()
     {

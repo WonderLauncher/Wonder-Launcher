@@ -10,6 +10,7 @@ using Avalonia.VisualTree;
 using Wonder.Application;
 using Wonder.Core;
 using Wonder.UI.Avalonia;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Desktop.Components;
 
@@ -60,15 +61,15 @@ internal sealed class InstanceCornerPanel : EditablePanel, IDisposable
         _quick.Selected += id => context.Invoke("select", id);
 
         _manage.Content = _manageLabel;
-        AutomationProperties.SetName(_manage, "打开实例管理");
-        ToolTip.SetTip(_manage, "打开实例管理窗口：登记目录、编辑启动设置与资源");
+        AutomationProperties.SetName(_manage, Tr("打开实例管理"));
+        ToolTip.SetTip(_manage, Tr("打开实例管理窗口：登记目录、编辑启动设置与资源"));
         _manage.Click += (_, _) => context.Invoke("manage");
         AddPart("manage", _manage);
 
         _actions.HorizontalContentAlignment = HorizontalAlignment.Center;
         _actions.Content = PanelGlyphs.More(14);
-        AutomationProperties.SetName(_actions, "实例操作");
-        ToolTip.SetTip(_actions, "启动设置、资源管理、检查修复与游戏目录");
+        AutomationProperties.SetName(_actions, Tr("实例操作"));
+        ToolTip.SetTip(_actions, Tr("启动设置、资源管理、检查修复与游戏目录"));
         _actions.Click += (_, _) => OpenActions();
         AddPart("actions", _actions);
 
@@ -92,7 +93,7 @@ internal sealed class InstanceCornerPanel : EditablePanel, IDisposable
         var catalog = _service.Catalog;
         var directory = _service.SelectedGameDirectory;
         var available = catalog.Instances.Where(item => WonderPath.Comparer.Equals(item.GameDirectoryGroup, directory)).ToArray();
-        var placeholder = directory is null ? "尚未选择游戏目录" : available.Length == 0 ? "此目录没有实例" : "选择此目录中的实例";
+        var placeholder = directory is null ? Tr("尚未选择游戏目录") : available.Length == 0 ? Tr("此目录没有实例") : Tr("选择此目录中的实例");
         _quick.Update(available, catalog.SelectedInstanceId, placeholder,
             !_context.IsPreview && !_service.IsBusy && !_service.IsReadBlocked);
         _manage.IsEnabled = !_context.IsPreview;
@@ -126,14 +127,14 @@ internal sealed class InstanceCornerPanel : EditablePanel, IDisposable
             item.Click += (_, _) => run();
             return item;
         }
-        flyout.Items.Add(Item("启动设置", "编辑所选实例的启动设置", canEdit, () => OpenDetails(InstanceDetailPage.LaunchSettings)));
-        flyout.Items.Add(Item("资源管理", "管理所选实例的资源", canEdit, () => OpenDetails(InstanceDetailPage.Resources)));
-        flyout.Items.Add(Item("检查并修复", "检查并修复所选实例", canEdit && _service.CanRepair, OpenRepair));
+        flyout.Items.Add(Item(Tr("启动设置"), Tr("编辑所选实例的启动设置"), canEdit, () => OpenDetails(InstanceDetailPage.LaunchSettings)));
+        flyout.Items.Add(Item(Tr("资源管理"), Tr("管理所选实例的资源"), canEdit, () => OpenDetails(InstanceDetailPage.Resources)));
+        flyout.Items.Add(Item(Tr("检查并修复"), Tr("检查并修复所选实例"), canEdit && _service.CanRepair, OpenRepair));
         flyout.Items.Add(new Separator());
-        flyout.Items.Add(Item("重新扫描", "重新扫描当前游戏目录", CanManageSelection && directory is not null,
+        flyout.Items.Add(Item(Tr("重新扫描"), Tr("重新扫描当前游戏目录"), CanManageSelection && directory is not null,
             () => _context.Invoke("rescan-directory")));
-        var directoryMenu = new MenuItem { Header = "切换游戏目录", IsEnabled = directories.Count > 0 };
-        AutomationProperties.SetName(directoryMenu, "切换游戏目录");
+        var directoryMenu = new MenuItem { Header = Tr("切换游戏目录"), IsEnabled = directories.Count > 0 };
+        AutomationProperties.SetName(directoryMenu, Tr("切换游戏目录"));
         foreach (var path in directories)
         {
             var name = Path.GetFileName(path.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
@@ -185,7 +186,7 @@ internal sealed class InstanceCornerPanel : EditablePanel, IDisposable
         // In the compact row the management button becomes a square: a glyph that keeps its accessible name.
         Control manageContent = _plan.Compact ? _manageGlyph : _manageLabel;
         if (!ReferenceEquals(_manage.Content, manageContent)) _manage.Content = manageContent;
-        _manageLabel.Text = "管理实例";
+        _manageLabel.Text = Tr("管理实例");
         _manageLabel.FontSize = Math.Clamp(_plan.Manage.Height * .27, 10, 15);
         _manageGlyph.Width = _manageGlyph.Height = Math.Clamp(_plan.Manage.Height * .5, 10, 18);
         ArrangeEditor(finalSize);

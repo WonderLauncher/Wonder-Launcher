@@ -3,6 +3,15 @@ import * as THREE from './three.module.min.js';
 
 const $ = id => document.getElementById(id);
 const canvas = $('stage'), roomName = $('room'), hint = $('hint'), nav = $('nav'), inspection = $('inspection');
+const labels = globalThis.wonderStrings;
+document.documentElement.lang = labels.language;
+document.title = labels.title;
+roomName.textContent = labels.workbench;
+$('mapButton').textContent = labels.map;
+$('pointButton').textContent = labels.viewpoints;
+canvas.setAttribute('aria-label', labels.space);
+canvas.title = labels.controls;
+nav.setAttribute('aria-label', labels.actions);
 const host = globalThis.chrome?.webview;
 const send = (type, fields) => host?.postMessage({ type, ...fields });
 const keys = new Set();
@@ -208,7 +217,7 @@ function look(from, at) {
 function cross(door) {
     if (!space.movementEnabled) return;
     if (door.window || door.lockedReason || !map.has(door.roomId)) {
-        hint.textContent = door.lockedReason || '观察窗不能通行。'; return;
+        hint.textContent = door.lockedReason || labels.window; return;
     }
     if (!sameBank(door.center)) return;
     visit(map.get(door.roomId),door.center);
@@ -265,7 +274,7 @@ function refreshNav() {
         nav.append(prior);
         for (const door of room.portals.filter(door=>sameBank(door.center))) button(door.name,()=>cross(door)).title = door.lockedReason ?? '';
     } else {
-        if (sameBank(room.start)) button('入口',()=>{ look(room.start,room.lookAt); request(); });
+        if (sameBank(room.start)) button(labels.entry,()=>{ look(room.start,room.lookAt); request(); });
         for (const item of room.objects.filter(item=>sameBank(item.center) && (item.detail || item.actions?.length))) button(item.name,()=>{
             const candidates = [-1.35,1.35].map(offset=>point(item.center.east,item.center.north+offset));
             const position = candidates.find(p=>p.north > room.min.north+.4 && p.north < room.max.north-.4 && sameBank(p) && !blocked(p));
@@ -288,7 +297,7 @@ function show(item, restoring = false) {
         action.dataset.action = id;
         if (focusedAction === id) focus = action;
     }
-    const close = button('收起',()=>{ closeInspection(); canvas.focus(); },inspection);
+    const close = button(labels.close,()=>{ closeInspection(); canvas.focus(); },inspection);
     if (restore) (focus ?? close).focus();
 }
 function orient() {
@@ -367,5 +376,5 @@ try {
     if (!host) window.addEventListener('wonder-stage',event=>setSpace(event.detail));
     send('ready'); request();
 } catch {
-    send('unavailable'); hint.textContent = '三维场地暂不可用。';
+    send('unavailable'); hint.textContent = labels.unavailable;
 }

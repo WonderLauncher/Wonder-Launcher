@@ -3,6 +3,7 @@
 using System.Text.Json;
 using Wonder.Core;
 using static Wonder.Infrastructure.LocalFiles;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Infrastructure;
 
@@ -31,7 +32,7 @@ public sealed partial class InstanceFileOperations
             if (!File.Exists(path)) return;
             CheckBackupPath(relative);
             if (!result.TryAdd(relative, path) && !WonderPath.Comparer.Equals(result[relative], path))
-                throw new IOException("备份中文件路径冲突：" + relative);
+                throw new IOException(Tr("备份中文件路径冲突：") + relative);
         }
         void Tree(string path, string relative)
         {
@@ -123,11 +124,11 @@ public sealed partial class InstanceFileOperations
             var (path, id) = LocalGameLauncher.ResolveAssetIndex(Path.Combine(instance.AssetsDirectory, "indexes"), assets);
             Add(path, "assets/indexes/" + id + ".json");
             var objects = Json(path).Get("objects");
-            if (objects.ValueKind != JsonValueKind.Object) throw new InvalidDataException("资源索引缺少 objects：" + path);
+            if (objects.ValueKind != JsonValueKind.Object) throw new InvalidDataException(Tr("资源索引缺少 objects：") + path);
             foreach (var entry in objects.EnumerateObject())
             {
                 var hash = entry.Value.Get("hash").Text();
-                if (hash is not { Length: 40 } || !hash.All(char.IsAsciiHexDigit)) throw new InvalidDataException("资源索引中的散列无效：" + path);
+                if (hash is not { Length: 40 } || !hash.All(char.IsAsciiHexDigit)) throw new InvalidDataException(Tr("资源索引中的散列无效：") + path);
                 var relative = $"objects/{hash[..2]}/{hash}";
                 Add(Under(instance.AssetsDirectory, relative), "assets/" + relative);
             }

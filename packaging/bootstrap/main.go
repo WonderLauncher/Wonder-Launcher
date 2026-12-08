@@ -31,6 +31,7 @@ func run() error {
 		return err
 	}
 	portable := filepath.Dir(entry)
+	loadLanguage(portable)
 	cache, err := os.UserCacheDir()
 	if err != nil {
 		return err
@@ -43,7 +44,7 @@ func run() error {
 	}
 	app, err := cachedApplication(filepath.Join(cache, "Wonder", "bootstrap"), status)
 	if err != nil {
-		return fmt.Errorf("准备 Wonder 应用失败：%w", err)
+		return fmt.Errorf(tr("准备 Wonder 应用失败：%w", "Could not prepare Wonder: %w"), err)
 	}
 	if len(os.Args) == 2 && os.Args[1] == "--show-licenses" {
 		ui.close()
@@ -55,7 +56,7 @@ func run() error {
 	}
 	root, err := resolveRuntime(runtimeCandidates(), install, status)
 	if err != nil {
-		return fmt.Errorf("准备 .NET 运行库失败：%w", err)
+		return fmt.Errorf(tr("准备 .NET 运行库失败：%w", "Could not prepare the .NET runtime: %w"), err)
 	}
 	ui.close()
 	cmd := exec.Command(app, os.Args[1:]...)

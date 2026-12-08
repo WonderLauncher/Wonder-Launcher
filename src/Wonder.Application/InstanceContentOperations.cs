@@ -2,6 +2,7 @@
 // Additional terms: see ADDITIONAL_TERMS.md in the repository root.
 
 using Wonder.Core;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Application;
 
@@ -57,13 +58,13 @@ public sealed partial class InstanceService
     });
 
     private IInstanceContentFiles ContentFiles() => _files as IInstanceContentFiles ??
-        throw new InvalidOperationException("当前环境未提供实例资源管理服务。");
+        throw new InvalidOperationException(Tr("当前环境未提供实例资源管理服务。"));
 
     private string ContentDirectory(string id)
     {
         lock (_gate)
         {
-            if (_loadFailed) throw new InvalidOperationException("实例索引读取失败，请修复后重新读取。");
+            if (_loadFailed) throw new InvalidOperationException(Tr("实例索引读取失败，请修复后重新读取。"));
             return ResolveContentDirectory(_catalog, id);
         }
     }
@@ -72,7 +73,7 @@ public sealed partial class InstanceService
     {
         var instance = Require(catalog, id);
         if (instance.NativeConfigurationDiagnostic is not null)
-            throw new InvalidOperationException("Wonder 实例配置不可用，请修复后重新读取。");
+            throw new InvalidOperationException(Tr("Wonder 实例配置不可用，请修复后重新读取。"));
         return instance.ResolveSettings(catalog.GlobalSettings).GameDirectory ?? instance.DefaultGameDirectory;
     }
 
@@ -80,6 +81,6 @@ public sealed partial class InstanceService
     {
         var dataDirectory = Path.GetDirectoryName(Full(_cacheDirectory))!;
         if (Within(path, dataDirectory) || Within(dataDirectory, path) || Within(AppContext.BaseDirectory, path))
-            throw new InvalidOperationException("不能修改 Wonder 程序或数据目录。");
+            throw new InvalidOperationException(Tr("不能修改 Wonder 程序或数据目录。"));
     }
 }

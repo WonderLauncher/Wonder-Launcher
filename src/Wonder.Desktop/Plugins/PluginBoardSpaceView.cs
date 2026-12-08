@@ -11,6 +11,7 @@ using Avalonia.Media;
 using Avalonia.Platform;
 using Microsoft.Web.WebView2.Core;
 using Wonder.Extensibility.Contracts;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Desktop.Components;
 
@@ -23,8 +24,8 @@ internal sealed class PluginBoardViewportState
 
 internal sealed class PluginBoardSpaceView : Grid, IDisposable
 {
-    private readonly Button _paper = new() { Content = "回台面", Margin = new(12, 3) };
-    private readonly TextBlock _status = new() { Text = "正在展开场地…", TextWrapping = TextWrapping.Wrap, Margin = new(12) };
+    private readonly Button _paper = new() { Content = Tr("回台面"), Margin = new(12, 3) };
+    private readonly TextBlock _status = new() { Text = Tr("正在展开场地…"), TextWrapping = TextWrapping.Wrap, Margin = new(12) };
     private readonly Viewport _viewport;
 
     internal static bool Available => OperatingSystem.IsWindows();
@@ -97,7 +98,7 @@ internal sealed class PluginBoardSpaceView : Grid, IDisposable
             var child = base.CreateNativeControlCore(parent);
             _window = child.Handle;
             if (!_disposed && child.HandleDescriptor == "HWND") _ = StartAsync(child.Handle, ++_generation);
-            else status("此环境无法打开三维场地。当前进度可以在台面继续。");
+            else status(Tr("此环境无法打开三维场地。当前进度可以在台面继续。"));
             return child;
         }
 
@@ -148,6 +149,23 @@ internal sealed class PluginBoardSpaceView : Grid, IDisposable
                 web.WebMessageReceived += OnMessage;
                 web.NavigationCompleted += (_, args) => { if (!args.IsSuccess) Fail(); };
                 web.ProcessFailed += (_, _) => Fail();
+                var labels = JsonSerializer.Serialize(new
+                {
+                    language = Wonder.Core.LauncherText.Culture.Name,
+                    title = Tr("Wonder · 插件工作台"),
+                    workbench = Tr("工作台"),
+                    map = Tr("地图"),
+                    viewpoints = Tr("定点视角"),
+                    space = Tr("三维工作台"),
+                    controls = Tr("WASD 移动，方向键转向，拖动改变朝向"),
+                    actions = Tr("场地操作"),
+                    window = Tr("观察窗不能通行。"),
+                    entry = Tr("入口"),
+                    close = Tr("收起"),
+                    unavailable = Tr("三维场地暂不可用。"),
+                }, Json);
+                await web.AddScriptToExecuteOnDocumentCreatedAsync($"globalThis.wonderStrings = {labels};");
+                if (_disposed || generation != _generation) return;
                 UpdateBounds();
                 web.Navigate(Origin + "index.html");
             }
@@ -162,7 +180,7 @@ internal sealed class PluginBoardSpaceView : Grid, IDisposable
         private void Fail()
         {
             Stop();
-            status("三维场地暂不可用。当前进度可以在台面继续。");
+            status(Tr("三维场地暂不可用。当前进度可以在台面继续。"));
         }
 
         private void OnMessage(object? sender, CoreWebView2WebMessageReceivedEventArgs args)

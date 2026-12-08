@@ -8,6 +8,7 @@ using Avalonia.Layout;
 using Avalonia.VisualTree;
 using Wonder.Desktop.Components;
 using Wonder.Workspace;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Desktop;
 
@@ -76,19 +77,19 @@ public sealed partial class WorkspaceView
             Minimum = 0, Maximum = 100, Value = item.OpacityPercent ?? 100,
             TickFrequency = 1, SmallChange = 1, LargeChange = 10, IsSnapToTickEnabled = true, MinHeight = 30
         };
-        AutomationProperties.SetName(slider, "组件背景不透明度");
+        AutomationProperties.SetName(slider, Tr("组件背景不透明度"));
         var label = PageStyles.Label($"{slider.Value:0}%");
         slider.ValueChanged += (_, _) => label.Text = $"{slider.Value:0}%";
         var dialog = new Window
         {
-            Title = "组件背景不透明度", Width = 420, SizeToContent = SizeToContent.Height, CanResize = false,
+            Title = Tr("组件背景不透明度"), Width = 420, SizeToContent = SizeToContent.Height, CanResize = false,
             ShowInTaskbar = false, WindowStartupLocation = WindowStartupLocation.CenterOwner, FontFamily = owner.FontFamily
         };
         PageStyles.ApplyWindowTheme(dialog);
         WonderMark.ApplyIcon(dialog);
-        var cancel = new Button { Content = "取消", IsCancel = true };
+        var cancel = new Button { Content = Tr("取消"), IsCancel = true };
         cancel.Click += (_, _) => dialog.Close();
-        var apply = new Button { Content = "应用", IsDefault = true };
+        var apply = new Button { Content = Tr("应用"), IsDefault = true };
         apply.Click += (_, _) => dialog.Close((int)Math.Round(slider.Value));
         dialog.Content = new StackPanel
         {
@@ -96,7 +97,7 @@ public sealed partial class WorkspaceView
             Children =
             {
                 PageStyles.SectionTitle(Components.GetDefinition(item).Title), label, slider,
-                PageStyles.Hint("只调整这一处快捷方式的背景，文字、图形和边框保持清晰。"),
+                PageStyles.Hint(Tr("只调整这一处快捷方式的背景，文字、图形和边框保持清晰。")),
                 new StackPanel
                 {
                     Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right,

@@ -2,6 +2,7 @@
 // Additional terms: see ADDITIONAL_TERMS.md in the repository root.
 
 using Wonder.Core;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Infrastructure;
 
@@ -26,10 +27,10 @@ internal static class JavaRuntimeDiscovery
         if (match is not null) return match;
 
         var expected = string.Join(" / ", majors.Select(major => $"Java {major}"));
-        var found = detected.Count == 0 ? "" : $"（已检测到 {string.Join("、", detected.Order().Select(major => $"Java {major}"))}）";
+        var found = detected.Count == 0 ? "" : TrFormat($"（已检测到 {string.Join(Tr("、"), detected.Order().Select(major => $"Java {major}"))}）");
         throw new InvalidDataException(majors.Count == 0
-            ? "未找到可用 Java。请安装 Java，或在实例设置中指定可执行文件。" + (probeError is null ? "" : "\n" + probeError.Message)
-            : $"未找到此实例匹配的 {expected}{found}。请安装所需版本，或在实例设置中指定可执行文件。");
+            ? Tr("未找到可用 Java。请安装 Java，或在实例设置中指定可执行文件。") + (probeError is null ? "" : "\n" + probeError.Message)
+            : TrFormat($"未找到此实例匹配的 {expected}{found}。请安装所需版本，或在实例设置中指定可执行文件。"));
     }
 
     private static IEnumerable<string> Candidates(GameInstance instance)

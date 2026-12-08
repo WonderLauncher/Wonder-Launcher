@@ -4,6 +4,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Wonder.Workspace;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Desktop;
 
@@ -38,11 +39,11 @@ public sealed partial class WorkspaceView
 
     private static string PlacementText(AreaPlacement? placement) => placement switch
     {
-        AreaPlacement.Left => "放在左侧",
-        AreaPlacement.Right => "放在右侧",
-        AreaPlacement.Top => "放在上方",
-        AreaPlacement.Bottom => "放在下方",
-        _ => "交换功能区"
+        AreaPlacement.Left => Tr("放在左侧"),
+        AreaPlacement.Right => Tr("放在右侧"),
+        AreaPlacement.Top => Tr("放在上方"),
+        AreaPlacement.Bottom => Tr("放在下方"),
+        _ => Tr("交换功能区")
     };
 
     private void UpdateAreaDrop(Gesture gesture)
@@ -51,8 +52,8 @@ public sealed partial class WorkspaceView
         if (targetId == gesture.AreaId || !new Rect(Bounds.Size).Contains(gesture.Last)) targetId = null;
         gesture.TargetAreaId = targetId;
         gesture.Placement = targetId is null ? null : PlacementAt(ToRect(GetAreaBounds(targetId)), gesture.Last);
-        _dragText.Text = targetId is null ? "拖到目标边缘摆放，中央交换 · Esc 取消"
-            : "松开" + PlacementText(gesture.Placement) + " · Esc 取消";
+        _dragText.Text = targetId is null ? Tr("拖到目标边缘摆放，中央交换 · Esc 取消")
+            : Tr("松开") + PlacementText(gesture.Placement) + Tr(" · Esc 取消");
     }
 
     private void UpdateAreaPlacementPreview()
@@ -79,7 +80,7 @@ public sealed partial class WorkspaceView
             if (!layout.MoveArea(sourceId, id, placement))
             {
                 _areaPlacementPreview.IsVisible = false;
-                _dragText.Text = "当前布局无法继续拆分 · Esc 取消";
+                _dragText.Text = Tr("当前布局无法继续拆分 · Esc 取消");
                 return;
             }
             preview = ToRect(WorkspaceLayout.Measure(layout, size.Width, size.Height,

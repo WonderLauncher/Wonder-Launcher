@@ -13,7 +13,7 @@ import (
 
 func archivePath(root, name string) (string, error) {
 	if strings.ContainsAny(name, "\\:\x00") || !filepath.IsLocal(filepath.FromSlash(name)) {
-		return "", fmt.Errorf("归档路径无效：%s", name)
+		return "", fmt.Errorf(tr("归档路径无效：%s", "Invalid archive path: %s"), name)
 	}
 	return filepath.Join(root, filepath.FromSlash(name)), nil
 }
@@ -47,7 +47,7 @@ func unpackZip(archive *zip.Reader, root string) error {
 			continue
 		}
 		if !entry.Mode().IsRegular() {
-			return fmt.Errorf("归档文件类型不受支持：%s", entry.Name)
+			return fmt.Errorf(tr("归档文件类型不受支持：%s", "Unsupported archive file type: %s"), entry.Name)
 		}
 		reader, err := entry.Open()
 		if err != nil {

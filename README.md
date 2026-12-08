@@ -1,10 +1,12 @@
 # 奇想启动器 · Wonder Launcher
 
+**简体中文** · [English](README.en.md)
+
 Wonder 是一款面向 Minecraft Java 版的独立桌面启动器。你可以把常用实例、启动按钮、日志和便笺摆在同一个工作区，也可以单独打开组件库，临时使用其中的工具。
 
 右键桌面组件，选择「快捷方式形态」即可调整这一处入口。所有内置组件都可缩成图标或横条，便笺、实例管理、启动游戏、启动日志和下载可铺满功能区；折成侧栏时，每个组件显示带状态的紧凑入口。内置卡片使用统一尺寸。实例面板右下的快速实例选择器和管理按钮与同档卡片等宽，便于上下对齐。左上角菜单可切换目录、重新扫描，也可直接打开所选实例的启动设置或资源管理窗口。账户图标和下载图标一样大，点头像即可切换账户。面板可以各自设置一张本机背景图。组件库会标明每个应用在桌面上的快捷方式数量。搜索时，仍在结果中的便笺会保留编辑选区。同区多个面板会平铺，空间不足时通过区标题上的页码切换。小面板会优先保留便笺编辑区，或保留打开完整启动状态和下载中心的按钮。[组件形态与共享状态](Guides/16-component-system.md)
 
-当前版本为 **0.9.2 开发预览**。新增启动器内的更新检查和反馈，标准轻量版可开启自动更新。首次使用会打开内置「默认主页」。[下载及完整发行说明](https://github.com/WonderLauncher/Wonder-Launcher/releases/tag/v0.9.2) · [第一次启动游戏](Wonder.md) · [按主题查找帮助](Guides/README.md)
+当前版本为 **0.9.3 开发预览**。新增中英文界面与首次启动的系统主题识别，优化下载与启动卡片的文字排版。[下载及完整发行说明](https://github.com/WonderLauncher/Wonder-Launcher/releases/tag/v0.9.3) · [第一次启动游戏](Wonder.md) · [按主题查找帮助](Guides/README.md)
 
 可从「设置 → 启动器设置」发送意见或管理可选遥测。[反馈与遥测](PRIVACY.md#反馈与遥测)
 
@@ -12,8 +14,8 @@ Wonder 是一款面向 Minecraft Java 版的独立桌面启动器。你可以把
 
 | 使用环境 | 便携版（自带 .NET） | 轻量版（按需下载 .NET） |
 | --- | --- | --- |
-| Windows x64 | 双击 `Wonder-0.9.2-win-x64.exe` | 双击 `Wonder-0.9.2-win-x64-lightweight.exe` |
-| Linux x64 | 为 `Wonder-0.9.2-linux-x64` 添加执行权限后运行 | 为 `Wonder-0.9.2-linux-x64-lightweight` 添加执行权限后运行 |
+| Windows x64 | 双击 `Wonder-0.9.3-win-x64.exe` | 双击 `Wonder-0.9.3-win-x64-lightweight.exe` |
+| Linux x64 | 为 `Wonder-0.9.3-linux-x64` 添加执行权限后运行 | 为 `Wonder-0.9.3-linux-x64-lightweight` 添加执行权限后运行 |
 | macOS Intel / Apple Silicon | 从源码构建对应架构的 `.app`，在 Mac 上完成本地签名后试用 | — |
 
 便携版在打包时封入 .NET，适合首次离线使用。标准轻量版先查找兼容的 .NET 10 x64，缺少时从微软下载，校验 SHA-512 后安装到当前用户目录，再打开 Wonder。Linux 需要图形桌面，保存账户还需要已解锁的系统密钥环。[原生发行说明](Guides/32-native-cross-platform.md) · [Linux 帮助](Guides/31-linux-trial.md) · [轻量版帮助](Guides/37-lightweight-distribution.md)
@@ -21,6 +23,8 @@ Wonder 是一款面向 Minecraft Java 版的独立桌面启动器。你可以把
 首次打开 Wonder，点击左上角 **WONDER → 组件库**。从「下载」安装游戏，或从「实例管理」添加已有游戏目录。接着在「账户管理」选择身份，点击「启动游戏」。[完整启动步骤与常见问题](Wonder.md)
 
 首次启动会打开「默认主页」，其中包含启动面板和实例、账户、下载、设置、插件快捷方式。左上角 **WONDER** 菜单中的「恢复默认主页…」可重新应用布局、背景图和选中的个性化设置。右键工作区还可选内置双区布局「启动与实例」，或导入、导出自己选中的布局和外观。[桌面布局包](Guides/13-wonder-ui-foundation.md#导入和导出桌面布局包)
+
+首次启动时读取系统显示语言和深浅主题，读取不到时采用简体中文和深色主题。可在「设置 → 启动器设置 → 界面语言」更改语言，重启后生效。主题可在「个性化设置」中随时调整。[启动器设置](Guides/14-settings-component.md)
 
 ## 在工作区里做什么
 
@@ -30,7 +34,7 @@ Wonder 是一款面向 Minecraft Java 版的独立桌面启动器。你可以把
 - **选择游戏身份。** 账户中心支持微软、离线和第三方 Yggdrasil 账户。把认证网站的「拖动导入」入口拖进 Wonder，核对地址后即可保存服务器。登录后，Wonder 自动加载该服务提供的第三方皮肤和披风。微软登录检查玩家的游戏权限。维护者已在 0.5 用真实账户验证正版登录及 Minecraft Services AppID 访问。离线身份用于本地启动，不能证明微软游戏所有权。[账户与认证](Guides/26-account-management.md) · [0.7.2 README 勘误](Guides/26-account-management.md#版本记录) · [隐私说明](PRIVACY.md)
 - **安装和使用插件。** 在「插件」中浏览仓库或导入 ZIP，查看代码分析结果后决定是否启用。插件可以向组件库加入工具或交互教程。若提示停用失败，退出并重启 Wonder 后再更新或卸载该插件。[插件使用](Guides/35-plugins.md)
 
-在「实例管理」可克隆实例、创建或还原备份，以及导入本地整合包。导出 `.mrpack` 时，可以分组或逐项勾选游戏设置、模组、资源包、光影及个人内容。要保留游戏文件并整理列表，可在实例卡片点「取消登记」，或在目录卡片点「停止跟踪」。下载中心支持预览已安装模组和整合包的版本变更及还原。新安装的游戏会按界面语言初始化，当前随系统界面语言。[实例管理](Guides/18-instance-management-and-launch.md) · [下载与整合包](Guides/33-download-center.md)
+在「实例管理」可克隆实例、创建或还原备份，以及导入本地整合包。导出 `.mrpack` 时，可以分组或逐项勾选游戏设置、模组、资源包、光影及个人内容。要保留游戏文件并整理列表，可在实例卡片点「取消登记」，或在目录卡片点「停止跟踪」。下载中心支持预览已安装模组和整合包的版本变更及还原。新安装的游戏会按当前启动器界面语言初始化。[实例管理](Guides/18-instance-management-and-launch.md) · [下载与整合包](Guides/33-download-center.md)
 
 在 **设置 → 启动器设置 → 启动器更新** 检查新版。标准轻量版可以开启自动更新，后台下载并校验后于正常退出时安装。便携版可以从同一页面打开下载链接，退出后手动替换程序。更新后继续使用原来的 `WonderData/` 和游戏目录。[启动器更新](Guides/14-settings-component.md#更新启动器) · [便携数据与迁移](Guides/15-portable-data-and-motion.md)
 
@@ -61,7 +65,7 @@ pwsh -File packaging/Wonder.Publish.ps1 -Runtime win-x64
 & ./packaging/Wonder.Publish.ps1 -Runtime @('win-x64','linux-x64') -IncludeLightweight
 ```
 
-对应的源码包为 `Wonder-0.9.2-source.tar.gz`，校验清单为 `Wonder-0.9.2-SHA256SUMS`。已有源码包时，也可以用 `packaging/Wonder.PublishLightweight.ps1` 单独重建轻量版。[轻量版构建与校验](Guides/37-lightweight-distribution.md)
+对应的源码包为 `Wonder-0.9.3-source.tar.gz`，校验清单为 `Wonder-0.9.3-SHA256SUMS`。已有源码包时，也可以用 `packaging/Wonder.PublishLightweight.ps1` 单独重建轻量版。[轻量版构建与校验](Guides/37-lightweight-distribution.md)
 
 ## 许可与联系
 

@@ -8,6 +8,7 @@ using Avalonia.Controls.Templates;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Wonder.Core;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Desktop;
 
@@ -51,9 +52,9 @@ internal sealed class InstanceBrowserCard : Border
         SelectButton.Click += (_, e) => { e.Handled = true; select(); };
         Grid.SetColumnSpan(SelectButton, 2); grid.Children.Add(SelectButton);
         var actions = new StackPanel { Spacing = 5, Margin = new Thickness(0, 8, 8, 20), VerticalAlignment = VerticalAlignment.Top };
-        SettingsButton = ActionButton("设置", "设置" + name, settings);
-        DeleteButton = ActionButton("删除", "删除" + name, delete);
-        UntrackButton = ActionButton(instance is null ? "停止跟踪" : "取消登记", (instance is null ? "停止跟踪" : "取消登记") + name, untrack);
+        SettingsButton = ActionButton(Tr("设置"), TrFormat($"设置{name}"), settings);
+        DeleteButton = ActionButton(Tr("删除"), TrFormat($"删除{name}"), delete);
+        UntrackButton = ActionButton(instance is null ? Tr("停止跟踪") : Tr("取消登记"), (instance is null ? Tr("停止跟踪") : Tr("取消登记")) + name, untrack);
         actions.Children.Add(SettingsButton); actions.Children.Add(UntrackButton); actions.Children.Add(DeleteButton);
         Grid.SetColumn(actions, 1); grid.Children.Add(actions); Child = grid;
         ToolTip.SetTip(SelectButton, title + "\n" + version + "\n" + path);

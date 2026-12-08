@@ -8,6 +8,7 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using Wonder.Desktop.Components;
 using Wonder.Workspace;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Desktop;
 
@@ -17,28 +18,28 @@ public sealed partial class WorkspaceView
     {
         var source = Document;
         var package = await Task.Run(() => DesktopLayoutPackage.ReadAsync(input));
-        if (CanConfirm(source, owner)) await ConfirmPresetAsync(package.Layout, owner, "导入桌面布局包", package);
+        if (CanConfirm(source, owner)) await ConfirmPresetAsync(package.Layout, owner, Tr("导入桌面布局包"), package);
     }
 
     internal async Task ExportDesktopPackageAsync(string path, Window owner)
     {
         if (!path.EndsWith(DesktopLayoutPackage.Extension, StringComparison.OrdinalIgnoreCase))
-            throw new InvalidDataException("请使用 .wonderdesktop 文件扩展名。");
+            throw new InvalidDataException(Tr("请使用 .wonderdesktop 文件扩展名。"));
         var source = Document;
-        var dialog = PresetDialog(owner, "导出桌面布局包");
+        var dialog = PresetDialog(owner, Tr("导出桌面布局包"));
         dialog.Height = 620;
         var grid = new Grid { Margin = new Thickness(20), RowDefinitions = new RowDefinitions("Auto,*,Auto"), RowSpacing = 12 };
         var header = new StackPanel { Spacing = 6, Children =
         {
-            PageStyles.DialogTitle("导出桌面布局包"),
-            PageStyles.Hint("取消勾选不随包导出的项目。")
+            PageStyles.DialogTitle(Tr("导出桌面布局包")),
+            PageStyles.Hint(Tr("取消勾选不随包导出的项目。"))
         } };
         grid.Children.Add(header);
         var fields = new StackPanel { Spacing = 5 };
-        fields.Children.Add(PageStyles.SectionTitle("桌面布局"));
-        var layout = CheckField(fields, "功能区、侧栏和快捷方式", true);
-        var placements = CheckField(fields, "面板控件自定义位置", true);
-        var opacity = CheckField(fields, "单个组件的背景不透明度", true);
+        fields.Children.Add(PageStyles.SectionTitle(Tr("桌面布局")));
+        var layout = CheckField(fields, Tr("功能区、侧栏和快捷方式"), true);
+        var placements = CheckField(fields, Tr("面板控件自定义位置"), true);
+        var opacity = CheckField(fields, Tr("单个组件的背景不透明度"), true);
 
         Dictionary<string, CheckBox> images = new(StringComparer.Ordinal);
         foreach (var area in source.Areas)
@@ -48,8 +49,8 @@ public sealed partial class WorkspaceView
                 var shortcut = area.Components[index];
                 if (!ShortcutAppearance.HasBackground(Components.DataDirectory, shortcut.Id)) continue;
                 var label = $"{area.Title} · {Components.GetDefinition(shortcut).Title}";
-                if (area.Components.Count(item => item.DefinitionId == shortcut.DefinitionId) > 1) label += $"（快捷方式 {index + 1}）";
-                if (images.Count == 0) fields.Children.Add(PageStyles.SectionTitle("面板背景图"));
+                if (area.Components.Count(item => item.DefinitionId == shortcut.DefinitionId) > 1) label += TrFormat($"（快捷方式 {index + 1}）");
+                if (images.Count == 0) fields.Children.Add(PageStyles.SectionTitle(Tr("面板背景图")));
                 images.Add(shortcut.Id, CheckField(fields, label, true));
             }
         }
@@ -58,9 +59,9 @@ public sealed partial class WorkspaceView
         var scroll = new ScrollViewer { Content = fields };
         Grid.SetRow(scroll, 1);
         grid.Children.Add(scroll);
-        var cancel = PageStyles.Button("取消", "取消导出桌面布局包", () => dialog.Close());
+        var cancel = PageStyles.Button(Tr("取消"), Tr("取消导出桌面布局包"), () => dialog.Close());
         cancel.IsCancel = true;
-        var export = PageStyles.Button("导出", "确认导出桌面布局包", () => dialog.Close(true));
+        var export = PageStyles.Button(Tr("导出"), Tr("确认导出桌面布局包"), () => dialog.Close(true));
         var actions = new StackPanel
         {
             Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Spacing = 8,
@@ -91,10 +92,10 @@ public sealed partial class WorkspaceView
                     ShortcutAppearance.BackgroundPath(Components.DataDirectory, item.Id) is not { } imagePath) continue;
                 await using var file = new FileStream(imagePath, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete, 81920, FileOptions.Asynchronous);
                 if (file.Length is <= 0 or > ShortcutAppearance.MaximumSourceBytes)
-                    throw new InvalidDataException("面板背景图超过导出布局包的大小限制。");
+                    throw new InvalidDataException(Tr("面板背景图超过导出布局包的大小限制。"));
                 imageBytes += file.Length;
                 if (imageBytes > DesktopLayoutPackage.MaximumPackageBytes)
-                    throw new InvalidDataException("桌面布局包超过 128 MiB，请减少导出的背景图。");
+                    throw new InvalidDataException(Tr("桌面布局包超过 128 MiB，请减少导出的背景图。"));
                 var bytes = new byte[(int)file.Length];
                 await file.ReadExactlyAsync(bytes);
                 await Task.Run(() => DesktopLayoutPackage.CheckBackground(bytes));
@@ -131,9 +132,9 @@ public sealed partial class WorkspaceView
         internal PersonalizationChoices(StackPanel parent, LauncherSettings settings, IEnumerable<DesktopPersonalization.Field> fields)
         {
             _settings = settings;
-            parent.Children.Add(PageStyles.SectionTitle("个性化设置"));
-            var select = PageStyles.Button("全选", "全选个性化设置", () => SetAll(true), new Thickness(0));
-            var clear = PageStyles.Button("清空选择", "清空个性化设置选择", () => SetAll(false), new Thickness(0));
+            parent.Children.Add(PageStyles.SectionTitle(Tr("个性化设置")));
+            var select = PageStyles.Button(Tr("全选"), Tr("全选个性化设置"), () => SetAll(true), new Thickness(0));
+            var clear = PageStyles.Button(Tr("清空选择"), Tr("清空个性化设置选择"), () => SetAll(false), new Thickness(0));
             parent.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { select, clear } });
             foreach (var group in fields.GroupBy(x => x.Section))
             {

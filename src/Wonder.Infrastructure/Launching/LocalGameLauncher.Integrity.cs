@@ -6,6 +6,7 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using Wonder.Core;
 using static Wonder.Infrastructure.LocalFiles;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Infrastructure;
 
@@ -16,7 +17,7 @@ public sealed partial class LocalGameLauncher
         ct.ThrowIfCancellationRequested();
         request.Instance.Validate();
         var instance = request.Instance;
-        progress?.Report("正在读取版本描述并检查 Java…");
+        progress?.Report(Tr("正在读取版本描述并检查 Java…"));
         var documents = await Task.Run(() => ReadVersionDocuments(instance, ct), ct).ConfigureAwait(false);
         var java = await SelectJavaAsync(instance, documents, ct).ConfigureAwait(false);
         await VerifyFilesAsync(instance, documents, java, progress, ct).ConfigureAwait(false);
@@ -26,9 +27,9 @@ public sealed partial class LocalGameLauncher
         JavaRuntime java, IProgress<string>? progress, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
-        progress?.Report($"正在校验客户端和 Java {java.MajorVersion}（{java.Architecture}）所需的依赖…");
+        progress?.Report(TrFormat($"正在校验客户端和 Java {java.MajorVersion}（{java.Architecture}）所需的依赖…"));
         var client = SelectedClient(instance, documents);
-        if (client.Path is null) throw new InvalidDataException("实例缺少客户端 JAR 描述。");
+        if (client.Path is null) throw new InvalidDataException(Tr("实例缺少客户端 JAR 描述。"));
         await VerifyDescriptor(client.Path, client.Descriptor, ct).ConfigureAwait(false);
 
         foreach (var file in GameLibraryFile.Resolve(documents, java.Architecture))
@@ -87,25 +88,25 @@ public sealed partial class LocalGameLauncher
     internal static async Task VerifyAssetsAsync(string directory, AssetIndexReference reference, IProgress<string>? progress, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
-        progress?.Report("正在校验资源索引…");
+        progress?.Report(Tr("正在校验资源索引…"));
         var (indexPath, indexId) = ResolveAssetIndex(Path.Combine(directory, "indexes"), reference);
         await VerifyFile(indexPath, reference.Size, reference.Algorithm, reference.Hash, default, ct).ConfigureAwait(false);
         var objects = Json(indexPath).Get("objects");
-        if (objects.ValueKind != JsonValueKind.Object) throw new InvalidDataException("资源索引缺少 objects：" + indexPath);
+        if (objects.ValueKind != JsonValueKind.Object) throw new InvalidDataException(Tr("资源索引缺少 objects：") + indexPath);
         var checkedHashes = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
         var total = objects.GetPropertyCount();
         var completed = 0;
         var refresh = Stopwatch.StartNew();
-        progress?.Report($"正在校验资源 {indexId}（0/{total}）…");
+        progress?.Report(TrFormat($"正在校验资源 {indexId}（0/{total}）…"));
         foreach (var entry in objects.EnumerateObject())
         {
             ct.ThrowIfCancellationRequested();
             var hash = entry.Value.Get("hash").Text() ?? "";
-            if (hash.Length != 40 || !hash.All(char.IsAsciiHexDigit)) throw new InvalidDataException("资源索引包含无效 SHA-1：" + entry.Name);
+            if (hash.Length != 40 || !hash.All(char.IsAsciiHexDigit)) throw new InvalidDataException(Tr("资源索引包含无效 SHA-1：") + entry.Name);
             var size = ExpectedSize(entry.Value);
             if (checkedHashes.TryGetValue(hash, out var length))
             {
-                if (size.HasValue && size != length) throw new InvalidDataException("资源大小与索引不符：" + entry.Name);
+                if (size.HasValue && size != length) throw new InvalidDataException(Tr("资源大小与索引不符：") + entry.Name);
             }
             else
             {
@@ -115,11 +116,11 @@ public sealed partial class LocalGameLauncher
             completed++;
             if (progress is not null && refresh.ElapsedMilliseconds >= 250)
             {
-                progress.Report($"正在校验资源 {indexId}（{completed}/{total}）…");
+                progress.Report(TrFormat($"正在校验资源 {indexId}（{completed}/{total}）…"));
                 refresh.Restart();
             }
         }
-        progress?.Report($"已校验 {checkedHashes.Count} 个资源文件。");
+        progress?.Report(TrFormat($"已校验 {checkedHashes.Count} 个资源文件。"));
     }
 
     internal static Task VerifyDescriptor(string path, JsonElement descriptor, CancellationToken ct, JsonElement library = default)
@@ -148,18 +149,18 @@ public sealed partial class LocalGameLauncher
             await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 65536,
                 FileOptions.Asynchronous | FileOptions.SequentialScan);
             if (stream.Length == 0 && path.EndsWith(".jar", StringComparison.OrdinalIgnoreCase))
-                throw new InvalidDataException("启动所需的 JAR 文件为空：" + path);
-            if (size.HasValue && size != stream.Length) throw new InvalidDataException("文件大小与版本描述不符：" + path);
+                throw new InvalidDataException(Tr("启动所需的 JAR 文件为空：") + path);
+            if (size.HasValue && size != stream.Length) throw new InvalidDataException(Tr("文件大小与版本描述不符：") + path);
             var alternatives = digest is null && legacyChecksums.ValueKind == JsonValueKind.Array
                 ? legacyChecksums.EnumerateArray().Select(item => item.Text()).OfType<string>().ToArray() : [];
             if (digest is null && alternatives.Length == 0) return stream.Length;
             var result = await CryptographicOperations.HashDataAsync(algorithm, stream, ct).ConfigureAwait(false);
             var actual = Convert.ToHexString(result);
             if (digest is not null ? !actual.Equals(digest, StringComparison.OrdinalIgnoreCase) : !alternatives.Contains(actual, StringComparer.OrdinalIgnoreCase))
-                throw new InvalidDataException($"文件 {algorithm.Name} 校验不符：{path}");
+                throw new InvalidDataException(TrFormat($"文件 {algorithm.Name} 校验不符：{path}"));
             return stream.Length;
         }
-        catch (FileNotFoundException) { throw new FileNotFoundException("缺少启动所需文件：" + path, path); }
-        catch (DirectoryNotFoundException ex) { throw new FileNotFoundException("缺少启动所需文件：" + path, path, ex); }
+        catch (FileNotFoundException) { throw new FileNotFoundException(Tr("缺少启动所需文件：") + path, path); }
+        catch (DirectoryNotFoundException ex) { throw new FileNotFoundException(Tr("缺少启动所需文件：") + path, path, ex); }
     }
 }

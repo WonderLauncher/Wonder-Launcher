@@ -3,6 +3,7 @@
 using Avalonia;
 using Avalonia.Input;
 using Wonder.Workspace;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Desktop;
 
@@ -14,7 +15,7 @@ public sealed partial class WorkspaceView
     {
         CancelGesture();
         _centerAreaId = area?.Id;
-        ObserveInteraction("center.mode", area?.Title ?? "工作区", area == null ? "off" : "on");
+        ObserveInteraction("center.mode", area?.Title ?? Tr("工作区"), area == null ? "off" : "on");
         foreach (var view in _areas.Values) view.ShowCenter(view.Area.Id == _centerAreaId);
         Focus();
         InvalidateArrange();

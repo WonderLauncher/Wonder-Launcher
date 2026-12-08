@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Wonder.Core;
 using static Wonder.Infrastructure.LocalFiles;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Infrastructure;
 
@@ -32,11 +33,11 @@ public static class WonderInstanceConfigurationStore
         {
             var existing = Read(root);
             if (existing.Name != instanceName || existing.VersionId != versionId)
-                throw new IOException("此目录已有不同的 Wonder 实例配置，未覆盖。");
+                throw new IOException(Tr("此目录已有不同的 Wonder 实例配置，未覆盖。"));
             return;
         }
         if (restoredId is null && installInCollection && CollectionRoot(root) is null || shareGameDirectory && !installInCollection)
-            throw new ArgumentException("新实例必须位于所选游戏目录的 instances 文件夹下。");
+            throw new ArgumentException(Tr("新实例必须位于所选游戏目录的 instances 文件夹下。"));
         var settings = new InstanceSettings { JavaPath = javaPath };
         settings.Validate();
         var document = new Configuration
@@ -75,10 +76,10 @@ public static class WonderInstanceConfigurationStore
     public static byte[] Serialize(GameInstance instance)
     {
         instance.Validate();
-        if (instance.Source != InstanceSource.Wonder) throw new ArgumentException("仅 Wonder 原生实例可以保存此配置。");
+        if (instance.Source != InstanceSource.Wonder) throw new ArgumentException(Tr("仅 Wonder 原生实例可以保存此配置。"));
         var root = FullRoot(instance.RootDirectory);
         var document = Load(root);
-        if (document.Id != instance.Id) throw new InvalidDataException("Wonder 实例标识与配置文件不匹配。");
+        if (document.Id != instance.Id) throw new InvalidDataException(Tr("Wonder 实例标识与配置文件不匹配。"));
         document.Name = instance.Name; document.VersionId = CheckedSegment(instance.VersionId);
         document.LaunchSettings = EncodeSettings(root, instance.Overrides);
         var validated = ToInstance(root, document);
@@ -90,14 +91,14 @@ public static class WonderInstanceConfigurationStore
     {
         var path = Path.Combine(root, FileName);
         RejectLinkedPath(path, root);
-        if (new FileInfo(path).Length > 1024 * 1024) throw new InvalidDataException("Wonder 实例配置超过大小限制。");
+        if (new FileInfo(path).Length > 1024 * 1024) throw new InvalidDataException(Tr("Wonder 实例配置超过大小限制。"));
         try
         {
             var result = JsonSerializer.Deserialize<Configuration>(File.ReadAllBytes(path), Options)
-                ?? throw new InvalidDataException("Wonder 实例配置为空。");
+                ?? throw new InvalidDataException(Tr("Wonder 实例配置为空。"));
             ValidateConfiguration(result); return result;
         }
-        catch (JsonException error) { throw new InvalidDataException("Wonder 实例配置格式无效：" + error.Message, error); }
+        catch (JsonException error) { throw new InvalidDataException(Tr("Wonder 实例配置格式无效：") + error.Message, error); }
     }
 
     private static void ValidateConfiguration(Configuration configuration)
@@ -107,9 +108,9 @@ public static class WonderInstanceConfigurationStore
             configuration.CreatedBy.Name.Length > 120 || configuration.CreatedBy.Name.Any(char.IsControl) ||
             string.IsNullOrWhiteSpace(configuration.CreatedBy.Version) || configuration.CreatedBy.Version.Length > 100 || configuration.CreatedBy.Version.Any(char.IsControl) ||
             configuration.LaunchSettings is null || configuration.ModLoaders is null || configuration.ShareGameDirectory && !configuration.InstallInCollection)
-            throw new InvalidDataException("Wonder 实例配置格式、标识或创建信息无效。");
+            throw new InvalidDataException(Tr("Wonder 实例配置格式、标识或创建信息无效。"));
         if (string.IsNullOrWhiteSpace(configuration.Name) || configuration.Name.Length > 120 || configuration.Name.Any(char.IsControl))
-            throw new InvalidDataException("Wonder 实例名称无效。");
+            throw new InvalidDataException(Tr("Wonder 实例名称无效。"));
         CheckedSegment(configuration.VersionId);
     }
 
@@ -149,11 +150,11 @@ public static class WonderInstanceConfigurationStore
         while (true)
         {
             CheckedSegment(version);
-            if (!visited.Add(version) || visited.Count > 32) throw new InvalidDataException("Wonder 实例版本继承存在循环或过深。");
+            if (!visited.Add(version) || visited.Count > 32) throw new InvalidDataException(Tr("Wonder 实例版本继承存在循环或过深。"));
             var path = Path.Combine(versions, version, version + ".json"); RejectLinkedPath(path, root);
             var metadata = Json(path);
             if (metadata.ValueKind != JsonValueKind.Object || metadata.Get("id").Text() != version)
-                throw new InvalidDataException("Wonder 实例引用的版本描述无效。");
+                throw new InvalidDataException(Tr("Wonder 实例引用的版本描述无效。"));
             var inherited = metadata.Get("inheritsFrom").Text();
             if (inherited is null) return;
             version = inherited;
@@ -183,24 +184,24 @@ public static class WonderInstanceConfigurationStore
         if (path == ".") return path;
         if (string.IsNullOrWhiteSpace(path) || Path.IsPathRooted(path) || path.Contains('\\') || path.Contains(':') ||
             path.Split('/').Any(part => part is "" or "." or ".." || part.Any(char.IsControl)))
-            throw new InvalidDataException("Wonder 实例相对路径无效或越界。");
+            throw new InvalidDataException(Tr("Wonder 实例相对路径无效或越界。"));
         foreach (var segment in path.Split('/')) CheckedSegment(segment);
         var full = Path.GetFullPath(Path.Combine(root, path));
-        if (!Inside(root, full)) throw new InvalidDataException("Wonder 实例相对路径越界。");
+        if (!Inside(root, full)) throw new InvalidDataException(Tr("Wonder 实例相对路径越界。"));
         return path;
     }
     private static bool Inside(string root, string path) => WonderPath.Comparer.Equals(root, path) || path.StartsWith(root + Path.DirectorySeparatorChar, WonderPath.Comparison);
     private static string FullRoot(string root)
     {
-        if (!Path.IsPathFullyQualified(root)) throw new ArgumentException("Wonder 实例根目录必须为绝对路径。");
+        if (!Path.IsPathFullyQualified(root)) throw new ArgumentException(Tr("Wonder 实例根目录必须为绝对路径。"));
         var result = Path.TrimEndingDirectorySeparator(Path.GetFullPath(root));
         RejectLinkedPath(result, result); return result;
     }
     private static string CheckedSegment(string value)
     {
-        if (value is null) throw new InvalidDataException("Wonder 实例缺少版本标识。");
+        if (value is null) throw new InvalidDataException(Tr("Wonder 实例缺少版本标识。"));
         Segment(value);
-        if (value.Any(char.IsControl) || value.EndsWith('.') || value.EndsWith(' ') || value.Contains(':')) throw new InvalidDataException("Wonder 实例标识无效。");
+        if (value.Any(char.IsControl) || value.EndsWith('.') || value.EndsWith(' ') || value.Contains(':')) throw new InvalidDataException(Tr("Wonder 实例标识无效。"));
         return value;
     }
     private static void RejectLinkedPath(string path, string root)
@@ -211,7 +212,7 @@ public static class WonderInstanceConfigurationStore
             try { attributes = File.GetAttributes(current); }
             catch (FileNotFoundException) { continue; }
             catch (DirectoryNotFoundException) { continue; }
-            if ((attributes & FileAttributes.ReparsePoint) != 0) throw new InvalidDataException("Wonder 实例配置或元数据目录包含符号链接。");
+            if ((attributes & FileAttributes.ReparsePoint) != 0) throw new InvalidDataException(Tr("Wonder 实例配置或元数据目录包含符号链接。"));
         }
     }
     private sealed class Configuration

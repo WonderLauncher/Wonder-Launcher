@@ -6,7 +6,9 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Wonder.UI;
 using Wonder.UI.Avalonia;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Desktop.Components;
 
@@ -25,9 +27,9 @@ internal sealed class LaunchPanel : EditablePanel, IDisposable
     private readonly Grid _body = new() { ColumnDefinitions = new ColumnDefinitions("Auto,*") };
     private readonly InstanceIconView _icon = new(36);
     private readonly Viewbox _iconBox = new() { Stretch = Stretch.Uniform, VerticalAlignment = VerticalAlignment.Top, IsHitTestVisible = false };
-    private readonly TextBlock _eyebrow = new() { Text = "启动游戏", LetterSpacing = 1, MaxLines = 1 };
+    private readonly TextBlock _eyebrow = new() { Text = Tr("启动游戏"), LetterSpacing = 1, MaxLines = 1 };
     private readonly TextBlock _name = new() { FontWeight = FontWeight.SemiBold, MaxLines = 1, TextTrimming = TextTrimming.CharacterEllipsis };
-    private readonly TextBlock _detail = new() { MaxLines = 1, TextTrimming = TextTrimming.CharacterEllipsis };
+    private readonly TextBlock _detail = new() { MaxLines = 2, TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.CharacterEllipsis };
     private readonly TextBlock _phase = new() { MaxLines = 2, TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.CharacterEllipsis };
     private readonly StackPanel _text = new();
     private readonly GlassButton _launch = new(10, new Thickness(10, 0));
@@ -50,7 +52,7 @@ internal sealed class LaunchPanel : EditablePanel, IDisposable
         _backdrop.Button.VerticalAlignment = VerticalAlignment.Stretch;
 
         _launch.Content = _launchLabel;
-        AutomationProperties.SetName(_launch, "启动游戏");
+        AutomationProperties.SetName(_launch, Tr("启动游戏"));
         _launch.Click += (_, _) =>
         {
             if (!_context.IsPreview && !_disposed && _context.Get("can-launch") == "true") _context.Invoke("launch");
@@ -61,7 +63,7 @@ internal sealed class LaunchPanel : EditablePanel, IDisposable
         _text.Children.Add(_name);
         _text.Children.Add(_detail);
         _text.Children.Add(_phase);
-        AutomationProperties.SetName(_phase, "当前启动状态");
+        AutomationProperties.SetName(_phase, Tr("当前启动状态"));
         _body.Children.Add(_iconBox);
         Grid.SetColumn(_text, 1);
         _body.Children.Add(_text);
@@ -98,23 +100,23 @@ internal sealed class LaunchPanel : EditablePanel, IDisposable
         var error = _context.Get("error");
         _hasError = error.Length > 0;
         var name = _context.Get("name");
-        _name.Text = name.Length > 0 ? name : "尚未选择实例";
+        _name.Text = name.Length > 0 ? name : Tr("尚未选择实例");
         _detail.Text = ShortcutText.Join(_context.Get("version"), _context.Get("username"));
         _detail.IsVisible = _detail.Text.Length > 0;
-        _phase.Text = _hasError ? error : _phaseKey == "Preparing" ? _context.Get("status", "正在准备启动") : _phaseKey switch
+        _phase.Text = _hasError ? error : _phaseKey == "Preparing" ? _context.Get("status", Tr("正在准备启动")) : _phaseKey switch
         {
-            "Running" => "游戏运行中", "Exited" => "游戏已退出", "Failed" => "启动失败", _ => _canLaunch ? "准备就绪" : ""
+            "Running" => Tr("游戏运行中"), "Exited" => Tr("游戏已退出"), "Failed" => Tr("启动失败"), _ => _canLaunch ? Tr("准备就绪") : ""
         };
         _phase.IsVisible = _phase.Text.Length > 0;
         ToolTip.SetTip(_phase, _phase.Text.Length > 0 ? _phase.Text : null);
         _launchLabel.Text = _phaseKey switch
         {
-            "Preparing" => "正在准备…", "Running" => "游戏运行中", "Failed" when _canLaunch => "重试", _ => "启动游戏"
+            "Preparing" => Tr("正在准备…"), "Running" => Tr("游戏运行中"), "Failed" when _canLaunch => Tr("重试"), _ => Tr("启动游戏")
         };
         _launch.IsEnabled = !_context.IsPreview && _canLaunch;
         // The launch key carries the panel's accent while it can act.
         _launch.SetSelected(_canLaunch && !_context.IsPreview);
-        ToolTip.SetTip(_launch, _canLaunch ? "启动当前选中的实例" : name.Length == 0 ? "请先在实例管理中选择实例" : _launchLabel.Text);
+        ToolTip.SetTip(_launch, _canLaunch ? Tr("启动当前选中的实例") : name.Length == 0 ? Tr("请先在实例管理中选择实例") : _launchLabel.Text);
         _icon.SetIcon(_context.Get("icon-path"), _context.Get("icon-key", "minecraft"));
         _backdrop.Refresh();
         Paint();
@@ -140,8 +142,7 @@ internal sealed class LaunchPanel : EditablePanel, IDisposable
     {
         var s = _context.Scale;
         return PanelStackLayout.Plan(size, new Size(ShortcutMetrics.Card.Width * s, ShortcutMetrics.Bar.Height * s),
-            _wellFit > 0 ? Math.Min(WellHeight * s, _wellFit) : WellHeight * s, 0, alignRight: true,
-            scale: s, wellMinimum: _wellFit > 0 ? Math.Min(WellHeight * s, _wellFit) : 0);
+            _wellFit > 0 ? _wellFit : WellHeight * s, 0, alignRight: true, scale: s, wellMinimum: _wellFit);
     }
 
     private void Apply()
@@ -150,10 +151,9 @@ internal sealed class LaunchPanel : EditablePanel, IDisposable
         _well.IsVisible = _plan.ShowWell;
         _iconBox.Width = _iconBox.Height = 36 * s;
         _iconBox.Margin = new Thickness(0, 2 * s, 10 * s, 0);
-        _eyebrow.FontSize = 9 * s;
+        _eyebrow.FontSize = WonderDesignTokens.BodySize * s;
         _name.FontSize = 15 * s;
-        _detail.FontSize = 10.5 * s;
-        _phase.FontSize = 10.5 * s;
+        _detail.FontSize = _phase.FontSize = WonderDesignTokens.BodySize * s;
         _text.Spacing = 2 * s;
         _body.Margin = new Thickness(12 * s, 10 * s, 12 * s, 10 * s);
         _launchLabel.FontSize = Math.Clamp(_plan.Row.Height * .3, 10, 16);

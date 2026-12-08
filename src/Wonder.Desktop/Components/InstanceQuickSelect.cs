@@ -8,6 +8,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Wonder.Core;
 using Wonder.UI.Avalonia;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Desktop.Components;
 
@@ -42,7 +43,7 @@ internal sealed class InstanceQuickSelect : IDisposable
         var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Children = { _name, _chevron } };
         Grid.SetColumn(_chevron, 1);
         Selector = new GlassButton(9, new Thickness(8, 0)) { Content = row };
-        AutomationProperties.SetName(Selector, "切换当前目录实例");
+        AutomationProperties.SetName(Selector, Tr("切换当前目录实例"));
         Selector.Click += (_, _) => Menu.Open(Selector);
         Frame.AttachedToVisualTree += (_, _) => Paint();
         Frame.ResourcesChanged += (_, _) => Paint();

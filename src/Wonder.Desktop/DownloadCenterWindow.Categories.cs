@@ -3,12 +3,13 @@
 using Avalonia.Controls;
 using Wonder.Core;
 using ResourceProvider = Wonder.Core.ResourceProvider;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Desktop;
 
 internal sealed partial class DownloadCenterWindow
 {
-    private readonly ComboBox _category = Choice("内容分类");
+    private readonly ComboBox _category = Choice(Tr("内容分类"));
     private readonly TextBlock _categoryNotice = PageStyles.Hint();
     private (ResourceProvider, DownloadResourceKind)? _categoryContext;
     private CancellationTokenSource? _categoryRequest;
@@ -24,7 +25,7 @@ internal sealed partial class DownloadCenterWindow
         {
             if (!_changingCategories && IsResourcePage) UiOperation.Start(() => SearchResourcesAsync(0), () => _closed);
         };
-        var field = Field("内容分类", _category);
+        var field = Field(Tr("内容分类"), _category);
         field.Children.Add(_categoryNotice);
         return field;
     }
@@ -50,7 +51,7 @@ internal sealed partial class DownloadCenterWindow
             {
                 if (_closed || request.IsCancellationRequested) return;
                 _categoryContext = null;
-                _categoryNotice.Text = "分类读取失败，重新搜索可重试。";
+                _categoryNotice.Text = Tr("分类读取失败，重新搜索可重试。");
                 ToolTip.SetTip(_categoryNotice, error.Message);
                 _categoryNotice.IsVisible = true;
             }
@@ -68,7 +69,7 @@ internal sealed partial class DownloadCenterWindow
         try
         {
             _categories = categories;
-            _category.ItemsSource = new[] { "全部分类" }.Concat(categories.Select(category => category.Name)).ToArray();
+            _category.ItemsSource = new[] { Tr("全部分类") }.Concat(categories.Select(category => category.Name)).ToArray();
             _category.SelectedIndex = 0;
             _category.IsEnabled = categories.Count > 0;
         }

@@ -9,6 +9,7 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using Wonder.Application;
 using Wonder.Core;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Desktop;
 
@@ -16,7 +17,7 @@ internal sealed class InstanceRepairWindow : Window, IProgress<DownloadProgress>
 {
     private readonly InstanceService _service;
     private readonly GameInstance _instance;
-    private readonly TextBlock _status = PageStyles.Hint("正在读取版本信息…");
+    private readonly TextBlock _status = PageStyles.Hint(Tr("正在读取版本信息…"));
     private readonly TextBlock _result = PageStyles.Hint("");
     private readonly Button _useJava;
     private readonly Button _dismiss;
@@ -30,15 +31,15 @@ internal sealed class InstanceRepairWindow : Window, IProgress<DownloadProgress>
     {
         _service = service;
         _instance = instance;
-        Title = "检查并修复 · " + instance.Name;
+        Title = Tr("检查并修复 · ") + instance.Name;
         Width = 560; Height = 360; MinWidth = 400; MinHeight = 260;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         PageStyles.ApplyWindowTheme(this);
         WonderMark.ApplyIcon(this);
-        _dismiss = PageStyles.Button("取消修复", "取消或关闭实例修复", CancelOrClose);
-        _useJava = PageStyles.Button("为此实例使用该 Java", "应用修复后的 Java", () => UiOperation.Start(UseJavaAsync));
+        _dismiss = PageStyles.Button(Tr("取消修复"), Tr("取消或关闭实例修复"), CancelOrClose);
+        _useJava = PageStyles.Button(Tr("为此实例使用该 Java"), Tr("应用修复后的 Java"), () => UiOperation.Start(UseJavaAsync));
         _useJava.IsVisible = false;
-        AutomationProperties.SetName(_status, "实例修复状态");
+        AutomationProperties.SetName(_status, Tr("实例修复状态"));
         AutomationProperties.SetLiveSetting(_status, AutomationLiveSetting.Polite);
         _result.TextWrapping = TextWrapping.Wrap;
         var layout = new Grid { RowDefinitions = new RowDefinitions("Auto,Auto,*,Auto"), Margin = new Thickness(20), RowSpacing = 10 };
@@ -68,7 +69,7 @@ internal sealed class InstanceRepairWindow : Window, IProgress<DownloadProgress>
         if (!_running) { Close(); return; }
         _cancel.Cancel();
         _dismiss.IsEnabled = false;
-        _status.Text = "正在取消…";
+        _status.Text = Tr("正在取消…");
     }
 
     private async Task RunAsync()
@@ -78,23 +79,23 @@ internal sealed class InstanceRepairWindow : Window, IProgress<DownloadProgress>
         {
             var repaired = await _service.RepairAsync(_instance.Id, this, _cancel.Token);
             if (!IsVisible) return;
-            _status.Text = repaired.NeedsAttention ? "仍有项目需要手动处理" : "检查结束";
+            _status.Text = repaired.NeedsAttention ? Tr("仍有项目需要手动处理") : Tr("检查结束");
             _result.Text = string.Join(Environment.NewLine, repaired.Notes);
             _javaPath = repaired.JavaPath;
             if (_javaPath is not null)
             {
-                _result.Text += "\n原设置中的 Java 无法使用。可为此实例选用：" + _javaPath;
+                _result.Text += Tr("\n原设置中的 Java 无法使用。可为此实例选用：") + _javaPath;
                 _useJava.IsVisible = true;
             }
         }
-        catch (OperationCanceledException) when (_cancel.IsCancellationRequested) { _status.Text = "已取消修复。"; }
-        catch (Exception ex) { _status.Text = "修复未完成"; _result.Text = ex.Message; }
+        catch (OperationCanceledException) when (_cancel.IsCancellationRequested) { _status.Text = Tr("已取消修复。"); }
+        catch (Exception ex) { _status.Text = Tr("修复未完成"); _result.Text = ex.Message; }
         finally
         {
             _running = false;
             _timer.Stop();
             _cancel.Dispose();
-            _dismiss.Content = "关闭";
+            _dismiss.Content = Tr("关闭");
             _dismiss.IsEnabled = true;
             _dismiss.IsCancel = true;
         }
@@ -105,7 +106,7 @@ internal sealed class InstanceRepairWindow : Window, IProgress<DownloadProgress>
         if (_javaPath is null || !_useJava.IsEnabled) return;
         _useJava.IsEnabled = false;
         var error = await _service.UpdateInstanceAsync(_instance, _instance.Name, _instance.Overrides with { JavaPath = _javaPath });
-        _status.Text = error ?? "已为此实例保存 Java 路径。";
+        _status.Text = error ?? Tr("已为此实例保存 Java 路径。");
         _useJava.IsVisible = error is not null;
         _useJava.IsEnabled = true;
     }

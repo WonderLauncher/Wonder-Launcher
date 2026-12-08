@@ -1,6 +1,6 @@
 # 隐私说明 / Privacy statement
 
-适用于 Wonder Launcher 0.9.2，更新于 2026-12-07。维护者为 TouristH。关于个人数据或凭据的问题，请通过邮件联系。[维护者](https://github.com/TouristH) · [radiafidw@gmail.com](mailto:radiafidw@gmail.com)
+适用于 Wonder Launcher 0.9.3，更新于 2026-12-08。维护者为 TouristH。关于个人数据或凭据的问题，请通过邮件联系。[维护者](https://github.com/TouristH) · [radiafidw@gmail.com](mailto:radiafidw@gmail.com)
 
 Wonder 将设置、工作区与账户库保存在本机。登录、下载、查看外观及使用在线插件仓库会访问相应服务。手动反馈和经你同意的遥测由 Sentry 接收。
 
@@ -104,7 +104,7 @@ CurseForge 入口暂时隐藏。继续旧任务时，API 密钥只随 API 请求
 
 ## English summary
 
-Wonder 0.9.2 stores settings, workspace data and encrypted accounts in `WonderData/` beside the executable or the macOS app bundle. Windows uses CurrentUser DPAPI. Linux and macOS use AES-GCM with keys held by Secret Service and Keychain, respectively. An unavailable key store blocks account access. Copying the directory leaves system keys behind. Removing it also leaves the system key entry in place.
+Wonder 0.9.3 stores settings, workspace data and encrypted accounts in `WonderData/` beside the executable or the macOS app bundle. Windows uses CurrentUser DPAPI. Linux and macOS use AES-GCM with keys held by Secret Service and Keychain, respectively. An unavailable key store blocks account access. Copying the directory leaves system keys behind. Removing it also leaves the system key entry in place.
 
 Sentry receives optional telemetry after you enable it in Launcher Settings. Events contain the launcher version, OS family, timestamp and whether Wonder opened, started a Minecraft process or saw a game failure. The feedback form sends the text you choose to submit along with the launcher version and timestamp. The service also receives ordinary request metadata such as the source IP. The feedback prompt appears once after about 30 minutes of foreground use, measured locally.
 

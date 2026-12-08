@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Additional terms: see ADDITIONAL_TERMS.md in the repository root.
+using static Wonder.Core.LauncherText;
+
 namespace Wonder.Core;
 
 public enum DownloadSource { Automatic, Official, BmclApi }
@@ -17,7 +19,7 @@ public sealed record DownloadOptions
     public void Validate()
     {
         if (!Enum.IsDefined(Source) || ConcurrentFiles is < 1 or > 32 || ConnectionsPerFile is < 1 or > 16 || RetryCount is < 0 or > 8)
-            throw new ArgumentException("下载源或并发参数无效。");
+            throw new ArgumentException(Tr("下载源或并发参数无效。"));
     }
 }
 

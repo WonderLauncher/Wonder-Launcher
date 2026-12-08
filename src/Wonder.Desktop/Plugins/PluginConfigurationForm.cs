@@ -10,6 +10,7 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Wonder.Extensibility;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Desktop;
 
@@ -35,7 +36,7 @@ internal sealed class PluginConfigurationForm : StackPanel
             Func<JsonNode?> read;
             if (field.Type == "boolean")
             {
-                var input = new CheckBox { Content = "启用", IsChecked = _document[field.Key]!.GetValue<bool>() };
+                var input = new CheckBox { Content = Tr("启用"), IsChecked = _document[field.Key]!.GetValue<bool>() };
                 editor = input;
                 read = () => JsonValue.Create(input.IsChecked == true);
             }
@@ -57,10 +58,10 @@ internal sealed class PluginConfigurationForm : StackPanel
                 read = () => field.Type == "string" ? JsonValue.Create(input.Text ?? "") : ReadNumber(field, input.Text);
                 if (field.Type is "number" or "integer")
                 {
-                    var kind = field.Type == "integer" ? "整数" : "数字（小数点使用 .）";
+                    var kind = field.Type == "integer" ? Tr("整数") : Tr("数字（小数点使用 .）");
                     group.Children.Add(new TextBlock { Text = kind +
-                        (field.Minimum is { } min ? " · 最小 " + min.ToString(CultureInfo.InvariantCulture) : "") +
-                        (field.Maximum is { } max ? " · 最大 " + max.ToString(CultureInfo.InvariantCulture) : ""),
+                        (field.Minimum is { } min ? Tr(" · 最小 ") + min.ToString(CultureInfo.InvariantCulture) : "") +
+                        (field.Maximum is { } max ? Tr(" · 最大 ") + max.ToString(CultureInfo.InvariantCulture) : ""),
                         FontSize = 11, Foreground = Palette.Muted });
                 }
             }
@@ -75,7 +76,7 @@ internal sealed class PluginConfigurationForm : StackPanel
     private static JsonNode ReadNumber(PluginConfigurationField field, string? text)
     {
         if (!decimal.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var number))
-            throw new InvalidDataException(field.Label + "必须填写有效数字。");
+            throw new InvalidDataException(field.Label + Tr("必须填写有效数字。"));
         return JsonValue.Create(number)!;
     }
 

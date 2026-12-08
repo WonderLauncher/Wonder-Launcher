@@ -2,6 +2,7 @@
 // Additional terms: see ADDITIONAL_TERMS.md in the repository root.
 using System.Text.Json;
 using Wonder.Core;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Application;
 
@@ -38,18 +39,18 @@ public sealed class DownloadService : IDisposable
         if (journalPath is null || !File.Exists(journalPath)) return;
         try
         {
-            if (new FileInfo(journalPath).Length > 16 * 1024 * 1024) throw new InvalidDataException("任务记录过大。");
-            var saved = JsonSerializer.Deserialize<List<SavedJob>>(File.ReadAllText(journalPath)) ?? throw new InvalidDataException("任务记录为空。");
-            if (saved.Count > 500 || saved.Select(x => x.Snapshot.Id).Distinct().Count() != saved.Count) throw new InvalidDataException("任务记录无效。");
+            if (new FileInfo(journalPath).Length > 16 * 1024 * 1024) throw new InvalidDataException(Tr("任务记录过大。"));
+            var saved = JsonSerializer.Deserialize<List<SavedJob>>(File.ReadAllText(journalPath)) ?? throw new InvalidDataException(Tr("任务记录为空。"));
+            if (saved.Count > 500 || saved.Select(x => x.Snapshot.Id).Distinct().Count() != saved.Count) throw new InvalidDataException(Tr("任务记录无效。"));
             foreach (var item in saved)
             {
                 item.Options.Validate();
                 if ((item.Game is null) == (item.Resource is null) || !Enum.IsDefined(item.Snapshot.State) ||
-                    item.Snapshot.Progress is null || string.IsNullOrWhiteSpace(item.Snapshot.Id)) throw new InvalidDataException("任务类型无效。");
+                    item.Snapshot.Progress is null || string.IsNullOrWhiteSpace(item.Snapshot.Id)) throw new InvalidDataException(Tr("任务类型无效。"));
                 Destination(item.Game, item.Resource);
                 var snapshot = item.Snapshot;
                 if (snapshot.State is DownloadTaskState.Running or DownloadTaskState.Queued)
-                    snapshot = snapshot with { State = DownloadTaskState.Paused, Progress = snapshot.Progress with { Stage = "上次未完成，点击继续", BytesPerSecond = 0 } };
+                    snapshot = snapshot with { State = DownloadTaskState.Paused, Progress = snapshot.Progress with { Stage = Tr("上次未完成，点击继续"), BytesPerSecond = 0 } };
                 _jobs.Add(new(snapshot, item.Options, item.Game, SnapshotResource(item.Resource)));
             }
             foreach (var job in _jobs.Where(x => x.Snapshot.State is not (DownloadTaskState.Completed or DownloadTaskState.Cancelled)))
@@ -59,7 +60,7 @@ public sealed class DownloadService : IDisposable
         {
             foreach (var job in _jobs) ReleaseReservation(job);
             _jobs.Clear(); _journalBlocked = true;
-            StorageError = "下载任务记录读取失败，原文件已保留；本次任务仅在当前会话中保存。" + ex.Message;
+            StorageError = Tr("下载任务记录读取失败，原文件已保留；本次任务仅在当前会话中保存。") + ex.Message;
         }
     }
 
@@ -80,13 +81,13 @@ public sealed class DownloadService : IDisposable
         lock (_gate)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
-            if (_shutdownRequested) throw new InvalidOperationException("启动器正在等待下载收尾，请取消关闭后重试。");
-            if (_jobs.Count >= 500) throw new InvalidOperationException("下载记录已满，请先清除已结束任务。");
+            if (_shutdownRequested) throw new InvalidOperationException(Tr("启动器正在等待下载收尾，请取消关闭后重试。"));
+            if (_jobs.Count >= 500) throw new InvalidOperationException(Tr("下载记录已满，请先清除已结束任务。"));
             resource = SnapshotResource(resource);
             EnsureNoConflict(game, resource);
             id = Guid.NewGuid().ToString("N");
             var reservation = _fileCoordinator.ReserveDownload(Destination(game, resource));
-            _jobs.Add(new(new(id, title, DownloadTaskState.Queued, new("等待下载"), null, null, DateTimeOffset.UtcNow), _options, game, resource)
+            _jobs.Add(new(new(id, title, DownloadTaskState.Queued, new(Tr("等待下载")), null, null, DateTimeOffset.UtcNow), _options, game, resource)
             { Reservation = reservation });
             Save(); Schedule();
         }
@@ -99,7 +100,7 @@ public sealed class DownloadService : IDisposable
         {
             var job = Find(id);
             if (job is null || job.Snapshot.State is not (DownloadTaskState.Running or DownloadTaskState.Queued)) return;
-            job.Snapshot = job.Snapshot with { State = DownloadTaskState.Paused, Progress = job.Snapshot.Progress with { Stage = "已暂停", BytesPerSecond = 0 } };
+            job.Snapshot = job.Snapshot with { State = DownloadTaskState.Paused, Progress = job.Snapshot.Progress with { Stage = Tr("已暂停"), BytesPerSecond = 0 } };
             job.Cancellation?.Cancel(); Save();
         }
         Notify();
@@ -111,12 +112,12 @@ public sealed class DownloadService : IDisposable
         lock (_gate)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
-            if (_shutdownRequested) throw new InvalidOperationException("启动器正在等待下载收尾，请取消关闭后重试。");
+            if (_shutdownRequested) throw new InvalidOperationException(Tr("启动器正在等待下载收尾，请取消关闭后重试。"));
             var job = Find(id);
             if (job is null || !states.Contains(job.Snapshot.State)) return;
             EnsureNoConflict(job.Game, job.Resource, job);
             job.Reservation ??= _fileCoordinator.ReserveDownload(Destination(job.Game, job.Resource));
-            job.Snapshot = job.Snapshot with { State = DownloadTaskState.Queued, Error = null, Progress = new("等待继续") };
+            job.Snapshot = job.Snapshot with { State = DownloadTaskState.Queued, Error = null, Progress = new(Tr("等待继续")) };
             Save(); Schedule();
         }
         Notify();
@@ -127,7 +128,7 @@ public sealed class DownloadService : IDisposable
         {
             var job = Find(id);
             if (job is null || job.Snapshot.State is DownloadTaskState.Completed or DownloadTaskState.Cancelled) return;
-            job.Snapshot = job.Snapshot with { State = DownloadTaskState.Cancelled, Progress = job.Snapshot.Progress with { Stage = "已取消", BytesPerSecond = 0 } };
+            job.Snapshot = job.Snapshot with { State = DownloadTaskState.Cancelled, Progress = job.Snapshot.Progress with { Stage = Tr("已取消"), BytesPerSecond = 0 } };
             job.Cancellation?.Cancel();
             if (job.Cancellation is null) ReleaseReservation(job);
             Save();
@@ -144,7 +145,7 @@ public sealed class DownloadService : IDisposable
     private static string Destination(GameInstallRequest? game, ResourceInstallRequest? resource)
     {
         var path = game?.TargetDirectory ?? resource?.TargetDirectory;
-        if (string.IsNullOrWhiteSpace(path) || !Path.IsPathFullyQualified(path)) throw new ArgumentException("安装目标必须是完整路径。");
+        if (string.IsNullOrWhiteSpace(path) || !Path.IsPathFullyQualified(path)) throw new ArgumentException(Tr("安装目标必须是完整路径。"));
         return Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
     }
 
@@ -165,7 +166,7 @@ public sealed class DownloadService : IDisposable
                 WonderPath.Comparer.Equals(other.Resource.DataPackWorld?.DirectoryName, resource.DataPackWorld?.DirectoryName);
             if (createsInstance || CreatesInstance(other.Game, other.Resource) ||
                 sameProject)
-                throw new InvalidOperationException("此目标已有相同或冲突的未结束任务，请等待完成或先取消。");
+                throw new InvalidOperationException(Tr("此目标已有相同或冲突的未结束任务，请等待完成或先取消。"));
         }
     }
     private static ResourceInstallRequest? SnapshotResource(ResourceInstallRequest? request)
@@ -173,10 +174,10 @@ public sealed class DownloadService : IDisposable
         if (request is null) return null;
         if (request.Project is null || request.Version is null || !Enum.IsDefined(request.Project.Kind) ||
             !Enum.IsDefined(request.Project.Provider) || string.IsNullOrWhiteSpace(request.Project.Id))
-            throw new ArgumentException("下载资源信息无效。");
+            throw new ArgumentException(Tr("下载资源信息无效。"));
         if (!request.DownloadOnly && request.Project.Kind == DownloadResourceKind.DataPack &&
             (request.DataPackWorld is not { } world || !world.IsValid || string.IsNullOrWhiteSpace(request.MinecraftVersion)))
-            throw new ArgumentException("安装数据包前请选择实例中的一个 Java 版存档。");
+            throw new ArgumentException(Tr("安装数据包前请选择实例中的一个 Java 版存档。"));
         var version = request.Version;
         return request with { LocalOptionalFiles = request.LocalOptionalFiles?.ToArray(), Version = version with { GameVersions = version.GameVersions.ToArray(), Loaders = version.Loaders.ToArray(), Files = version.Files.ToArray(), Dependencies = version.Dependencies.ToArray() } };
     }
@@ -193,7 +194,7 @@ public sealed class DownloadService : IDisposable
                 var next = _jobs.FirstOrDefault(x => x.Snapshot.State == DownloadTaskState.Queued);
                 if (_disposed || _shutdownRequested || next is null) { _draining = false; return; }
                 job = next; cancel = job.Cancellation = new();
-                job.Snapshot = job.Snapshot with { State = DownloadTaskState.Running, Error = null, Progress = new("准备下载") }; Save();
+                job.Snapshot = job.Snapshot with { State = DownloadTaskState.Running, Error = null, Progress = new(Tr("准备下载")) }; Save();
             }
             Notify();
             try
@@ -220,24 +221,24 @@ public sealed class DownloadService : IDisposable
                     if (_import is not null && CreatesInstance(job.Game, job.Resource))
                     {
                         try { await _import(path).ConfigureAwait(false); }
-                        catch (Exception ex) { warning = "文件已安装，实例登记尚未完成：" + ex.Message + "。可在实例管理中导入安装目录。"; }
+                        catch (Exception ex) { warning = Tr("文件已安装，实例登记尚未完成：") + ex.Message + Tr("。可在实例管理中导入安装目录。"); }
                     }
                     lock (_gate)
                         job.Snapshot = job.Snapshot with { State = DownloadTaskState.Completed, ResultPath = path, Error = warning,
-                            Progress = job.Snapshot.Progress with { Stage = warning is null ? "安装完成" : "安装完成 · 请导入实例", BytesPerSecond = 0 } };
+                            Progress = job.Snapshot.Progress with { Stage = warning is null ? Tr("安装完成") : Tr("安装完成 · 请导入实例"), BytesPerSecond = 0 } };
                 }
             }
             catch (OperationCanceledException) when (cancel.IsCancellationRequested)
             {
                 lock (_gate)
                     if (job.Snapshot.State == DownloadTaskState.Running)
-                        job.Snapshot = job.Snapshot with { State = DownloadTaskState.Paused, Progress = job.Snapshot.Progress with { Stage = "已暂停", BytesPerSecond = 0 } };
+                        job.Snapshot = job.Snapshot with { State = DownloadTaskState.Paused, Progress = job.Snapshot.Progress with { Stage = Tr("已暂停"), BytesPerSecond = 0 } };
             }
             catch (Exception ex)
             {
                 lock (_gate)
                     if (job.Snapshot.State == DownloadTaskState.Running)
-                        job.Snapshot = job.Snapshot with { State = DownloadTaskState.Failed, Error = ex.Message, Progress = job.Snapshot.Progress with { Stage = "下载失败", BytesPerSecond = 0 } };
+                        job.Snapshot = job.Snapshot with { State = DownloadTaskState.Failed, Error = ex.Message, Progress = job.Snapshot.Progress with { Stage = Tr("下载失败"), BytesPerSecond = 0 } };
             }
             finally
             {
@@ -264,7 +265,7 @@ public sealed class DownloadService : IDisposable
             File.Move(_journalPath + ".tmp", _journalPath, true); StorageError = null;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        { StorageError = "下载记录未保存：" + ex.Message; }
+        { StorageError = Tr("下载记录未保存：") + ex.Message; }
     }
     private void Notify()
     {
@@ -282,7 +283,7 @@ public sealed class DownloadService : IDisposable
             if (_disposed) return _drainTask;
             _shutdownRequested = true;
             foreach (var job in _jobs.Where(x => x.Snapshot.State is DownloadTaskState.Running or DownloadTaskState.Queued))
-                job.Snapshot = job.Snapshot with { State = DownloadTaskState.Paused, Progress = job.Snapshot.Progress with { Stage = "已暂停", BytesPerSecond = 0 } };
+                job.Snapshot = job.Snapshot with { State = DownloadTaskState.Paused, Progress = job.Snapshot.Progress with { Stage = Tr("已暂停"), BytesPerSecond = 0 } };
             foreach (var job in _jobs) job.Cancellation?.Cancel();
             Save();
             pending = _drainTask;
@@ -308,7 +309,7 @@ public sealed class DownloadService : IDisposable
         {
             if (_disposed) return;
             foreach (var job in _jobs.Where(x => x.Snapshot.State is DownloadTaskState.Running or DownloadTaskState.Queued))
-                job.Snapshot = job.Snapshot with { State = DownloadTaskState.Paused, Progress = job.Snapshot.Progress with { Stage = "已暂停", BytesPerSecond = 0 } };
+                job.Snapshot = job.Snapshot with { State = DownloadTaskState.Paused, Progress = job.Snapshot.Progress with { Stage = Tr("已暂停"), BytesPerSecond = 0 } };
             Save(); _disposed = true;
             foreach (var job in _jobs)
             {

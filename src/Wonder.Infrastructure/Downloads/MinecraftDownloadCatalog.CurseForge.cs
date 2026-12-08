@@ -7,6 +7,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using Wonder.Core;
 using static Wonder.Infrastructure.LocalFiles;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Infrastructure;
 
@@ -18,7 +19,7 @@ public sealed partial class MinecraftDownloadCatalog
     private const int CurseForgeSearchPageSize = 20;
     private const int CurseForgeFilePageSize = 50;
     private const int CurseForgePaginationLimit = 10_000;
-    private const string CurseForgeRestrictedDownload = "CurseForge 未向第三方启动器提供该文件的下载地址，请打开官网查看。";
+    private static string CurseForgeRestrictedDownload => Tr("CurseForge 未向第三方启动器提供该文件的下载地址，请打开官网查看。");
 
     private static readonly HttpClient CurseForgeHttp = new(new SocketsHttpHandler
     {
@@ -67,7 +68,7 @@ public sealed partial class MinecraftDownloadCatalog
         var id = CurseForgeId(project.Get("id"));
         var (classId, segment) = CurseForgeClass(kind);
         if (project.Get("classId").Number() is { } actualClass && actualClass != classId)
-            throw new InvalidDataException("CurseForge 项目类型与请求不匹配。");
+            throw new InvalidDataException(Tr("CurseForge 项目类型与请求不匹配。"));
 
         var authors = project.Get("authors").Items().Select(author => author.Get("name").Text())
             .Where(name => !string.IsNullOrWhiteSpace(name)).Distinct(StringComparer.OrdinalIgnoreCase).Take(8).ToArray();
@@ -79,7 +80,7 @@ public sealed partial class MinecraftDownloadCatalog
             CurseForgeCdnUrl(logo.Get("thumbnailUrl").Text()) ?? CurseForgeCdnUrl(logo.Get("url").Text()), Long(project.Get("downloadCount")) ?? 0)
         {
             Provider = ResourceProvider.CurseForge,
-            Author = authors.Length == 0 ? null : string.Join("、", authors),
+            Author = authors.Length == 0 ? null : string.Join(Tr("、"), authors),
             PageUrl = page
         };
     }
@@ -116,7 +117,7 @@ public sealed partial class MinecraftDownloadCatalog
             {
                 if (file.Get("isServerPack").Boolean() == true) continue;
                 var version = ParseCurseForgeVersion(file);
-                if (version.ProjectId != projectId) throw new InvalidDataException("CurseForge 文件不属于请求的项目。");
+                if (version.ProjectId != projectId) throw new InvalidDataException(Tr("CurseForge 文件不属于请求的项目。"));
                 if (!seen.Add(version.Id)) continue;
                 var loaders = version.Loaders.Concat(indexedLoaders[version.Id]).Distinct(StringComparer.Ordinal).ToArray();
                 if (loaders.Length == 0 && loaderId is { } knownLoader)
@@ -139,7 +140,7 @@ public sealed partial class MinecraftDownloadCatalog
         var file = await GetCurseForgeDataAsync($"/mods/{projectId}/files/{versionId}", ct).ConfigureAwait(false);
         var version = ParseCurseForgeVersion(file);
         if (version.ProjectId != projectId || version.Id != versionId)
-            throw new InvalidDataException("CurseForge 文件与请求的项目或版本不匹配。");
+            throw new InvalidDataException(Tr("CurseForge 文件与请求的项目或版本不匹配。"));
         return ApplyCurseForgeDistribution(version, project.Get("allowModDistribution").Boolean() != false);
     }
 
@@ -148,7 +149,7 @@ public sealed partial class MinecraftDownloadCatalog
         projectId = CurseForgeId(projectId);
         var project = await GetCurseForgeDataAsync($"/mods/{projectId}", ct).ConfigureAwait(false);
         if (CurseForgeId(project.Get("id")) != projectId)
-            throw new InvalidDataException("CurseForge 返回了不同的项目。");
+            throw new InvalidDataException(Tr("CurseForge 返回了不同的项目。"));
         return project;
     }
 
@@ -214,9 +215,9 @@ public sealed partial class MinecraftDownloadCatalog
     {
         var key = _curseForgeApiKey()?.Trim();
         if (string.IsNullOrWhiteSpace(key))
-            throw new InvalidOperationException("请在设置 → 启动器设置填写 CurseForge 官方 API 密钥，或设置 WONDER_CURSEFORGE_API_KEY。");
+            throw new InvalidOperationException(Tr("请在设置 → 启动器设置填写 CurseForge 官方 API 密钥，或设置 WONDER_CURSEFORGE_API_KEY。"));
         if (key.Length > 4096 || key.Any(character => character is < '!' or > '~'))
-            throw new InvalidOperationException("CurseForge API 密钥格式无效，请在启动器设置中检查。");
+            throw new InvalidOperationException(Tr("CurseForge API 密钥格式无效，请在启动器设置中检查。"));
 
         using var request = new HttpRequestMessage(body is null ? HttpMethod.Get : HttpMethod.Post, CurseForgeApi + relativePath);
         request.Headers.Add("x-api-key", key);
@@ -224,23 +225,23 @@ public sealed partial class MinecraftDownloadCatalog
         if (body is not null) request.Content = JsonContent.Create(body);
         using var response = await _curseForgeHttp.SendAsync(request, ct).ConfigureAwait(false);
         if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
-            throw new HttpRequestException("CurseForge 拒绝访问，请检查 API 密钥及其权限。", null, response.StatusCode);
+            throw new HttpRequestException(Tr("CurseForge 拒绝访问，请检查 API 密钥及其权限。"), null, response.StatusCode);
         if (response.StatusCode == HttpStatusCode.TooManyRequests)
-            throw new HttpRequestException("CurseForge 请求过于频繁，请稍后再试。", null, response.StatusCode);
+            throw new HttpRequestException(Tr("CurseForge 请求过于频繁，请稍后再试。"), null, response.StatusCode);
         response.EnsureSuccessStatusCode();
 
         using var stream = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
         using var document = await JsonDocument.ParseAsync(stream, new() { MaxDepth = 64 }, ct).ConfigureAwait(false);
         if (document.RootElement.Get("data").ValueKind is JsonValueKind.Undefined or JsonValueKind.Null)
-            throw new InvalidDataException("CurseForge 响应缺少数据。");
+            throw new InvalidDataException(Tr("CurseForge 响应缺少数据。"));
         return document.RootElement.Clone();
     }
 
     private static string CurseForgeId(JsonElement value) => Positive(value.Number()) is { } id
-        ? id.ToString(CultureInfo.InvariantCulture) : throw new InvalidDataException("CurseForge 项目或文件缺少有效 ID。");
+        ? id.ToString(CultureInfo.InvariantCulture) : throw new InvalidDataException(Tr("CurseForge 项目或文件缺少有效 ID。"));
 
     private static string CurseForgeId(string value) => int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var id) && id > 0
-        ? id.ToString(CultureInfo.InvariantCulture) : throw new InvalidDataException("CurseForge 项目或文件 ID 无效。");
+        ? id.ToString(CultureInfo.InvariantCulture) : throw new InvalidDataException(Tr("CurseForge 项目或文件 ID 无效。"));
 
     private static (int Id, string Segment) CurseForgeClass(DownloadResourceKind kind) => kind switch
     {
@@ -259,7 +260,7 @@ public sealed partial class MinecraftDownloadCatalog
         12 => DownloadResourceKind.ResourcePack,
         6552 => DownloadResourceKind.Shader,
         CurseForgeDataPackClass => DownloadResourceKind.DataPack,
-        _ => throw new InvalidDataException("CurseForge 项目不属于支持的 Minecraft 资源类型。")
+        _ => throw new InvalidDataException(Tr("CurseForge 项目不属于支持的 Minecraft 资源类型。"))
     };
 
     private static int? CurseForgeLoaderId(string? loader) => loader?.Trim().ToLowerInvariant() switch

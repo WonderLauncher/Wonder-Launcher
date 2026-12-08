@@ -22,7 +22,7 @@ func cachedApplication(parent string, status func(string)) (string, error) {
 	}
 	hash := strings.ToLower(strings.TrimSpace(string(hashFile)))
 	if digest, err := hex.DecodeString(hash); err != nil || len(digest) != sha256.Size {
-		return "", fmt.Errorf("内置程序的 SHA-256 格式无效")
+		return "", fmt.Errorf("%s", tr("内置程序的 SHA-256 格式无效", "The bundled application's SHA-256 is invalid."))
 	}
 	materials, err := bundled.ReadFile("materials.zip")
 	if err != nil {
@@ -76,7 +76,7 @@ func cachedApplication(parent string, status func(string)) (string, error) {
 	if valid() {
 		return app, nil
 	}
-	status("正在准备 Wonder 应用、使用指南和许可…")
+	status(tr("正在准备 Wonder 应用、使用指南和许可…", "Preparing Wonder, its guides and license files…"))
 	stage, err := os.MkdirTemp(parent, ".app-")
 	if err != nil {
 		return "", err
@@ -97,7 +97,7 @@ func cachedApplication(parent string, status func(string)) (string, error) {
 		return "", err
 	}
 	if fmt.Sprintf("%x", digest.Sum(nil)) != hash {
-		return "", fmt.Errorf("内置程序 SHA-256 校验失败，请重新下载轻量版")
+		return "", fmt.Errorf("%s", tr("内置程序 SHA-256 校验失败，请重新下载轻量版", "The bundled application failed SHA-256 verification. Download the lightweight edition again."))
 	}
 	if err := unpackZip(archive, stage); err != nil {
 		return "", err
@@ -113,7 +113,7 @@ func cachedApplication(parent string, status func(string)) (string, error) {
 	if err := os.Rename(stage, dir); err != nil {
 		if _, statErr := os.Stat(old); statErr == nil {
 			if restoreErr := os.Rename(old, dir); restoreErr != nil {
-				return "", fmt.Errorf("%w；原缓存保留在 %s", err, old)
+				return "", fmt.Errorf(tr("%w；原缓存保留在 %s", "%w; the original cache was kept at %s"), err, old)
 			}
 		}
 		return "", err

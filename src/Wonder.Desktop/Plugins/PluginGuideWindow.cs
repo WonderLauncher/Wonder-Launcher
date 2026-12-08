@@ -9,6 +9,7 @@ using Avalonia.Layout;
 using Avalonia.Threading;
 using Wonder.Core;
 using Wonder.Extensibility.Contracts;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Desktop;
 
@@ -24,7 +25,7 @@ internal sealed class PluginGuideWindow : Window
     private readonly TextBlock _progress = PageStyles.Hint("");
     private readonly TextBlock _status = PageStyles.Hint("");
     private readonly Button _open = new() { MinHeight = 34, Padding = new Thickness(14, 7) };
-    private readonly Button _next = new() { Content = "继续", MinHeight = 34, Padding = new Thickness(14, 7) };
+    private readonly Button _next = new() { Content = Tr("继续"), MinHeight = 34, Padding = new Thickness(14, 7) };
     private bool _targetOpened, _finished, _withdrawn, _stepSaveFailed;
     private PluginGuideResult? _completionFailed;
     private double _stepAt, _elapsed;
@@ -40,19 +41,19 @@ internal sealed class PluginGuideWindow : Window
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         Background = Palette.Background; Foreground = Palette.Text;
         WonderMark.ApplyIcon(this);
-        AutomationProperties.SetName(_message, "教程内容");
-        AutomationProperties.SetName(_progress, "教程进度");
-        AutomationProperties.SetName(_status, "教程操作说明");
-        AutomationProperties.SetName(_open, "打开教程目标");
-        AutomationProperties.SetName(_next, "继续教程");
+        AutomationProperties.SetName(_message, Tr("教程内容"));
+        AutomationProperties.SetName(_progress, Tr("教程进度"));
+        AutomationProperties.SetName(_status, Tr("教程操作说明"));
+        AutomationProperties.SetName(_open, Tr("打开教程目标"));
+        AutomationProperties.SetName(_next, Tr("继续教程"));
         var body = new StackPanel { Margin = new Thickness(24), Spacing = 16 };
         body.Children.Add(_progress);
         body.Children.Add(_message);
         _message.MinHeight = 48;
         body.Children.Add(_status);
         var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, HorizontalAlignment = HorizontalAlignment.Right };
-        var skip = new Button { Content = "结束教程", MinHeight = 34, Padding = new Thickness(12, 7) };
-        AutomationProperties.SetName(skip, "结束教程");
+        var skip = new Button { Content = Tr("结束教程"), MinHeight = 34, Padding = new Thickness(12, 7) };
+        AutomationProperties.SetName(skip, Tr("结束教程"));
         skip.Click += (_, _) => Finish(PluginGuideResult.Skipped);
         _open.Click += (_, _) => OpenTarget();
         _next.Click += (_, _) => Continue();
@@ -96,7 +97,7 @@ internal sealed class PluginGuideWindow : Window
         _open.Content = step.ActionLabel.Length == 0 ? DefaultAction(step.Target) : step.ActionLabel;
         _open.IsVisible = _next.IsVisible = step.Target != PluginGuideTarget.None;
         _open.IsEnabled = true;
-        _next.Content = "继续";
+        _next.Content = Tr("继续");
         _next.IsEnabled = false;
         _stepSaveFailed = false;
         try { _guide.StepChanged?.Invoke(StepIndex); }
@@ -104,10 +105,10 @@ internal sealed class PluginGuideWindow : Window
         {
             LauncherDiagnostics.Warn("PluginGuideStepChanged", error);
             _stepSaveFailed = true;
-            _status.Text = "教程进度保存失败：" + error.Message;
+            _status.Text = Tr("教程进度保存失败：") + error.Message;
             _status.Foreground = Palette.Error; _status.IsVisible = true;
             _open.IsEnabled = false;
-            _next.Content = "重试保存"; _next.IsVisible = _next.IsEnabled = true;
+            _next.Content = Tr("重试保存"); _next.IsVisible = _next.IsEnabled = true;
         }
     }
 
@@ -162,10 +163,10 @@ internal sealed class PluginGuideWindow : Window
             LauncherDiagnostics.Warn("PluginGuideComplete", error);
             _completionFailed = result;
             _timer.Stop();
-            _status.Text = "教程进度保存失败：" + error.Message;
+            _status.Text = Tr("教程进度保存失败：") + error.Message;
             _status.Foreground = Palette.Error; _status.IsVisible = true;
             _open.IsVisible = false;
-            _next.Content = "重试完成"; _next.IsVisible = _next.IsEnabled = true;
+            _next.Content = Tr("重试完成"); _next.IsVisible = _next.IsEnabled = true;
             return false;
         }
     }
@@ -178,12 +179,12 @@ internal sealed class PluginGuideWindow : Window
 
     private static string DefaultAction(PluginGuideTarget target) => target switch
     {
-        PluginGuideTarget.Instances => "打开实例列表",
-        PluginGuideTarget.InstanceMemory => "打开内存设置",
-        PluginGuideTarget.InstanceLaunch => "查看启动按钮",
-        PluginGuideTarget.InstanceLaunchLog => "查看启动日志",
-        PluginGuideTarget.PluginConfiguration => "打开插件设置",
-        PluginGuideTarget.InstanceOverview => "查看实例工作区",
-        _ => "打开"
+        PluginGuideTarget.Instances => Tr("打开实例列表"),
+        PluginGuideTarget.InstanceMemory => Tr("打开内存设置"),
+        PluginGuideTarget.InstanceLaunch => Tr("查看启动按钮"),
+        PluginGuideTarget.InstanceLaunchLog => Tr("查看启动日志"),
+        PluginGuideTarget.PluginConfiguration => Tr("打开插件设置"),
+        PluginGuideTarget.InstanceOverview => Tr("查看实例工作区"),
+        _ => Tr("打开")
     };
 }

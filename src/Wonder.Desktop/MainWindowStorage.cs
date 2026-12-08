@@ -5,6 +5,7 @@ using Avalonia.Controls;
 using Avalonia.Threading;
 using Wonder.Core;
 using Wonder.Workspace;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Desktop;
 
@@ -54,7 +55,7 @@ public sealed partial class MainWindow
         catch (Exception exception) when (IsWorkspaceStorageError(exception))
         {
             LauncherDiagnostics.Warn("CaptureWorkspace", exception);
-            _error = $"布局尚未保存。\n{exception.Message}";
+            _error = TrFormat($"布局尚未保存。\n{exception.Message}");
             UpdateStorageStatus();
             return false;
         }
@@ -77,7 +78,7 @@ public sealed partial class MainWindow
     private void ApplyWorkspaceSaveStatus()
     {
         var status = _workspaceSaves.Status;
-        if (status.Error is not null) _error = $"布局尚未保存。\n{status.Error.Message}";
+        if (status.Error is not null) _error = TrFormat($"布局尚未保存。\n{status.Error.Message}");
         else if (status.SavedRevision >= _workspaceRevision)
         {
             _error = null;
@@ -124,7 +125,7 @@ public sealed partial class MainWindow
             if (args.Cancel)
             {
                 _downloads.CancelShutdown();
-                SetCloseError("布局保存未完成。");
+                SetCloseError(Tr("布局保存未完成。"));
             }
             else PlayDesktopExit(args);
         }
@@ -134,7 +135,7 @@ public sealed partial class MainWindow
             args.Cancel = true;
             _downloads.CancelShutdown();
             LauncherDiagnostics.Warn("CloseLauncher", error);
-            SetCloseError("本地存储操作异常。");
+            SetCloseError(Tr("本地存储操作异常。"));
         }
     }
 
@@ -158,7 +159,7 @@ public sealed partial class MainWindow
         {
             LauncherDiagnostics.Warn("WaitForStorageOnClose", pending.Exception ?? error);
             _downloads.CancelShutdown();
-            if (!_workspaceStorageClosed) SetCloseError("等待下载、账户或实例存储操作时失败。");
+            if (!_workspaceStorageClosed) SetCloseError(Tr("等待下载、账户或实例存储操作时失败。"));
             return;
         }
         finally
@@ -174,7 +175,7 @@ public sealed partial class MainWindow
 
     private void SetCloseError(string message)
     {
-        _closeError = message + " 可以重试关闭，或强制退出。未完成保存的更改可能丢失。";
+        _closeError = message + Tr(" 可以重试关闭，或强制退出。未完成保存的更改可能丢失。");
         UpdateStorageStatus();
     }
 
@@ -195,7 +196,7 @@ public sealed partial class MainWindow
         try { _workspaceSaves.FlushAsync().GetAwaiter().GetResult(); }
         catch (Exception exception) when (IsWorkspaceStorageError(exception))
         {
-            _error = $"布局尚未保存。\n{exception.Message}";
+            _error = TrFormat($"布局尚未保存。\n{exception.Message}");
             args.Cancel = true;
         }
         ApplyWorkspaceSaveStatus();

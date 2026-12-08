@@ -5,6 +5,7 @@ using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Desktop;
 
@@ -14,22 +15,22 @@ internal sealed class DeleteConfirmationWindow : Window
 
     public DeleteConfirmationWindow(string title, string path, string description, Func<string, Task<string?>> delete, string? instructions = null)
     {
-        Title = "删除确认 · Wonder Launcher"; Width = 560; Height = 440; MinWidth = 460; MinHeight = 360;
+        Title = Tr("删除确认 · Wonder Launcher"); Width = 560; Height = 440; MinWidth = 460; MinHeight = 360;
         PageStyles.ApplyWindowTheme(this); WindowStartupLocation = WindowStartupLocation.CenterOwner;
         WonderMark.ApplyIcon(this);
         var layout = new Grid { RowDefinitions = new RowDefinitions("*,Auto"), Margin = new Thickness(24) };
         var content = new StackPanel { Spacing = 12 };
-        content.Children.Add(PageStyles.PageTitle("移入系统回收站", TextTone.Error));
+        content.Children.Add(PageStyles.PageTitle(Tr("移入系统回收站"), TextTone.Error));
         content.Children.Add(PageStyles.SectionTitle(title));
         content.Children.Add(PageStyles.Body(path, TextTone.Accent, selectable: true));
         content.Children.Add(PageStyles.Hint(description));
-        content.Children.Add(PageStyles.Hint(instructions ?? "将移走上述目录中的文件并移除登记。请核对路径，然后准确输入小写 sure。取消不会修改文件。"));
-        var word = new TextBox { MaxLength = 32, PlaceholderText = "sure" }; AutomationProperties.SetName(word, "删除确认词"); content.Children.Add(word);
+        content.Children.Add(PageStyles.Hint(instructions ?? Tr("将移走上述目录中的文件并移除登记。请核对路径，然后准确输入小写 sure。取消不会修改文件。")));
+        var word = new TextBox { MaxLength = 32, PlaceholderText = "sure" }; AutomationProperties.SetName(word, Tr("删除确认词")); content.Children.Add(word);
         var error = PageStyles.Error(); content.Children.Add(error);
         layout.Children.Add(new ScrollViewer { Content = content, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled });
         var actions = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Spacing = 10, Margin = new Thickness(0, 16, 0, 0) };
-        var cancel = new Button { Content = "取消" }; AutomationProperties.SetName(cancel, "取消删除"); cancel.Click += (_, _) => Close(false);
-        var confirm = new Button { Content = "移入回收站", IsEnabled = false }; AutomationProperties.SetName(confirm, "确认移入回收站");
+        var cancel = new Button { Content = Tr("取消") }; AutomationProperties.SetName(cancel, Tr("取消删除")); cancel.Click += (_, _) => Close(false);
+        var confirm = new Button { Content = Tr("移入回收站"), IsEnabled = false }; AutomationProperties.SetName(confirm, Tr("确认移入回收站"));
         word.PropertyChanged += (_, args) => { if (args.Property == TextBox.TextProperty) confirm.IsEnabled = !_working && word.Text == "sure"; };
         confirm.Click += (_, _) => UiOperation.Start(async () =>
         {

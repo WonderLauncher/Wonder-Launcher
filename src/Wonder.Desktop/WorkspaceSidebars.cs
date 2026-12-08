@@ -10,6 +10,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Wonder.Workspace;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Desktop;
 
@@ -28,19 +29,19 @@ public sealed partial class WorkspaceView
     private MenuItem? BuildSidebarMenu(Area area)
     {
         if (area.SidebarEdge != SidebarEdge.None)
-            return Menu("恢复为普通功能区", () => SetSidebarFromMenu(area, SidebarEdge.None));
+            return Menu(Tr("恢复为普通功能区"), () => SetSidebarFromMenu(area, SidebarEdge.None));
         var edge = AvailableSidebarEdge(area);
         if (edge == SidebarEdge.None) return null;
         var label = edge switch
         {
-            SidebarEdge.Left => "左侧",
-            SidebarEdge.Right => "右侧",
-            SidebarEdge.Top => "顶部",
-            _ => "底部"
+            SidebarEdge.Left => Tr("左侧"),
+            SidebarEdge.Right => Tr("右侧"),
+            SidebarEdge.Top => Tr("顶部"),
+            _ => Tr("底部")
         };
         return new MenuItem
         {
-            Header = "收起为侧边栏",
+            Header = Tr("收起为侧边栏"),
             ItemsSource = new[] { Menu(label, () => SetSidebarFromMenu(area, edge)) }
         };
     }
@@ -75,8 +76,8 @@ public sealed partial class WorkspaceView
     private void InitializeSidebars()
     {
         InitializeSidebarAnimation();
-        AutomationProperties.SetName(_sidebarResize, "调整侧边栏大小");
-        ToolTip.SetTip(_sidebarResize, "拖大后恢复为普通功能区");
+        AutomationProperties.SetName(_sidebarResize, Tr("调整侧边栏大小"));
+        ToolTip.SetTip(_sidebarResize, Tr("拖大后恢复为普通功能区"));
         _sidebarResize.PointerEntered += (_, _) => ((Border)_sidebarResize.Child!).Background = Palette.Accent;
         _sidebarResize.PointerExited += (_, _) => ((Border)_sidebarResize.Child!).Background = Palette.Line;
         _sidebarCloseTimer.Tick += (_, _) =>
@@ -119,8 +120,8 @@ public sealed partial class WorkspaceView
                 Children.Add(tab);
             }
             ((TextBlock)tab.Child!).Text = vertical ? VerticalSidebarTitle(area.Title) : area.Title;
-            AutomationProperties.SetName(tab, "侧边栏 " + area.Title);
-            ToolTip.SetTip(tab, area.Title + "\n悬停展开 · 右键可重命名 · 拖大展开区域可恢复功能区");
+            AutomationProperties.SetName(tab, Tr("侧边栏 ") + area.Title);
+            ToolTip.SetTip(tab, area.Title + Tr("\n悬停展开 · 右键可重命名 · 拖大展开区域可恢复功能区"));
         }
         if (_sidebarResize.Parent is null) Children.Add(_sidebarResize);
     }
@@ -269,7 +270,7 @@ public sealed partial class WorkspaceView
             Math.Max(gesture.InitialSidebarExtent, horizontal ? gesture.SplitBounds.Width : gesture.SplitBounds.Height));
         var bounds = MeasureWorkspaceTarget(Bounds.Size).Areas[gesture.SidebarArea.Id];
         var canRestore = (horizontal ? bounds.Width : bounds.Height) > gesture.InitialSidebarExtent + 8;
-        _dragText.Text = canRestore ? "松开恢复为普通功能区 · Esc 取消" : "松开保持侧边栏 · Esc 取消";
+        _dragText.Text = canRestore ? Tr("松开恢复为普通功能区 · Esc 取消") : Tr("松开保持侧边栏 · Esc 取消");
     }
 
     private void FindSidebarCollapse(Gesture gesture, double firstLength, double available)
@@ -288,7 +289,7 @@ public sealed partial class WorkspaceView
             gesture.CollapseEdge = edge;
             break;
         }
-        _dragText.Text = gesture.CollapseArea != null ? "松开收起为侧边栏 · Esc 取消" : "调整大小 · Esc 取消";
+        _dragText.Text = gesture.CollapseArea != null ? Tr("松开收起为侧边栏 · Esc 取消") : Tr("调整大小 · Esc 取消");
     }
 
     private bool CommitSidebarGesture(Gesture gesture)

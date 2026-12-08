@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Additional terms: see ADDITIONAL_TERMS.md in the repository root.
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Core;
 
@@ -40,27 +41,27 @@ public sealed record InstanceSettings
     {
         if (MinimumMemoryMb is <= 0 or > 1_048_576 || MaximumMemoryMb is <= 0 or > 1_048_576 ||
             MinimumMemoryMb is { } minimum && MaximumMemoryMb is { } maximum && minimum > maximum)
-            throw new ArgumentException("内存必须为正数，且最小内存不能超过最大内存。");
+            throw new ArgumentException(Tr("内存必须为正数，且最小内存不能超过最大内存。"));
         if (WindowWidth is <= 0 or > 32_768 || WindowHeight is <= 0 or > 32_768)
-            throw new ArgumentException("窗口宽高必须在 1 到 32768 之间。");
-        ValidateText(JavaPath, 32_767, "Java 路径");
-        ValidateText(JvmArguments, 32_768, "JVM 参数");
-        ValidateText(GameArguments, 32_768, "游戏参数");
-        if (JavaPath is not null && string.IsNullOrWhiteSpace(JavaPath)) throw new ArgumentException("Java 路径为空时请使用继承设置。");
-        if (GameDirectory is not null) ValidatePath(GameDirectory, "游戏目录");
+            throw new ArgumentException(Tr("窗口宽高必须在 1 到 32768 之间。"));
+        ValidateText(JavaPath, 32_767, Tr("Java 路径"));
+        ValidateText(JvmArguments, 32_768, Tr("JVM 参数"));
+        ValidateText(GameArguments, 32_768, Tr("游戏参数"));
+        if (JavaPath is not null && string.IsNullOrWhiteSpace(JavaPath)) throw new ArgumentException(Tr("Java 路径为空时请使用继承设置。"));
+        if (GameDirectory is not null) ValidatePath(GameDirectory, Tr("游戏目录"));
     }
 
     internal static void ValidateText(string? value, int maximum, string label)
     {
         if (value is not null && (value.Length > maximum || value.Contains('\0')))
-            throw new ArgumentException($"{label}过长或包含空字符。");
+            throw new ArgumentException(TrFormat($"{label}过长或包含空字符。"));
     }
 
     internal static void ValidatePath(string value, string label)
     {
         ValidateText(value, 32_767, label);
         if (string.IsNullOrWhiteSpace(value) || !Path.IsPathFullyQualified(value))
-            throw new ArgumentException($"{label}必须为完整路径。");
+            throw new ArgumentException(TrFormat($"{label}必须为完整路径。"));
     }
 }
 
@@ -80,7 +81,7 @@ public sealed record GameInstance
     public string GameVersion { get; init; } = "";
     public List<InstalledModLoader> ModLoaders { get; init; } = [];
     public string? PresetIconPath { get; init; }
-    public string VersionLabel => string.Join(" · ", new[] { string.IsNullOrWhiteSpace(GameVersion) ? "版本待识别" : "Minecraft " + GameVersion }
+    public string VersionLabel => string.Join(" · ", new[] { string.IsNullOrWhiteSpace(GameVersion) ? Tr("版本待识别") : "Minecraft " + GameVersion }
         .Concat(ModLoaders.Select(loader => loader.Name + " " + loader.Version)));
     public string LibraryDirectory { get; init; } = "";
     public string AssetsDirectory { get; init; } = "";
@@ -105,33 +106,33 @@ public sealed record GameInstance
     public void Validate()
     {
         if (string.IsNullOrWhiteSpace(Id) || Id.Length > 80 || !Id.All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '_' or '-'))
-            throw new ArgumentException("实例标识无效。");
-        if (string.IsNullOrWhiteSpace(Name) || Name.Length > 120 || Name.Contains('\0')) throw new ArgumentException("实例名称必须为 1 到 120 个字符。");
-        if (!Enum.IsDefined(Source)) throw new ArgumentException("实例来源无效。");
-        if (string.IsNullOrWhiteSpace(VersionId) || VersionId.Length > 200 || VersionId.Contains('\0')) throw new ArgumentException("游戏版本标识无效。");
-        if (GameVersion is null || GameVersion.Length > 200 || GameVersion.Any(char.IsControl)) throw new ArgumentException("Minecraft 版本无效。");
-        if (ModLoaders is null || ModLoaders.Count > 16) throw new ArgumentException("模组加载器列表无效。");
+            throw new ArgumentException(Tr("实例标识无效。"));
+        if (string.IsNullOrWhiteSpace(Name) || Name.Length > 120 || Name.Contains('\0')) throw new ArgumentException(Tr("实例名称必须为 1 到 120 个字符。"));
+        if (!Enum.IsDefined(Source)) throw new ArgumentException(Tr("实例来源无效。"));
+        if (string.IsNullOrWhiteSpace(VersionId) || VersionId.Length > 200 || VersionId.Contains('\0')) throw new ArgumentException(Tr("游戏版本标识无效。"));
+        if (GameVersion is null || GameVersion.Length > 200 || GameVersion.Any(char.IsControl)) throw new ArgumentException(Tr("Minecraft 版本无效。"));
+        if (ModLoaders is null || ModLoaders.Count > 16) throw new ArgumentException(Tr("模组加载器列表无效。"));
         foreach (var loader in ModLoaders)
             if (loader is null || string.IsNullOrWhiteSpace(loader.Name) || loader.Name.Length > 80 || loader.Name.Any(char.IsControl) ||
                 string.IsNullOrWhiteSpace(loader.Version) || loader.Version.Length > 200 || loader.Version.Any(char.IsControl))
-                throw new ArgumentException("模组加载器名称或版本无效。");
-        InstanceSettings.ValidatePath(SourcePath, "来源路径");
-        InstanceSettings.ValidatePath(RootDirectory, "根目录");
-        if (CollectionDirectory is not null) InstanceSettings.ValidatePath(CollectionDirectory, "所属游戏目录");
-        InstanceSettings.ValidatePath(DefaultGameDirectory, "默认游戏目录");
-        InstanceSettings.ValidatePath(LibraryDirectory, "依赖库目录");
-        InstanceSettings.ValidatePath(AssetsDirectory, "资源目录");
-        InstanceSettings.ValidatePath(VersionsDirectory, "版本目录");
-        if (LocalLibraryDirectory is not null) InstanceSettings.ValidatePath(LocalLibraryDirectory, "本地依赖库目录");
-        if (PresetIconPath is not null) InstanceSettings.ValidatePath(PresetIconPath, "实例预设图标");
-        if (MetadataPaths is null || MetadataPaths.Count > 128) throw new ArgumentException("实例元数据列表无效。");
-        foreach (var path in MetadataPaths) InstanceSettings.ValidatePath(path, "元数据路径");
-        if (Warnings is null || Warnings.Count > 128) throw new ArgumentException("实例诊断列表无效。");
-        foreach (var warning in Warnings) InstanceSettings.ValidateText(warning, 4096, "实例诊断");
-        InstanceSettings.ValidateText(ConfigSource, 32_768, "配置来源");
-        InstanceSettings.ValidateText(SourceProfileId, 1024, "来源配置标识");
-        if (PreviousRootDirectories is null || PreviousRootDirectories.Count > 64) throw new ArgumentException("目录移动记录无效。");
-        foreach (var path in PreviousRootDirectories) InstanceSettings.ValidatePath(path, "原目录");
+                throw new ArgumentException(Tr("模组加载器名称或版本无效。"));
+        InstanceSettings.ValidatePath(SourcePath, Tr("来源路径"));
+        InstanceSettings.ValidatePath(RootDirectory, Tr("根目录"));
+        if (CollectionDirectory is not null) InstanceSettings.ValidatePath(CollectionDirectory, Tr("所属游戏目录"));
+        InstanceSettings.ValidatePath(DefaultGameDirectory, Tr("默认游戏目录"));
+        InstanceSettings.ValidatePath(LibraryDirectory, Tr("依赖库目录"));
+        InstanceSettings.ValidatePath(AssetsDirectory, Tr("资源目录"));
+        InstanceSettings.ValidatePath(VersionsDirectory, Tr("版本目录"));
+        if (LocalLibraryDirectory is not null) InstanceSettings.ValidatePath(LocalLibraryDirectory, Tr("本地依赖库目录"));
+        if (PresetIconPath is not null) InstanceSettings.ValidatePath(PresetIconPath, Tr("实例预设图标"));
+        if (MetadataPaths is null || MetadataPaths.Count > 128) throw new ArgumentException(Tr("实例元数据列表无效。"));
+        foreach (var path in MetadataPaths) InstanceSettings.ValidatePath(path, Tr("元数据路径"));
+        if (Warnings is null || Warnings.Count > 128) throw new ArgumentException(Tr("实例诊断列表无效。"));
+        foreach (var warning in Warnings) InstanceSettings.ValidateText(warning, 4096, Tr("实例诊断"));
+        InstanceSettings.ValidateText(ConfigSource, 32_768, Tr("配置来源"));
+        InstanceSettings.ValidateText(SourceProfileId, 1024, Tr("来源配置标识"));
+        if (PreviousRootDirectories is null || PreviousRootDirectories.Count > 64) throw new ArgumentException(Tr("目录移动记录无效。"));
+        foreach (var path in PreviousRootDirectories) InstanceSettings.ValidatePath(path, Tr("原目录"));
         ArgumentNullException.ThrowIfNull(ImportedSettings);
         ArgumentNullException.ThrowIfNull(Overrides);
         ImportedSettings.Validate();
@@ -157,42 +158,42 @@ public sealed class InstanceCatalog
 
     public void Validate()
     {
-        if (Version != 1 || Instances is null || Instances.Count > 1024) throw new ArgumentException("实例索引版本或内容无效。");
-        if (GameDirectories is null || GameDirectories.Count > 1024) throw new ArgumentException("游戏目录列表无效。");
+        if (Version != 1 || Instances is null || Instances.Count > 1024) throw new ArgumentException(Tr("实例索引版本或内容无效。"));
+        if (GameDirectories is null || GameDirectories.Count > 1024) throw new ArgumentException(Tr("游戏目录列表无效。"));
         ArgumentNullException.ThrowIfNull(UntrackedDirectories);
         ArgumentNullException.ThrowIfNull(UntrackedInstances);
-        foreach (var path in UntrackedDirectories) InstanceSettings.ValidatePath(path, "停止跟踪的目录");
+        foreach (var path in UntrackedDirectories) InstanceSettings.ValidatePath(path, Tr("停止跟踪的目录"));
         foreach (var entry in UntrackedInstances)
         {
             ArgumentNullException.ThrowIfNull(entry);
-            InstanceSettings.ValidatePath(entry.SourcePath, "已取消登记的来源");
+            InstanceSettings.ValidatePath(entry.SourcePath, Tr("已取消登记的来源"));
             ArgumentNullException.ThrowIfNull(entry.SourceKey);
-            InstanceSettings.ValidateText(entry.SourceKey, 2048, "已取消登记的实例标识");
+            InstanceSettings.ValidateText(entry.SourceKey, 2048, Tr("已取消登记的实例标识"));
         }
         var directories = new HashSet<string>(WonderPath.Comparer);
         foreach (var directory in GameDirectories)
         {
-            InstanceSettings.ValidatePath(directory, "游戏目录");
-            if (!directories.Add(Path.TrimEndingDirectorySeparator(Path.GetFullPath(directory)))) throw new ArgumentException("游戏目录重复。");
+            InstanceSettings.ValidatePath(directory, Tr("游戏目录"));
+            if (!directories.Add(Path.TrimEndingDirectorySeparator(Path.GetFullPath(directory)))) throw new ArgumentException(Tr("游戏目录重复。"));
         }
         ArgumentNullException.ThrowIfNull(GlobalSettings);
         GlobalSettings.Validate();
-        if (GlobalSettings.GameDirectory is not null) throw new ArgumentException("游戏目录只能针对单个实例设置。");
+        if (GlobalSettings.GameDirectory is not null) throw new ArgumentException(Tr("游戏目录只能针对单个实例设置。"));
         var ids = new HashSet<string>(StringComparer.Ordinal);
         foreach (var instance in Instances)
         {
             ArgumentNullException.ThrowIfNull(instance);
             (instance with { GlobalSettings = GlobalSettings }).Validate();
-            if (!ids.Add(instance.Id)) throw new ArgumentException("实例标识重复。");
+            if (!ids.Add(instance.Id)) throw new ArgumentException(Tr("实例标识重复。"));
         }
-        if (SelectedInstanceId is not null && !ids.Contains(SelectedInstanceId)) throw new ArgumentException("所选实例不存在。");
+        if (SelectedInstanceId is not null && !ids.Contains(SelectedInstanceId)) throw new ArgumentException(Tr("所选实例不存在。"));
         ValidateOfflineUsername(OfflineUsername);
     }
 
     public static void ValidateOfflineUsername(string username)
     {
         if (username is null || username.Length is < 3 or > 16 || !username.All(c => char.IsAsciiLetterOrDigit(c) || c == '_'))
-            throw new ArgumentException("离线用户名必须为 3–16 位英文字母、数字或下划线。");
+            throw new ArgumentException(Tr("离线用户名必须为 3–16 位英文字母、数字或下划线。"));
     }
 }
 

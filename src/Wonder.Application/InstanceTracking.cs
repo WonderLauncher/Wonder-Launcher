@@ -2,6 +2,7 @@
 // Additional terms: see ADDITIONAL_TERMS.md in the repository root.
 
 using Wonder.Core;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Application;
 
@@ -12,7 +13,7 @@ public sealed partial class InstanceService
     private void UntrackInstance(InstanceCatalog catalog, string id)
     {
         var item = Require(catalog, id);
-        if (_launchId == id) throw new InvalidOperationException("实例正在启动或运行，暂不能移除登记。");
+        if (_launchId == id) throw new InvalidOperationException(Tr("实例正在启动或运行，暂不能移除登记。"));
         if (!catalog.UntrackedInstances.Any(entry => MatchesUntracked(entry, item)))
             catalog.UntrackedInstances.Add(new(Full(item.SourcePath), TrackingKey(item)));
         catalog.Instances.Remove(item);
@@ -22,9 +23,9 @@ public sealed partial class InstanceService
     public Task<string?> StopTrackingDirectoryAsync(string path) => CommitAsync(catalog =>
     {
         var root = Full(path);
-        if (!catalog.GameDirectories.Any(existing => Same(existing, root))) throw new InvalidOperationException("游戏目录未登记。");
+        if (!catalog.GameDirectories.Any(existing => Same(existing, root))) throw new InvalidOperationException(Tr("游戏目录未登记。"));
         if (catalog.Instances.Any(item => item.Id == _launchId && InTrackingRoot(item, root)))
-            throw new InvalidOperationException("此目录中的实例正在启动或运行，暂不能停止跟踪。");
+            throw new InvalidOperationException(Tr("此目录中的实例正在启动或运行，暂不能停止跟踪。"));
         catalog.GameDirectories.RemoveAll(existing => Within(existing, root));
         catalog.Instances.RemoveAll(item => InTrackingRoot(item, root));
         if (!catalog.UntrackedDirectories.Any(existing => Same(existing, root))) catalog.UntrackedDirectories.Add(root);

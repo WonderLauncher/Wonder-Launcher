@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Wonder.Core;
 using Wonder.Extensibility.Contracts;
 using Wonder.Workspace;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Desktop;
 
@@ -76,34 +77,34 @@ public sealed partial class MainWindow
                 OpenInstanceManager();
                 _instanceManager!.ShowInstanceList();
                 return _instances.Catalog.Instances.Count == 0
-                    ? "实例列表已打开。可以先导入已有实例，也可以继续了解其他功能。"
-                    : "实例列表已打开。点击实例可切换目标；看完后回到这里继续。";
+                    ? Tr("实例列表已打开。可以先导入已有实例，也可以继续了解其他功能。")
+                    : Tr("实例列表已打开。点击实例可切换目标；看完后回到这里继续。");
             case PluginGuideTarget.InstanceMemory:
                 if (_instances.SelectedInstance is { } instance)
                 {
                     OpenInstanceManager();
                     _instanceManager!.ShowMemorySettings(instance.Id);
-                    return "已打开所选实例的 Java 与内存设置。修改后需在该窗口保存；看完后继续。";
+                    return Tr("已打开所选实例的 Java 与内存设置。修改后需在该窗口保存；看完后继续。");
                 }
                 OpenSettings();
                 _settingsWindow!.ShowGameMemorySettings();
-                return "尚未选择实例，已打开全局 Java 与内存设置。可以先了解，也可以稍后导入实例。";
+                return Tr("尚未选择实例，已打开全局 Java 与内存设置。可以先了解，也可以稍后导入实例。");
             case PluginGuideTarget.InstanceLaunch:
             case PluginGuideTarget.InstanceOverview:
                 _workspace.EnsureInstanceOverview(target == PluginGuideTarget.InstanceLaunch ? ComponentIds.Launch : ComponentIds.Instances);
                 Activate();
                 return _instances.SelectedInstance is null
-                    ? "实例管理、启动和日志入口已在工作区显示。选择实例后即可使用启动按钮；现在可以继续。"
-                    : "实例管理、启动和日志入口已在工作区显示。是否启动由你决定，看完后继续。";
+                    ? Tr("实例管理、启动和日志入口已在工作区显示。选择实例后即可使用启动按钮；现在可以继续。")
+                    : Tr("实例管理、启动和日志入口已在工作区显示。是否启动由你决定，看完后继续。");
             case PluginGuideTarget.InstanceLaunchLog:
                 _workspace.EnsureInstanceOverview(ComponentIds.LaunchLog);
                 Activate();
-                return "已定位到启动日志。启动后可在这里查看输出和错误；还未启动时，日志可以为空。";
+                return Tr("已定位到启动日志。启动后可在这里查看输出和错误；还未启动时，日志可以为空。");
             case PluginGuideTarget.PluginConfiguration:
                 OpenPluginManager();
                 if (!_pluginManagerWindow!.OpenConfiguration(pluginId))
-                    throw new InvalidOperationException("当前插件配置暂时无法打开。");
-                return "已打开这个插件的配置。保存后会应用新配置，引导会从已记录的位置继续。";
+                    throw new InvalidOperationException(Tr("当前插件配置暂时无法打开。"));
+                return Tr("已打开这个插件的配置。保存后会应用新配置，引导会从已记录的位置继续。");
             default:
                 return "";
         }

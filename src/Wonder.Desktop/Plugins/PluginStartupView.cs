@@ -6,6 +6,7 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Wonder.Extensibility;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Desktop;
 
@@ -20,7 +21,7 @@ internal sealed class PluginStartupView : Border
         Background = Brush.Parse("#14161A");
         Padding = new Thickness(40);
         Child = new ScrollViewer { Content = _lines };
-        AutomationProperties.SetName(this, "Wonder 启动信息");
+        AutomationProperties.SetName(this, Tr("Wonder 启动信息"));
     }
 
     public void ShowLines(IReadOnlyList<PluginStartupPlayback.Line> lines)

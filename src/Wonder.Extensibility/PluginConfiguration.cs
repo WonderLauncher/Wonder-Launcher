@@ -2,6 +2,7 @@
 // Additional terms: see ADDITIONAL_TERMS.md in the repository root.
 using System.Text.Json;
 using System.Text.Encodings.Web;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Extensibility;
 
@@ -57,7 +58,7 @@ public static class PluginConfiguration
     public static void ValidateSchema(PluginConfigurationSchema schema)
     {
         if (schema is not { Version: 1, Fields: { Length: > 0 and <= 64 } })
-            throw new InvalidDataException("插件配置声明的版本或字段数量无效。");
+            throw new InvalidDataException(Tr("插件配置声明的版本或字段数量无效。"));
         var keys = new HashSet<string>(StringComparer.Ordinal);
         foreach (var field in schema.Fields)
         {
@@ -72,7 +73,7 @@ public static class PluginConfiguration
                 field.Type == "choice" && (field.Options is not { Length: > 0 and <= 128 } options ||
                     options.Any(option => option is null || option.Length > 256) || options.Distinct(StringComparer.Ordinal).Count() != options.Length) ||
                 field.Type != "choice" && field.Options is not null)
-                throw new InvalidDataException("插件配置字段声明无效：" + field?.Key);
+                throw new InvalidDataException(Tr("插件配置字段声明无效：") + field?.Key);
             ValidateValue(field, field.Default);
         }
     }
@@ -84,15 +85,15 @@ public static class PluginConfiguration
         {
             using var document = JsonDocument.Parse(json, new JsonDocumentOptions { AllowDuplicateProperties = false });
             if (document.RootElement.ValueKind != JsonValueKind.Object)
-                throw new InvalidDataException("插件配置必须是 JSON 对象。");
+                throw new InvalidDataException(Tr("插件配置必须是 JSON 对象。"));
             foreach (var field in schema.Fields)
             {
                 if (!document.RootElement.TryGetProperty(field.Key, out var value))
-                    throw new InvalidDataException("插件配置缺少字段：" + field.Label + "（" + field.Key + "）。");
+                    throw new InvalidDataException(Tr("插件配置缺少字段：") + field.Label + "（" + field.Key + "）。");
                 ValidateValue(field, value);
             }
         }
-        catch (JsonException error) { throw new InvalidDataException("插件配置不是有效 JSON。", error); }
+        catch (JsonException error) { throw new InvalidDataException(Tr("插件配置不是有效 JSON。"), error); }
     }
 
     private static void ValidateValue(PluginConfigurationField field, JsonElement value)
@@ -107,7 +108,7 @@ public static class PluginConfiguration
                 (field.Minimum is null || number >= field.Minimum) && (field.Maximum is null || number <= field.Maximum),
             _ => false
         };
-        if (!valid) throw new InvalidDataException("插件配置字段的类型、范围或选项无效：" + field.Label + "（" + field.Key + "）。");
+        if (!valid) throw new InvalidDataException(Tr("插件配置字段的类型、范围或选项无效：") + field.Label + "（" + field.Key + "）。");
     }
 
     internal static bool Equivalent(PluginConfigurationSchema? left, PluginConfigurationSchema? right) =>

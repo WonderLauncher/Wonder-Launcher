@@ -5,6 +5,7 @@ using Avalonia;
 using Wonder.Extensibility;
 using Wonder.Extensibility.Contracts;
 using Wonder.Workspace;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Desktop;
 
@@ -50,7 +51,7 @@ public sealed partial class WorkspaceView
             return;
         }
         if (Bounds.Width <= 0 || Bounds.Height <= 0) return;
-        if (!Document.Areas.Any()) Document.AddArea().Title = "工作区";
+        if (!Document.Areas.Any()) Document.AddArea().Title = Tr("工作区");
         var snapshot = Snapshot;
         var areas = Document.Areas.Where(area => area.SidebarEdge == SidebarEdge.None && area.PluginBoardDefinitionId is null)
             .ToDictionary(area => area.Id);

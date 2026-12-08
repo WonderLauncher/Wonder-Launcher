@@ -5,6 +5,7 @@ using System.Collections.ObjectModel;
 using Avalonia.Threading;
 using Wonder.Extensibility.Contracts;
 using Wonder.Workspace;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Desktop.Components;
 
@@ -32,7 +33,7 @@ internal sealed class ComponentHost : IDisposable
 
     public ComponentDefinition GetDefinition(ComponentItem item) =>
         Registry.Find(item.Application.DefinitionId)?.Definition ??
-        new(item.Application.DefinitionId, "组件不可用", "组件定义未注册；原有内容与位置已保留。", 280, 190);
+        new(item.Application.DefinitionId, Tr("组件不可用"), Tr("组件定义未注册；原有内容与位置已保留。"), 280, 190);
 
     internal ComponentOutline? GetOutline(ComponentItem item, ComponentVariant variant)
     {
@@ -51,7 +52,7 @@ internal sealed class ComponentHost : IDisposable
             _applications.Add(application.Id, entry);
         }
         else if (!ReferenceEquals(entry.Application, application))
-            throw new InvalidOperationException("同一个应用标识不能同时绑定到不同的数据对象。");
+            throw new InvalidOperationException(Tr("同一个应用标识不能同时绑定到不同的数据对象。"));
         return new ComponentSession(entry, visible);
     }
 
@@ -125,14 +126,14 @@ internal sealed class ComponentHost : IDisposable
             if (registration is null)
             {
                 Status = ComponentRunStatus.Unavailable;
-                Error = "尚未安装或注册：" + Application.DefinitionId;
+                Error = Tr("尚未安装或注册：") + Application.DefinitionId;
                 Publish();
                 return;
             }
             Run(() =>
             {
                 _state = new StateAccess(this);
-                Runtime = registration.CreateRuntime(_state) ?? throw new InvalidOperationException("组件没有提供运行实例。");
+                Runtime = registration.CreateRuntime(_state) ?? throw new InvalidOperationException(Tr("组件没有提供运行实例。"));
                 var runtime = Runtime;
                 _runtimeChanged = (_, _) =>
                 {
@@ -188,7 +189,7 @@ internal sealed class ComponentHost : IDisposable
             Values = new ReadOnlyDictionary<string, string>(new Dictionary<string, string>(Application.State));
             var available = _host.Registry.Find(Application.DefinitionId) is not null;
             Status = available ? ComponentRunStatus.Loading : ComponentRunStatus.Unavailable;
-            Error = available ? null : "尚未安装或注册：" + Application.DefinitionId;
+            Error = available ? null : Tr("尚未安装或注册：") + Application.DefinitionId;
             if (available && _visibleViews > 0) Initialize();
             else Publish();
         }
@@ -261,7 +262,7 @@ internal sealed class ComponentHost : IDisposable
                 Dispatcher.UIThread.VerifyAccess();
                 if (string.IsNullOrWhiteSpace(key) || key.Length > 80 || value is null || value.Length > 65_536 ||
                     !entry.Application.State.ContainsKey(key) && entry.Application.State.Count >= 64)
-                    throw new ArgumentException("组件数据超出了允许的大小。");
+                    throw new ArgumentException(Tr("组件数据超出了允许的大小。"));
                 if (entry.Application.State.TryGetValue(key, out var previous) && previous == value) return;
                 entry.Application.State[key] = value;
                 entry.RefreshValues();

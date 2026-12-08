@@ -2,6 +2,7 @@
 // Additional terms: see ADDITIONAL_TERMS.md in the repository root.
 using System.Text.RegularExpressions;
 using Wonder.Core;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Desktop;
 
@@ -10,12 +11,12 @@ internal sealed record ResourceVersionFamily(string Name, IReadOnlyList<Resource
 
 internal static partial class ResourceVersionGroups
 {
-    internal const string OtherVersions = "快照及其他";
+    internal static string OtherVersions => Tr("快照及其他");
 
     public static IReadOnlyList<ResourceVersionFamily> Create(IReadOnlyList<ResourceVersion> releases)
     {
         var groups = releases
-            .SelectMany(release => release.GameVersions.Where(x => !string.IsNullOrWhiteSpace(x)).Distinct(StringComparer.Ordinal).DefaultIfEmpty("未标注版本"), (release, version) => (release, version))
+            .SelectMany(release => release.GameVersions.Where(x => !string.IsNullOrWhiteSpace(x)).Distinct(StringComparer.Ordinal).DefaultIfEmpty(Tr("未标注版本")), (release, version) => (release, version))
             .SelectMany(x => x.release.Loaders.Where(y => !string.IsNullOrWhiteSpace(y)).Distinct(StringComparer.OrdinalIgnoreCase).DefaultIfEmpty(""), (x, loader) => (x.release, x.version, loader: loader.ToLowerInvariant()))
             .GroupBy(x => (x.version, x.loader))
             .Select(g => new ResourceVersionGroup(g.Key.version, g.Key.loader,
@@ -40,13 +41,13 @@ internal static partial class ResourceVersionGroups
     public static string DescribeCoverage(IReadOnlyList<ResourceVersionFamily> families)
     {
         var versions = families.SelectMany(x => x.Groups).Select(x => x.MinecraftVersion)
-            .Where(x => x != "未标注版本").Distinct(StringComparer.Ordinal).ToArray();
+            .Where(x => x != Tr("未标注版本")).Distinct(StringComparer.Ordinal).ToArray();
         var numeric = versions.Where(x => FamilyName(x) != OtherVersions).ToArray();
-        if (numeric.Length == 0) return versions.Length == 0 ? "未标注" : string.Join("、", versions.Take(5)) + (versions.Length > 5 ? $" 等 {versions.Length} 个版本" : "");
+        if (numeric.Length == 0) return versions.Length == 0 ? Tr("未标注") : string.Join(Tr("、"), versions.Take(5)) + (versions.Length > 5 ? TrFormat($" 等 {versions.Length} 个版本") : "");
         if (versions.Length == 1) return versions[0];
         var newest = numeric.MaxBy(SortKey);
         var oldest = numeric.MinBy(SortKey);
-        return newest == oldest ? $"{newest} 等 {versions.Length} 个版本" : $"{oldest} 至 {newest} · {versions.Length} 个版本";
+        return newest == oldest ? TrFormat($"{newest} 等 {versions.Length} 个版本") : TrFormat($"{oldest} 至 {newest} · {versions.Length} 个版本");
     }
 
     private static string FamilyName(string version)

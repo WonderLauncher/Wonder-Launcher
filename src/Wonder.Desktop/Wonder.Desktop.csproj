@@ -21,9 +21,11 @@
     <EmbeddedResource Include="Assets/Presets/DefaultHome.wonderdesktop" LogicalName="Wonder.DefaultHome" />
     <AssemblyMetadata Include="WonderSentryDsn" Value="$(WonderSentryDsn)" />
     <AssemblyMetadata Include="WonderDistribution" Value="$(WonderDistribution)" />
+    <AssemblyMetadata Include="WonderReleaseTagSuffix" Value="$(WonderReleaseTagSuffix)" />
     <EmbeddedResource Include="Plugins/index.json" LogicalName="Wonder.PluginCatalog" />
     <PackageReference Include="Avalonia.Desktop" Version="12.1.1" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="12.1.1" />
+    <PackageReference Include="Tmds.DBus.Protocol" Version="0.94.1" />
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4314.35"
                       ExcludeAssets="compile;build;buildTransitive" GeneratePathProperty="true" />
     <Reference Include="Microsoft.Web.WebView2.Core" HintPath="$(PkgMicrosoft_Web_WebView2)/lib_manual/netcoreapp3.0/Microsoft.Web.WebView2.Core.dll" />

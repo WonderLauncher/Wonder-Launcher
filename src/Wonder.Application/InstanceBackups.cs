@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Additional terms: see ADDITIONAL_TERMS.md in the repository root.
 using Wonder.Core;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Application;
 
@@ -22,7 +23,7 @@ public interface IInstanceBackupFiles
 
 public sealed partial class InstanceService
 {
-    private IInstanceBackupFiles BackupFiles => _files as IInstanceBackupFiles ?? throw new InvalidOperationException("当前环境未提供实例备份服务。");
+    private IInstanceBackupFiles BackupFiles => _files as IInstanceBackupFiles ?? throw new InvalidOperationException(Tr("当前环境未提供实例备份服务。"));
     public bool CanManageBackups => _files is IInstanceBackupFiles;
 
     public Task CreateInstanceBackupAsync(string id, string archivePath, bool includeSaves, CancellationToken ct = default) =>
@@ -75,7 +76,7 @@ public sealed partial class InstanceService
         RunExclusiveFileOperationAsync(async catalog =>
         {
             var instance = Require(catalog, id);
-            if (!CanRestoreInPlace(id, preview)) throw new InvalidOperationException("原位还原需要同一 ID 的独占 Wonder 实例。请选择还原到新目录。");
+            if (!CanRestoreInPlace(id, preview)) throw new InvalidOperationException(Tr("原位还原需要同一 ID 的独占 Wonder 实例。请选择还原到新目录。"));
             ValidateOwnedPath(instance.RootDirectory);
             ValidateBackupLocation(preview.ArchivePath, instance);
             using var reservation = _fileCoordinator.ReserveMutation(instance.RootDirectory);
@@ -93,7 +94,7 @@ public sealed partial class InstanceService
             next.SelectedInstanceId = result.Id;
             next.Validate();
             _store.Save(Copy(next), Copy(catalog));
-            lock (_gate) { _catalog = next; _browseDirectory = result.GameDirectoryGroup; StatusMessage = "已还原并登记 " + result.Name; }
+            lock (_gate) { _catalog = next; _browseDirectory = result.GameDirectoryGroup; StatusMessage = Tr("已还原并登记 ") + result.Name; }
         }, ct);
 
     private static string? LocalJava(GameInstance source)
@@ -113,14 +114,14 @@ public sealed partial class InstanceService
     private static void ValidateBackupLocation(string path, GameInstance source)
     {
         if (!Path.IsPathFullyQualified(path) || Within(path, source.RootDirectory) || Within(path, source.EffectiveSettings.GameDirectory!))
-            throw new ArgumentException("请选择实例和实际游戏目录以外的完整路径。");
+            throw new ArgumentException(Tr("请选择实例和实际游戏目录以外的完整路径。"));
     }
 
     private void ValidateNewBackupRoot(InstanceCatalog catalog, string path)
     {
-        if (!Path.IsPathFullyQualified(path)) throw new ArgumentException("请输入新实例的完整目录。");
+        if (!Path.IsPathFullyQualified(path)) throw new ArgumentException(Tr("请输入新实例的完整目录。"));
         ValidateOwnedPath(path);
         if (catalog.Instances.Any(i => Within(path, i.RootDirectory) || Within(path, i.ResolveSettings(catalog.GlobalSettings).GameDirectory!)))
-            throw new InvalidOperationException("请选择现有实例及其游戏数据目录之外的新位置。");
+            throw new InvalidOperationException(Tr("请选择现有实例及其游戏数据目录之外的新位置。"));
     }
 }

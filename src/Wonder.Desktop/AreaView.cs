@@ -9,6 +9,7 @@ using Avalonia.Media;
 using Wonder.Workspace;
 using Wonder.Desktop.Components;
 using Wonder.Extensibility.Contracts;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Desktop;
 
@@ -53,7 +54,7 @@ internal sealed class AreaView : Border, IDisposable
         Grid.SetColumn(_title, 1);
         Grid.SetColumn(_panelSwitch, 2);
         Grid.SetColumn(_hint, 3);
-        AutomationProperties.SetName(_panelSwitch, "切换功能区面板");
+        AutomationProperties.SetName(_panelSwitch, Tr("切换功能区面板"));
         _panelSwitch.Click += (_, _) =>
         {
             var next = (ActivePanelIndex + 1) % Math.Max(1, PanelCount);
@@ -64,7 +65,7 @@ internal sealed class AreaView : Border, IDisposable
         header.Children.Add(_title);
         header.Children.Add(_panelSwitch);
         header.Children.Add(_hint);
-        ToolTip.SetTip(header, "长按顶边栏拖动：目标边缘上下左右摆放，中央交换位置");
+        ToolTip.SetTip(header, Tr("长按顶边栏拖动：目标边缘上下左右摆放，中央交换位置"));
         _canvas = new Canvas { ClipToBounds = true, Margin = new Thickness(Inset, 0, Inset, Inset) };
         Grid.SetRow(_canvas, 1);
         grid.Children.Add(header);
@@ -106,7 +107,7 @@ internal sealed class AreaView : Border, IDisposable
         if (_title.Text != Area.Title)
         {
             _title.Text = Area.Title;
-            ToolTip.SetTip(_title, Area.Title + "\n右键可重命名功能区");
+            ToolTip.SetTip(_title, Area.Title + Tr("\n右键可重命名功能区"));
         }
         var current = Area.Components.ToHashSet();
         foreach (var view in Components.Values.ToArray())
@@ -120,7 +121,7 @@ internal sealed class AreaView : Border, IDisposable
         var empty = Area.Components.Count == 0 && BoardView is null;
         if (empty && _placeholder is null)
         {
-            _placeholder = new TextBlock { Text = "右键打开组件库，或拖入组件", FontSize = 12, Foreground = Palette.Muted, IsHitTestVisible = false };
+            _placeholder = new TextBlock { Text = Tr("右键打开组件库，或拖入组件"), FontSize = 12, Foreground = Palette.Muted, IsHitTestVisible = false };
             Canvas.SetLeft(_placeholder, 10);
             Canvas.SetTop(_placeholder, 12);
             _canvas.Children.Add(_placeholder);
@@ -233,9 +234,9 @@ internal sealed class AreaView : Border, IDisposable
         Opacity = source ? .65 : 1;
         _hint.Text = target ? placement switch
         {
-            AreaPlacement.Top => "放在上方", AreaPlacement.Bottom => "放在下方",
-            AreaPlacement.Left => "放在左侧", AreaPlacement.Right => "放在右侧", _ => "松开交换"
-        } : source ? "拖动中" : pending ? "按住…" : "⠿";
+            AreaPlacement.Top => Tr("放在上方"), AreaPlacement.Bottom => Tr("放在下方"),
+            AreaPlacement.Left => Tr("放在左侧"), AreaPlacement.Right => Tr("放在右侧"), _ => Tr("松开交换")
+        } : source ? Tr("拖动中") : pending ? Tr("按住…") : "⠿";
         _hint.FontSize = source || target || pending ? 11 : 18;
     }
 
@@ -321,7 +322,7 @@ internal sealed class AreaView : Border, IDisposable
         _panelSwitch.IsVisible = paged;
         if (paged)
         {
-            var label = $"面板 {active + 1}/{PanelCount} ›";
+            var label = TrFormat($"面板 {active + 1}/{PanelCount} ›");
             if (!Equals(_panelSwitch.Content, label)) _panelSwitch.Content = label;
         }
         if (BoardView is { } board)

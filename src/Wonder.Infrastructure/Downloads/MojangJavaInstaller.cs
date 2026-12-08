@@ -5,6 +5,7 @@ using System.Text.Json;
 using Wonder.Application;
 using Wonder.Core;
 using static Wonder.Infrastructure.LocalFiles;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Infrastructure;
 
@@ -26,24 +27,24 @@ public static class MojangJavaInstaller
             "x86" or "i386" or "i486" or "i586" or "i686" => Architecture.X86,
             "amd64" or "x86_64" or "x86-64" or "x64" => Architecture.X64,
             "aarch64" or "arm64" => Architecture.Arm64,
-            _ => throw new InvalidDataException("无法识别现有 Java 的架构：" + javaArchitecture)
+            _ => throw new InvalidDataException(Tr("无法识别现有 Java 的架构：") + javaArchitecture)
         };
         var platform = OperatingSystem.IsWindows() ? arch switch { Architecture.X64 => "windows-x64", Architecture.X86 => "windows-x86", Architecture.Arm64 => "windows-arm64", _ => "" }
             : OperatingSystem.IsMacOS() ? arch switch { Architecture.Arm64 => "mac-os-arm64", Architecture.X64 => "mac-os", _ => "" }
             : arch switch { Architecture.X64 => "linux", Architecture.X86 => "linux-i386", Architecture.Arm64 => "linux-arm64", _ => "" };
-        progress?.Report(new("获取适配的 Java 运行环境"));
+        progress?.Report(new(Tr("获取适配的 Java 运行环境")));
         var official = options with { Source = DownloadSource.Official };
         using var index = JsonDocument.Parse(await engine.GetStringAsync(IndexUrl, official, ct));
         var candidate = index.RootElement.Get(platform).Get(component).Items().FirstOrDefault();
         var descriptor = candidate.Get("manifest");
         var url = descriptor.Get("url").Text();
-        if (url is null) throw new InvalidDataException($"Mojang 未提供当前平台所需的 {component}，请指定已安装的 Java。");
+        if (url is null) throw new InvalidDataException(TrFormat($"Mojang 未提供当前平台所需的 {component}，请指定已安装的 Java。"));
         var manifestUrl = DownloadSourceResolver.RequireUrl(url, "piston-meta.mojang.com", "launchermeta.mojang.com");
         var manifestText = await engine.GetStringAsync(manifestUrl.AbsoluteUri, official, ct);
         MinecraftDownloadCatalog.VerifyMetadata(manifestText, descriptor.Get("sha1").Text(), Size(descriptor));
         using var manifest = JsonDocument.Parse(manifestText);
         var files = manifest.RootElement.Get("files");
-        if (files.ValueKind != JsonValueKind.Object) throw new InvalidDataException("Java 运行环境文件列表无效。");
+        if (files.ValueKind != JsonValueKind.Object) throw new InvalidDataException(Tr("Java 运行环境文件列表无效。"));
         var downloads = new List<DownloadFile>();
         var executables = new List<string>();
         var links = new List<(string Path, string Target)>();
@@ -61,17 +62,17 @@ public static class MojangJavaInstaller
                     var algorithm = raw.Get("sha256").Text() is null ? "SHA1" : "SHA256";
                     var hash = raw.Get(algorithm.ToLowerInvariant()).Text();
                     if (hash is null || hash.Length != (algorithm == "SHA256" ? 64 : 40) || !hash.All(char.IsAsciiHexDigit))
-                        throw new InvalidDataException("Java 文件缺少有效的完整性校验值。");
+                        throw new InvalidDataException(Tr("Java 文件缺少有效的完整性校验值。"));
                     var address = DownloadSourceResolver.RequireUrl(raw.Get("url").Text(), "piston-data.mojang.com", "launcher.mojang.com");
                     downloads.Add(new(address.AbsoluteUri, destination, hash, algorithm, Size(raw)));
                     if (value.Get("executable").Boolean() == true) executables.Add(destination);
                     break;
                 case "link":
-                    var target = value.Get("target").Text() ?? throw new InvalidDataException("Java 链接目标为空。");
+                    var target = value.Get("target").Text() ?? throw new InvalidDataException(Tr("Java 链接目标为空。"));
                     var resolved = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(destination)!, target));
-                    if (!IsWithin(root, resolved)) throw new InvalidDataException("Java 链接目标越界。");
+                    if (!IsWithin(root, resolved)) throw new InvalidDataException(Tr("Java 链接目标越界。"));
                     links.Add((destination, target)); break;
-                default: throw new InvalidDataException("不支持的 Java 文件类型。");
+                default: throw new InvalidDataException(Tr("不支持的 Java 文件类型。"));
             }
         }
         foreach (var directory in directories) Directory.CreateDirectory(directory);
@@ -92,20 +93,20 @@ public static class MojangJavaInstaller
         }
         var name = OperatingSystem.IsWindows() ? "java.exe" : "java";
         return downloads.Select(x => x.Destination).FirstOrDefault(x => Path.GetFileName(x) == name && Path.GetFileName(Path.GetDirectoryName(x)) == "bin")
-            ?? throw new InvalidDataException("Java 运行环境缺少可执行文件。");
+            ?? throw new InvalidDataException(Tr("Java 运行环境缺少可执行文件。"));
     }
 
     private static long Size(JsonElement value) => value.Get("size") is { ValueKind: JsonValueKind.Number } node && node.TryGetInt64(out var size) && size >= 0
-        ? size : throw new InvalidDataException("Java 下载清单缺少有效的文件大小。");
+        ? size : throw new InvalidDataException(Tr("Java 下载清单缺少有效的文件大小。"));
 
     private static bool IsWithin(string root, string path) => Path.GetFullPath(path).StartsWith(Path.TrimEndingDirectorySeparator(Path.GetFullPath(root)) + Path.DirectorySeparatorChar, WonderPath.Comparison);
 
     private static string SafeRuntimePath(string root, string relative, string? expectedLinkTarget = null)
     {
         if (Path.IsPathRooted(relative) || relative.Contains('\\') || relative.Contains(':') || relative.Split('/').Any(x => x is "" or "." or ".." || x.Any(char.IsControl)))
-            throw new InvalidDataException("Java 文件路径越界。");
+            throw new InvalidDataException(Tr("Java 文件路径越界。"));
         var path = Path.GetFullPath(Path.Combine(root, relative));
-        if (!IsWithin(root, path)) throw new InvalidDataException("Java 文件路径越界。");
+        if (!IsWithin(root, path)) throw new InvalidDataException(Tr("Java 文件路径越界。"));
         // Never write through a pre-existing symlink in a resumed staging directory.
         var fullRoot = Path.GetFullPath(root);
         for (var current = path; current is not null && (WonderPath.Comparer.Equals(fullRoot, current) || IsWithin(root, current)); current = Path.GetDirectoryName(current))
@@ -124,7 +125,7 @@ public static class MojangJavaInstaller
                 var expected = Path.GetFullPath(Path.Combine(parent, expectedLinkTarget));
                 if (IsWithin(root, expected) && WonderPath.Comparer.Equals(expected, Path.GetFullPath(Path.Combine(parent, actualTarget)))) continue;
             }
-            throw new InvalidDataException("Java 安装目录包含不匹配的符号链接。");
+            throw new InvalidDataException(Tr("Java 安装目录包含不匹配的符号链接。"));
         }
         return path;
     }

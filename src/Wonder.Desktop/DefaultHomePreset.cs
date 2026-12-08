@@ -2,6 +2,7 @@
 // Additional terms: see ADDITIONAL_TERMS.md in the repository root.
 
 using Wonder.Workspace;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Desktop;
 
@@ -14,14 +15,21 @@ internal static class DefaultHomePreset
     internal static LauncherSettings CreateSettings() =>
         DesktopPersonalization.Apply(new LauncherSettings(), Package.Personalization);
 
-    internal static WorkspaceDocument CreateWorkspace() => Package.Layout!.Prepare(new WorkspaceDocument());
+    internal static WorkspaceDocument CreateWorkspace() => LocalizeWorkspace(Package.Layout!.Prepare(new WorkspaceDocument()));
+
+    internal static WorkspaceDocument LocalizeWorkspace(WorkspaceDocument workspace)
+    {
+        foreach (var area in workspace.Areas)
+            if (area.Title == "主页") area.Title = Tr("主页");
+        return workspace;
+    }
 
     private static DesktopLayoutPackage Load()
     {
         using var stream = typeof(DefaultHomePreset).Assembly.GetManifestResourceStream("Wonder.DefaultHome")
-            ?? throw new InvalidDataException("启动器缺少内置主页预设。");
+            ?? throw new InvalidDataException(Tr("启动器缺少内置主页预设。"));
         var package = DesktopLayoutPackage.ReadAsync(stream).GetAwaiter().GetResult();
-        if (package.Layout is null) throw new InvalidDataException("内置主页预设缺少布局。");
+        if (package.Layout is null) throw new InvalidDataException(Tr("内置主页预设缺少布局。"));
         return package;
     }
 }

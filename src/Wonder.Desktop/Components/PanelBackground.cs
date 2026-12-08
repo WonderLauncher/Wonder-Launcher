@@ -9,6 +9,7 @@ using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform.Storage;
 using Wonder.UI.Avalonia;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Desktop.Components;
 
@@ -35,7 +36,7 @@ internal sealed class PanelBackground : IDisposable
         Button = new GlassButton(8, new Thickness(0)) { Quiet = true, Width = Size, Height = Size,
             HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(Inset, Top, 0, 0),
             HorizontalContentAlignment = HorizontalAlignment.Center, Content = PanelGlyphs.Picture(15) };
-        AutomationProperties.SetName(Button, "设置面板背景图");
+        AutomationProperties.SetName(Button, Tr("设置面板背景图"));
         Button.Click += (_, _) => Clicked();
         Load();
         Refresh();
@@ -53,7 +54,7 @@ internal sealed class PanelBackground : IDisposable
         var available = _context.ShortcutId is not null && _context.DataDirectory is not null;
         Button.IsVisible = _context.ShortcutId is not null;
         Button.IsEnabled = !_context.IsPreview && available;
-        ToolTip.SetTip(Button, _bitmap is null ? "选择本地图片作为面板背景" : "更换或清除面板背景图");
+        ToolTip.SetTip(Button, _bitmap is null ? Tr("选择本地图片作为面板背景") : Tr("更换或清除面板背景图"));
     }
 
     private void Load()
@@ -76,11 +77,11 @@ internal sealed class PanelBackground : IDisposable
     internal MenuFlyout BuildMenu()
     {
         var flyout = new MenuFlyout { Placement = PlacementMode.BottomEdgeAlignedLeft };
-        var replace = new MenuItem { Header = "更换背景图…" };
-        AutomationProperties.SetName(replace, "更换面板背景图");
+        var replace = new MenuItem { Header = Tr("更换背景图…") };
+        AutomationProperties.SetName(replace, Tr("更换面板背景图"));
         replace.Click += (_, _) => UiOperation.Start(PickAsync, () => _disposed);
-        var clear = new MenuItem { Header = "清除背景图" };
-        AutomationProperties.SetName(clear, "清除面板背景图");
+        var clear = new MenuItem { Header = Tr("清除背景图") };
+        AutomationProperties.SetName(clear, Tr("清除面板背景图"));
         clear.Click += (_, _) => Clear();
         flyout.Items.Add(replace);
         flyout.Items.Add(clear);
@@ -92,8 +93,8 @@ internal sealed class PanelBackground : IDisposable
         if (TopLevel.GetTopLevel(Button)?.StorageProvider is not { CanOpen: true } storage) return;
         var files = await storage.OpenFilePickerAsync(new FilePickerOpenOptions
         {
-            Title = "选择面板背景图", AllowMultiple = false,
-            FileTypeFilter = [new FilePickerFileType("图片") { Patterns = ["*.png", "*.jpg", "*.jpeg", "*.webp", "*.bmp", "*.gif"],
+            Title = Tr("选择面板背景图"), AllowMultiple = false,
+            FileTypeFilter = [new FilePickerFileType(Tr("图片")) { Patterns = ["*.png", "*.jpg", "*.jpeg", "*.webp", "*.bmp", "*.gif"],
                 MimeTypes = ["image/png", "image/jpeg", "image/webp", "image/bmp", "image/gif"] }]
         });
         if (_disposed || files.FirstOrDefault() is not { } file) return;
@@ -104,7 +105,7 @@ internal sealed class PanelBackground : IDisposable
             int read;
             while ((read = await stream.ReadAsync(buffer)) != 0)
             {
-                if (memory.Length + read > ShortcutAppearance.MaximumSourceBytes) { ToolTip.SetTip(Button, "图片过大，请选择 24 MiB 以内的图片"); return; }
+                if (memory.Length + read > ShortcutAppearance.MaximumSourceBytes) { ToolTip.SetTip(Button, Tr("图片过大，请选择 24 MiB 以内的图片")); return; }
                 memory.Write(buffer, 0, read);
             }
         }
@@ -117,7 +118,7 @@ internal sealed class PanelBackground : IDisposable
     {
         if (_disposed || !ShortcutAppearance.SaveBackground(_context.DataDirectory, _context.ShortcutId, image))
         {
-            ToolTip.SetTip(Button, "无法使用这张图片，请选择常见格式且边长不超过 8192 像素的图片");
+            ToolTip.SetTip(Button, Tr("无法使用这张图片，请选择常见格式且边长不超过 8192 像素的图片"));
             return false;
         }
         Load();

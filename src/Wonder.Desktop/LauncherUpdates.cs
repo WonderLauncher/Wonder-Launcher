@@ -5,6 +5,7 @@ using System.ComponentModel;
 using System.Net;
 using System.Text.Json;
 using Wonder.Core;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Desktop;
 
@@ -44,8 +45,8 @@ internal sealed class LauncherUpdates
     internal bool Ready => _staged is not null;
     internal LauncherRelease? Release { get; private set; }
     internal int? Progress { get; private set; }
-    internal string Edition => IsSourceBuild ? "源码构建 · 基础轻量版" : CanInstall ? "标准轻量版" : "便携版";
-    internal string Status { get; private set; } = "尚未检查更新。";
+    internal string Edition => IsSourceBuild ? Tr("源码构建 · 基础轻量版") : CanInstall ? Tr("标准轻量版") : Tr("便携版");
+    internal string Status { get; private set; } = Tr("尚未检查更新。");
     internal string? LastResult { get; }
 
     internal bool SetAutomatic(bool enabled)
@@ -66,7 +67,7 @@ internal sealed class LauncherUpdates
                 if (_stagedAutomatically && Ready)
                 {
                     DiscardStaged();
-                    Status = "自动更新已关闭。可手动下载更新。";
+                    Status = Tr("自动更新已关闭。可手动下载更新。");
                 }
             }
             Changed?.Invoke();
@@ -75,7 +76,7 @@ internal sealed class LauncherUpdates
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
             LauncherDiagnostics.Warn("SaveLauncherUpdatePreference", error);
-            Status = "未能保存自动更新设置，请检查 WonderData 的写入权限。";
+            Status = Tr("未能保存自动更新设置，请检查 WonderData 的写入权限。");
             Changed?.Invoke();
             return false;
         }
@@ -85,16 +86,16 @@ internal sealed class LauncherUpdates
 
     internal Task CheckAsync(bool automatic = false) => RunAsync(automatic, async (operation, stop) =>
     {
-        ShowStatus("正在检查 GitHub Releases…");
+        ShowStatus(Tr("正在检查 GitHub Releases…"));
         var current = Version.Parse(LauncherBuildInfo.Version);
         Release = await _releases.CheckAsync(current, _installation?.AssetSuffix, stop);
         stop.ThrowIfCancellationRequested();
         ShowStatus(Release switch
         {
-            null => "当前已是最新版本。",
-            _ when IsSourceBuild => $"发现新版本 {Release.Version}。可从发行页获取源码。",
-            { Asset: null } => $"发现 {Release.Version}。当前发行类型暂无匹配的可校验下载文件。",
-            _ => $"发现新版本 {Release.Version}。"
+            null => Tr("当前已是最新版本。"),
+            _ when IsSourceBuild => TrFormat($"发现新版本 {Release.Version}。可从发行页获取源码。"),
+            { Asset: null } => TrFormat($"发现 {Release.Version}。当前发行类型暂无匹配的可校验下载文件。"),
+            _ => TrFormat($"发现新版本 {Release.Version}。")
         });
         if (automatic && Release?.Asset is not null) await DownloadCoreAsync(Release, operation, stop);
     });
@@ -108,7 +109,7 @@ internal sealed class LauncherUpdates
         var installer = _installer!;
         var staged = installer.Prepare(release);
         Progress = 0;
-        ShowStatus($"正在下载 {release.Version}，下载完成后会校验 SHA-256。");
+        ShowStatus(TrFormat($"正在下载 {release.Version}，下载完成后会校验 SHA-256。"));
         var progress = new Progress<int>(value =>
         {
             if (_closed || _operation != operation) return;
@@ -121,7 +122,7 @@ internal sealed class LauncherUpdates
             stop.ThrowIfCancellationRequested();
             _staged = staged;
             _stagedAutomatically = _automaticOperation;
-            ShowStatus($"已下载并校验 {release.Version}。退出后安装，也可现在重启更新。");
+            ShowStatus(TrFormat($"已下载并校验 {release.Version}。退出后安装，也可现在重启更新。"));
         }
         finally
         {
@@ -137,7 +138,7 @@ internal sealed class LauncherUpdates
         _automaticOperation = automatic;
         try { await action(operation, operation.Token); }
         catch (OperationCanceledException) when (operation.IsCancellationRequested)
-        { if (!_closed) ShowStatus("已取消自动更新。"); }
+        { if (!_closed) ShowStatus(Tr("已取消自动更新。")); }
         catch (Exception error) when (error is HttpRequestException or IOException or InvalidDataException
             or UnauthorizedAccessException or JsonException or OperationCanceledException)
         {
@@ -145,11 +146,11 @@ internal sealed class LauncherUpdates
             if (!_closed) ShowStatus(error switch
             {
                 HttpRequestException { StatusCode: HttpStatusCode.TooManyRequests or HttpStatusCode.Forbidden } =>
-                    "GitHub 限制了更新请求，请稍后重试或打开发行页。",
-                HttpRequestException or OperationCanceledException => "暂时无法连接 GitHub，请稍后重试。",
+                    Tr("GitHub 限制了更新请求，请稍后重试或打开发行页。"),
+                HttpRequestException or OperationCanceledException => Tr("暂时无法连接 GitHub，请稍后重试。"),
                 InvalidDataException => error.Message,
-                JsonException => "GitHub 发行信息格式异常，请稍后重试。",
-                _ => "无法写入更新文件，请检查轻量版所在目录的写入权限和剩余空间。"
+                JsonException => Tr("GitHub 发行信息格式异常，请稍后重试。"),
+                _ => Tr("无法写入更新文件，请检查轻量版所在目录的写入权限和剩余空间。")
             });
         }
         finally
@@ -176,7 +177,7 @@ internal sealed class LauncherUpdates
             catch (Exception error) when (error is IOException or UnauthorizedAccessException or Win32Exception or InvalidOperationException)
             {
                 LauncherDiagnostics.Warn("StartLauncherUpdate", error);
-                LauncherUpdateInstaller.SaveResult(_dataDirectory, "无法启动更新进程。当前启动器仍可使用。");
+                LauncherUpdateInstaller.SaveResult(_dataDirectory, Tr("无法启动更新进程。当前启动器仍可使用。"));
             }
         }
         DiscardStaged();

@@ -6,6 +6,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Security.Cryptography;
 using Wonder.Core;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Desktop;
 
@@ -22,7 +23,7 @@ internal sealed class LauncherUpdateInstaller(LauncherInstallation installation,
     {
         var current = new FileInfo(installation.Executable);
         if (!installation.IsLightweight || (current.Attributes & FileAttributes.ReparsePoint) != 0)
-            throw new IOException("请直接从轻量版文件启动 Wonder 后再更新。");
+            throw new IOException(Tr("请直接从轻量版文件启动 Wonder 后再更新。"));
         return new(Guid.NewGuid(), release.Version, release.Asset!, current.Length, current.LastWriteTimeUtc.Ticks);
     }
 
@@ -39,7 +40,7 @@ internal sealed class LauncherUpdateInstaller(LauncherInstallation installation,
             Invariant(update.Asset.Size), Invariant(update.InstalledLength), Invariant(update.InstalledWriteTicks),
             Invariant(parent.Id), Invariant(parent.StartTime.ToUniversalTime().Ticks), restart ? "restart" : "exit"
         }) start.ArgumentList.Add(value);
-        using var worker = Process.Start(start) ?? throw new IOException("无法启动轻量版更新进程。");
+        using var worker = Process.Start(start) ?? throw new IOException(Tr("无法启动轻量版更新进程。"));
     }
 
     internal static int Run(string[] args)
@@ -73,7 +74,7 @@ internal sealed class LauncherUpdateInstaller(LauncherInstallation installation,
             {
                 Replace(staged, backup, sha256, size, originalSize, originalStamp, restart);
                 replaced = true;
-                SaveResult(dataDirectory, $"已更新到 {version}。");
+                SaveResult(dataDirectory, TrFormat($"已更新到 {version}。"));
             }
             if (restart) Launch();
             DeleteTemporary(backup);
@@ -95,8 +96,8 @@ internal sealed class LauncherUpdateInstaller(LauncherInstallation installation,
                 { LauncherDiagnostics.Warn("RestoreLauncherExecutable", rollbackError); }
             }
             var result = replaced
-                ? "新版已安装，未能自动启动。请双击轻量版文件。"
-                : "更新未能安装，当前启动器仍可使用。可以重新检查更新。";
+                ? Tr("新版已安装，未能自动启动。请双击轻量版文件。")
+                : Tr("更新未能安装，当前启动器仍可使用。可以重新检查更新。");
             SaveResult(dataDirectory, result);
             if (!replaced && restart)
             {
@@ -113,11 +114,11 @@ internal sealed class LauncherUpdateInstaller(LauncherInstallation installation,
     internal void Replace(string staged, string backup, string sha256, long size, long originalSize, long originalStamp, bool keepBackup)
     {
         if ((File.GetAttributes(staged) & FileAttributes.ReparsePoint) != 0)
-            throw new InvalidDataException("临时更新文件已改变。");
+            throw new InvalidDataException(Tr("临时更新文件已改变。"));
         using (var input = File.OpenRead(staged))
         {
             if (input.Length != size || !Convert.ToHexString(SHA256.HashData(input)).Equals(sha256, StringComparison.OrdinalIgnoreCase))
-                throw new InvalidDataException("安装前的 SHA-256 校验失败。");
+                throw new InvalidDataException(Tr("安装前的 SHA-256 校验失败。"));
         }
         if (OperatingSystem.IsLinux()) File.SetUnixFileMode(staged, File.GetUnixFileMode(installation.Executable));
 
@@ -126,7 +127,7 @@ internal sealed class LauncherUpdateInstaller(LauncherInstallation installation,
             var original = new FileInfo(installation.Executable);
             if (!original.Exists || original.Length != originalSize || original.LastWriteTimeUtc.Ticks != originalStamp ||
                 (original.Attributes & FileAttributes.ReparsePoint) != 0)
-                throw new InvalidDataException("启动器文件已改变，请从当前版本重新检查更新。");
+                throw new InvalidDataException(Tr("启动器文件已改变，请从当前版本重新检查更新。"));
             try
             {
                 if (keepBackup && !File.Exists(backup)) File.Copy(installation.Executable, backup);
@@ -145,7 +146,7 @@ internal sealed class LauncherUpdateInstaller(LauncherInstallation installation,
     private LauncherInstanceGuard AcquireProfile()
     {
         if (LauncherInstanceGuard.TryAcquire(dataDirectory, out var guard, out _)) return guard!;
-        throw new IOException("此 Wonder 数据目录仍在使用。");
+        throw new IOException(Tr("此 Wonder 数据目录仍在使用。"));
     }
 
     private static void WaitForParent(int id, long startTicks)
@@ -158,7 +159,7 @@ internal sealed class LauncherUpdateInstaller(LauncherInstallation installation,
             try
             {
                 if (!parent.HasExited && parent.StartTime.ToUniversalTime().Ticks == startTicks && !parent.WaitForExit(45_000))
-                    throw new TimeoutException("等待旧启动器退出超时。");
+                    throw new TimeoutException(Tr("等待旧启动器退出超时。"));
             }
             catch (InvalidOperationException) when (parent.HasExited) { }
         }
@@ -167,7 +168,7 @@ internal sealed class LauncherUpdateInstaller(LauncherInstallation installation,
     private void Launch()
     {
         var start = new ProcessStartInfo(installation.Executable) { WorkingDirectory = installation.Directory };
-        using var process = Process.Start(start) ?? throw new IOException("无法重新打开 Wonder。");
+        using var process = Process.Start(start) ?? throw new IOException(Tr("无法重新打开 Wonder。"));
     }
 
     internal static string PreferenceDirectory(string dataDirectory) => Path.Combine(dataDirectory, "launcher-updates");

@@ -11,6 +11,7 @@ using Avalonia.Layout;
 using Wonder.Desktop.Components;
 using Wonder.Extensibility.Contracts;
 using Wonder.Workspace;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Desktop;
 
@@ -22,7 +23,7 @@ internal sealed class ComponentLibraryView : Border
     private readonly WrapPanel _cards;
     private readonly TextBlock _status;
     private readonly List<WonderLibraryApplicationView> _entries = [];
-    private readonly TextBlock _noMatches = PageStyles.Hint("没有找到匹配组件。");
+    private readonly TextBlock _noMatches = PageStyles.Hint(Tr("没有找到匹配组件。"));
     private readonly HashSet<string> _collapsedApplications = new(StringComparer.Ordinal);
     private readonly Canvas _dragLayer = new() { IsHitTestVisible = false, ClipToBounds = true };
     private ComponentView? _dragPreview;
@@ -48,18 +49,18 @@ internal sealed class ComponentLibraryView : Border
         var layout = new Grid { RowDefinitions = new RowDefinitions("Auto,Auto,*,Auto") };
         var header = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(0, 0, 0, 24) };
         var headings = new StackPanel { Spacing = 8 };
-        headings.Children.Add(PageStyles.PageTitle("组件库"));
-        headings.Children.Add(PageStyles.Hint("在这里直接使用，也可拖到功能区。"));
+        headings.Children.Add(PageStyles.PageTitle(Tr("组件库")));
+        headings.Children.Add(PageStyles.Hint(Tr("在这里直接使用，也可拖到功能区。")));
         header.Children.Add(headings);
-        var back = new Button { Content = "收起组件库", VerticalAlignment = VerticalAlignment.Top, Padding = new Thickness(12, 10) };
-        AutomationProperties.SetName(back, "返回工作区");
+        var back = new Button { Content = Tr("收起组件库"), VerticalAlignment = VerticalAlignment.Top, Padding = new Thickness(12, 10) };
+        AutomationProperties.SetName(back, Tr("返回工作区"));
         back.Click += (_, _) => close();
         Grid.SetColumn(back, 1);
         header.Children.Add(back);
         layout.Children.Add(header);
 
-        _search = new TextBox { PlaceholderText = "搜索组件", HorizontalAlignment = HorizontalAlignment.Stretch, Margin = new Thickness(0, 0, 0, 22) };
-        AutomationProperties.SetName(_search, "搜索组件");
+        _search = new TextBox { PlaceholderText = Tr("搜索组件"), HorizontalAlignment = HorizontalAlignment.Stretch, Margin = new Thickness(0, 0, 0, 22) };
+        AutomationProperties.SetName(_search, Tr("搜索组件"));
         Grid.SetRow(_search, 1);
         layout.Children.Add(_search);
 
@@ -100,7 +101,7 @@ internal sealed class ComponentLibraryView : Border
         AddHandler(DragDrop.DropEvent, ShortcutDrop, RoutingStrategies.Bubble, true);
     }
 
-    private const string UsageHint = "拖出创建快捷方式；把功能区组件拖回此页可移除该快捷方式，应用与数据保留。";
+    private static string UsageHint => Tr("拖出创建快捷方式；把功能区组件拖回此页可移除该快捷方式，应用与数据保留。");
 
     public void Detach()
     {
@@ -139,7 +140,7 @@ internal sealed class ComponentLibraryView : Border
         else EndPreview();
         e.DragEffects = accepted ? DragDropEffects.Move : DragDropEffects.None;
         e.Handled = true;
-        _status.Text = accepted ? "松开移除此快捷方式 · 库内应用和共享数据保留 · Esc 取消" : UsageHint;
+        _status.Text = accepted ? Tr("松开移除此快捷方式 · 库内应用和共享数据保留 · Esc 取消") : UsageHint;
     }
 
     private void ShortcutDrop(object? sender, DragEventArgs e)
@@ -149,7 +150,7 @@ internal sealed class ComponentLibraryView : Border
         EndPreview();
         e.DragEffects = removed ? DragDropEffects.Move : DragDropEffects.None;
         e.Handled = true;
-        _status.Text = removed ? "已移除这处快捷方式，库内应用和其他快捷方式仍可继续使用。" : UsageHint;
+        _status.Text = removed ? Tr("已移除这处快捷方式，库内应用和其他快捷方式仍可继续使用。") : UsageHint;
     }
 
     private void RefreshCards()
@@ -200,7 +201,7 @@ internal sealed class ComponentLibraryView : Border
             HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
         };
         preview.SetRuntimeVisible(_runtimeVisible);
-        ToolTip.SetTip(preview, "点击使用 · 拖动到功能区创建快捷方式");
+        ToolTip.SetTip(preview, Tr("点击使用 · 拖动到功能区创建快捷方式"));
         WireDrag(preview, item, definition.Title, preview);
         var entry = new WonderLibraryApplicationView(definition, registration, preview, !_collapsedApplications.Contains(item.Id), expanded =>
         {
@@ -270,7 +271,7 @@ internal sealed class ComponentLibraryView : Border
                 var preview = FloatingComponentPreview.TryShow(this, _workspace, item.Application, anchor);
                 var drag = _capturedDrag = new CapturedDrag(source, trigger.Pointer, item.Application, anchor,
                     component, preview, HoverTipBehavior.SuppressForNativeDrag());
-                _status.Text = $"正在拖动「{title}」；移到功能区后松开，Esc 取消。";
+                _status.Text = TrFormat($"正在拖动「{title}」；移到功能区后松开，Esc 取消。");
                 UpdateCapturedDrag(drag, screenPoint);
                 return;
             }
@@ -283,12 +284,12 @@ internal sealed class ComponentLibraryView : Border
                     : null;
                 var data = new DataTransfer();
                 data.Add(DataTransferItem.Create(LibraryComponentTransfer.Format, new LibraryComponentTransfer(item.Application, anchor, floating != null)));
-                _status.Text = $"正在拖动「{title}」；移到功能区后松开，Esc 取消。";
+                _status.Text = TrFormat($"正在拖动「{title}」；移到功能区后松开，Esc 取消。");
                 using var hoverSuppression = HoverTipBehavior.SuppressForNativeDrag();
                 if (floating == null) ShowPreview(item.Application, e.GetPosition(_dragLayer), anchor);
                 var effect = await DragDrop.DoDragDropAsync(trigger, data, DragDropEffects.Copy);
                 if (TopLevel.GetTopLevel(source) is not null)
-                    _status.Text = effect == DragDropEffects.Copy ? $"已创建「{title}」的快捷方式，数据实时同步。" : "已取消放置，库中应用保留。";
+                    _status.Text = effect == DragDropEffects.Copy ? TrFormat($"已创建「{title}」的快捷方式，数据实时同步。") : Tr("已取消放置，库中应用保留。");
             }
             finally
             {
@@ -342,7 +343,7 @@ internal sealed class ComponentLibraryView : Border
     {
         if (floating) EndPreview();
         else ShowPreview(item, _dragLayer.PointToClient(screenPoint), anchor);
-        _status.Text = "松开移除此快捷方式 · 库内应用和共享数据保留 · Esc 取消";
+        _status.Text = Tr("松开移除此快捷方式 · 库内应用和共享数据保留 · Esc 取消");
     }
 
     internal void ClearCapturedWorkspaceDrag()
@@ -361,7 +362,7 @@ internal sealed class ComponentLibraryView : Border
         EndPreview();
         drag.Component?.SetSelected(false);
         _workspace.ClearLibraryDrop();
-        _status.Text = placed ? "已创建快捷方式，数据实时同步。" : "已取消放置，库中应用保留。";
+        _status.Text = placed ? Tr("已创建快捷方式，数据实时同步。") : Tr("已取消放置，库中应用保留。");
     }
 
     private void ShowPreview(ComponentItem item, Point position, ComponentGrabAnchor anchor)

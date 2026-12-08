@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Additional terms: see ADDITIONAL_TERMS.md in the repository root.
 using Wonder.Extensibility.Contracts;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Extensibility;
 
@@ -24,10 +25,10 @@ public sealed partial class PluginManager
                 !InRange(step.CharacterMilliseconds, 0, 200) || step.CursorBlinkCount is < 0 or > 8 ||
                 !InRange(step.CursorBlinkMilliseconds, 50, 1000) || !InRange(step.HoldMilliseconds, 0, 10_000) ||
                 step.Color is not null && !Color(step.Color)))
-            throw new InvalidDataException("插件启动序列的文字、颜色或时间无效。");
+            throw new InvalidDataException(Tr("插件启动序列的文字、颜色或时间无效。"));
         var snapshot = sequence with { Steps = Array.AsReadOnly(sequence.Steps.ToArray()) };
         if (new PluginStartupPlayback([snapshot]).DurationMilliseconds > 60_000)
-            throw new InvalidDataException("插件启动序列不能超过一分钟。");
+            throw new InvalidDataException(Tr("插件启动序列不能超过一分钟。"));
         return snapshot;
     }
 }

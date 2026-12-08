@@ -2,6 +2,7 @@
 // Additional terms: see ADDITIONAL_TERMS.md in the repository root.
 
 using Wonder.Core;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Application;
 
@@ -24,7 +25,7 @@ public sealed partial class InstanceService
         string? refreshDirectory = null;
         async Task<InstanceRepairResult> RepairFiles(InstanceCatalog catalog)
         {
-            var repair = _repair ?? throw new InvalidOperationException("当前环境未提供实例修复服务。");
+            var repair = _repair ?? throw new InvalidOperationException(Tr("当前环境未提供实例修复服务。"));
             var registered = Require(catalog, id);
             var instance = preparingInstance ?? registered with { GlobalSettings = catalog.GlobalSettings };
             foreach (var path in new[] { instance.LibraryDirectory, instance.AssetsDirectory, instance.VersionsDirectory,

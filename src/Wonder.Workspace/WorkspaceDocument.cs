@@ -2,6 +2,7 @@
 // Additional terms: see ADDITIONAL_TERMS.md in the repository root.
 
 using System.Text.Json.Serialization;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Workspace;
 
@@ -63,7 +64,7 @@ public sealed class ComponentItem
     {
         if (ReferenceEquals(this, source) || source.ApplicationId is not null || !ReferenceEquals(source.Application, source) ||
             DefinitionId != source.DefinitionId || HasLocalState)
-            throw new InvalidDataException("工作区应用引用不能指向自身或其他快捷方式。");
+            throw new InvalidDataException(Tr("工作区应用引用不能指向自身或其他快捷方式。"));
         application = source;
         ApplicationId = source.Id;
     }
@@ -72,7 +73,7 @@ public sealed class ComponentItem
 public sealed class Area
 {
     [JsonRequired] public string Id { get; set; } = Guid.NewGuid().ToString("N");
-    public string Title { get; set; } = "区域";
+    public string Title { get; set; } = Tr("区域");
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? PluginBoardDefinitionId { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
@@ -130,7 +131,7 @@ public sealed class WorkspaceDocument
     public void EnsureLibrary(IEnumerable<string>? definitionIds = null)
     {
         if (Library is null)
-            throw new InvalidDataException("工作区组件库不能为空。");
+            throw new InvalidDataException(Tr("工作区组件库不能为空。"));
         var byId = new Dictionary<string, ComponentItem>(StringComparer.Ordinal);
         var byDefinition = new Dictionary<string, ComponentItem>(StringComparer.Ordinal);
         foreach (var source in Library)
@@ -139,7 +140,7 @@ public sealed class WorkspaceDocument
                 !ComponentIds.IsValid(source.DefinitionId) || !source.IsStateValid() ||
                 source.ApplicationId is not null || source.HasPresentationProperties ||
                 !ReferenceEquals(source.Application, source) || !byId.TryAdd(source.Id, source))
-                throw new InvalidDataException("工作区组件库的应用标识、种类或引用无效。");
+                throw new InvalidDataException(Tr("工作区组件库的应用标识、种类或引用无效。"));
             byDefinition.TryAdd(source.DefinitionId, source);
         }
 
@@ -148,16 +149,16 @@ public sealed class WorkspaceDocument
         {
             if (shortcut is null || string.IsNullOrWhiteSpace(shortcut.Id) || shortcut.Id.Length > 80 ||
                 !ComponentIds.IsValid(shortcut.DefinitionId) || shortcut.HasLocalState || !byId.TryAdd(shortcut.Id, shortcut))
-                throw new InvalidDataException("工作区快捷方式的标识、定义或状态无效。");
+                throw new InvalidDataException(Tr("工作区快捷方式的标识、定义或状态无效。"));
             if (shortcut.ApplicationId is not null &&
                 (!byId.TryGetValue(shortcut.ApplicationId, out var source) || !Library.Contains(source) ||
                  source.DefinitionId != shortcut.DefinitionId || ReferenceEquals(source, shortcut)))
-                throw new InvalidDataException("工作区快捷方式引用了不存在或不匹配的应用。");
+                throw new InvalidDataException(Tr("工作区快捷方式引用了不存在或不匹配的应用。"));
         }
 
         var requestedDefinitions = (definitionIds ?? [ComponentIds.Settings]).Concat(shortcuts.Select(item => item.DefinitionId)).Distinct(StringComparer.Ordinal).ToArray();
         if (requestedDefinitions.Any(id => !ComponentIds.IsValid(id)))
-            throw new InvalidDataException("工作区组件定义标识无效。");
+            throw new InvalidDataException(Tr("工作区组件定义标识无效。"));
         foreach (var definitionId in requestedDefinitions)
         {
             if (byDefinition.ContainsKey(definitionId))
@@ -178,7 +179,7 @@ public sealed class WorkspaceDocument
     public ComponentItem CreateApplication(string definitionId)
     {
         if (!ComponentIds.IsValid(definitionId))
-            throw new ArgumentException("组件定义标识无效。", nameof(definitionId));
+            throw new ArgumentException(Tr("组件定义标识无效。"), nameof(definitionId));
         var application = new ComponentItem { DefinitionId = definitionId };
         Library.Add(application);
         return application;
@@ -188,7 +189,7 @@ public sealed class WorkspaceDocument
     {
         ArgumentNullException.ThrowIfNull(application);
         if (!Library.Contains(application) || application.ApplicationId is not null || !ReferenceEquals(application.Application, application))
-            throw new ArgumentException("只能为当前组件库中的应用创建快捷方式。", nameof(application));
+            throw new ArgumentException(Tr("只能为当前组件库中的应用创建快捷方式。"), nameof(application));
         var shortcut = new ComponentItem { DefinitionId = application.DefinitionId };
         shortcut.BindApplication(application);
         return shortcut;
@@ -198,7 +199,7 @@ public sealed class WorkspaceDocument
     {
         var document = CreateEmpty();
         var area = document.AddArea();
-        area.Title = "工作区";
+        area.Title = Tr("工作区");
         area.Components.Add(document.CreateShortcut(document.Library.Single(item => item.DefinitionId == ComponentIds.Settings)));
         return document;
     }
@@ -208,7 +209,7 @@ public sealed class WorkspaceDocument
         if (!Enum.IsDefined(axis))
             throw new ArgumentOutOfRangeException(nameof(axis));
 
-        var area = new Area { Title = $"区域 {Areas.Count() + 1}" };
+        var area = new Area { Title = TrFormat($"区域 {Areas.Count() + 1}") };
         if (Root is null)
         {
             Root = new LayoutNode { Area = area };
@@ -216,7 +217,7 @@ public sealed class WorkspaceDocument
         }
 
         var leaf = Nodes(Root).FirstOrDefault(node => node.Area is not null && (besideAreaId is null || node.Area.Id == besideAreaId))
-            ?? throw new ArgumentException("找不到要分割的区域。", nameof(besideAreaId));
+            ?? throw new ArgumentException(Tr("找不到要分割的区域。"), nameof(besideAreaId));
         leaf.Area!.SidebarEdge = SidebarEdge.None;
         leaf.First = new LayoutNode { Area = leaf.Area };
         leaf.Second = new LayoutNode { Area = area };
@@ -230,7 +231,7 @@ public sealed class WorkspaceDocument
     public Area? AddPluginBoardArea(string definitionId, string title)
     {
         if (!ComponentIds.IsValid(definitionId) || string.IsNullOrWhiteSpace(title))
-            throw new ArgumentException("工作台需要有效的组件标识和标题。");
+            throw new ArgumentException(Tr("工作台需要有效的组件标识和标题。"));
         if (Areas.FirstOrDefault(area => area.PluginBoardDefinitionId == definitionId) is { } existing)
         {
             existing.PluginBoardPaused = false;

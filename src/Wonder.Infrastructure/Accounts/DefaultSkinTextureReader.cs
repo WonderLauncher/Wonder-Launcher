@@ -4,6 +4,7 @@ using System.IO.Compression;
 using System.Text.Json;
 using Wonder.Core;
 using static Wonder.Infrastructure.LocalFiles;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Infrastructure;
 
@@ -56,7 +57,7 @@ public static class DefaultSkinTextureReader
     private static string ModernEntry(string textureName, string variant)
     {
         if (textureName is not ("alex" or "ari" or "efe" or "kai" or "makena" or "noor" or "steve" or "sunny" or "zuri") || variant is not ("classic" or "slim"))
-            throw new ArgumentException("默认皮肤无效。");
+            throw new ArgumentException(Tr("默认皮肤无效。"));
         return (variant == "slim" ? "slim/" : "wide/") + textureName + ".png";
     }
 

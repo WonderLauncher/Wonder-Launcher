@@ -3,6 +3,7 @@
 
 using System.Text;
 using Wonder.Core;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Application;
 
@@ -50,7 +51,7 @@ internal sealed class LaunchTranscript : IDisposable
                 else
                 {
                     _truncated = true;
-                    _writer!.WriteLine("[Wonder] 启动记录超过 32 MiB，后续输出请查看归档中的最近日志和游戏日志。");
+                    _writer!.WriteLine(Tr("[Wonder] 启动记录超过 32 MiB，后续输出请查看归档中的最近日志和游戏日志。"));
                 }
             }
             catch (IOException error)

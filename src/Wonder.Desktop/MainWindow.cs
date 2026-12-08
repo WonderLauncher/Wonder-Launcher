@@ -14,6 +14,7 @@ using Wonder.Core;
 using Wonder.Infrastructure;
 using Wonder.Desktop.Components;
 using Wonder.UI.Avalonia;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Desktop;
 
@@ -33,9 +34,17 @@ public sealed partial class MainWindow : Window
 
     public MainWindow(string? workspacePath = null, string? settingsPath = null) : this(workspacePath, settingsPath, null) { }
 
-    internal MainWindow(string? workspacePath, string? settingsPath, Action<WorkspaceDocument>? saveWorkspace)
+    internal MainWindow(string? workspacePath, string? settingsPath, Action<WorkspaceDocument>? saveWorkspace,
+        LauncherStartupPreferences? startup = null)
     {
-        Title = "奇想我的世界启动器 · Wonder Minecraft Launcher";
+        _workspacePath = workspacePath ?? LauncherDataPaths.WorkspacePath;
+        var dataDirectory = System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(_workspacePath))!;
+        _store = new WorkspaceStore(_workspacePath);
+        _settingsPath = settingsPath ?? (workspacePath is null ? LauncherDataPaths.SettingsPath : System.IO.Path.Combine(dataDirectory, "settings.json"));
+        _settingsStore = new LauncherSettingsStore(_settingsPath);
+        var settingsMissing = ReadStartupSettings(startup);
+
+        Title = Tr("奇想我的世界启动器 · Wonder Minecraft Launcher");
         Width = 1180;
         Height = 780;
         MinWidth = 760;
@@ -49,11 +58,6 @@ public sealed partial class MainWindow : Window
             ? "Noto Sans CJK SC,Noto Sans CJK TC,WenQuanYi Micro Hei,DejaVu Sans,sans-serif"
             : "Microsoft YaHei UI,Microsoft YaHei,Segoe UI,sans-serif");
         WonderMark.ApplyIcon(this);
-        _workspacePath = workspacePath ?? LauncherDataPaths.WorkspacePath;
-        var dataDirectory = System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(_workspacePath))!;
-        _store = new WorkspaceStore(_workspacePath);
-        _settingsPath = settingsPath ?? (workspacePath is null ? LauncherDataPaths.SettingsPath : System.IO.Path.Combine(dataDirectory, "settings.json"));
-        _settingsStore = new LauncherSettingsStore(_settingsPath);
         try
         {
             System.IO.Directory.CreateDirectory(dataDirectory);
@@ -63,17 +67,17 @@ public sealed partial class MainWindow : Window
         catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException or ArgumentException)
         {
             LauncherDiagnostics.Warn("CreateDataDirectory", ex);
-            _error = $"数据目录创建失败。请检查启动器所在目录和写入权限后重启。\n{ex.Message}";
+            _error = TrFormat($"数据目录创建失败。请检查启动器所在目录和写入权限后重启。\n{ex.Message}");
             _loadFailed = true;
         }
         WorkspaceDocument document;
         var newDefaultHome = false;
-        try { document = workspacePath is null ? _store.Load(CreateDefaultHome) : _store.Load(); }
+        try { document = workspacePath is null || startup is not null ? _store.Load(CreateDefaultHome) : _store.Load(); }
         catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException or System.Text.Json.JsonException or InvalidDataException or ArgumentException)
         {
             LauncherDiagnostics.Warn("ReadWorkspace", ex);
             document = WorkspaceDocument.CreateEmpty();
-            _error = $"布局读取失败，原文件保留。\n{ex.Message}";
+            _error = TrFormat($"布局读取失败，原文件保留。\n{ex.Message}");
             _loadFailed = true;
         }
         document.EnsureLibrary();
@@ -137,10 +141,10 @@ public sealed partial class MainWindow : Window
         wordmark.Children.Add(new TextBlock { Text = "WONDER", FontFamily = new FontFamily("Bahnschrift,Segoe UI,sans-serif"), FontSize = 15, FontWeight = FontWeight.SemiBold, LetterSpacing = 1, Foreground = Palette.Text, VerticalAlignment = VerticalAlignment.Center });
         wordmark.Children.Add(new TextBlock { Text = "⌄", FontSize = 13, Foreground = Palette.Muted, VerticalAlignment = VerticalAlignment.Center });
         brandText.Children.Add(wordmark);
-        brandText.Children.Add(new TextBlock { Text = "奇想启动器", FontSize = 11, Foreground = Palette.Muted });
+        brandText.Children.Add(new TextBlock { Text = Tr("奇想启动器"), FontSize = 11, Foreground = Palette.Muted });
         brandContent.Children.Add(brandText);
         brand.Content = brandContent;
-        ToolTip.SetTip(brand, "工作区菜单 · 添加功能区与组件");
+        ToolTip.SetTip(brand, Tr("工作区菜单 · 添加功能区与组件"));
         brand.Click += (_, _) => { brand.ContextMenu = _workspace.CreateWorkspaceMenu(); brand.ContextMenu.Open(brand); };
         top.Children.Add(brand);
         var dragSpace = new Border { Background = Brushes.Transparent };
@@ -160,14 +164,14 @@ public sealed partial class MainWindow : Window
             else if (_error != null) UiOperation.Start(ShowStorageErrorAsync, () => _workspaceStorageClosed);
             else UiOperation.Start(ShowHelpAsync, () => _workspaceStorageClosed);
         };
-        ToolTip.SetTip(_saveStatus, "点击查看操作说明或存储状态");
+        ToolTip.SetTip(_saveStatus, Tr("点击查看操作说明或存储状态"));
         Grid.SetColumn(_saveStatus, 2);
         top.Children.Add(_saveStatus);
         var windowButtons = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Stretch };
-        windowButtons.Children.Add(WindowButton("最小化", () => WindowState = WindowState.Minimized, WindowGlyph.Glyph.Minimize).Button);
-        var maximizeButton = WindowButton("最大化 / 还原", ToggleMaximize, WindowGlyph.Glyph.Maximize);
+        windowButtons.Children.Add(WindowButton(Tr("最小化"), () => WindowState = WindowState.Minimized, WindowGlyph.Glyph.Minimize).Button);
+        var maximizeButton = WindowButton(Tr("最大化 / 还原"), ToggleMaximize, WindowGlyph.Glyph.Maximize);
         windowButtons.Children.Add(maximizeButton.Button);
-        windowButtons.Children.Add(WindowButton("关闭", Close, WindowGlyph.Glyph.Close, danger: true).Button);
+        windowButtons.Children.Add(WindowButton(Tr("关闭"), Close, WindowGlyph.Glyph.Close, danger: true).Button);
         PropertyChanged += (_, e) =>
         {
             if (e.Property == WindowStateProperty)
@@ -179,7 +183,7 @@ public sealed partial class MainWindow : Window
         Grid.SetRow(_workspace, 1);
         layout.Children.Add(_workspace);
         Content = new Border { BorderBrush = Palette.Line, BorderThickness = new Thickness(1), Child = layout };
-        InitializeSettings(newDefaultHome);
+        InitializeSettings(newDefaultHome, settingsMissing, startup);
         if (newDefaultHome) WorkspaceChanged(_workspace, EventArgs.Empty);
         UpdateStorageStatus();
         Opened += PlayDesktopEntrance;
@@ -318,43 +322,43 @@ public sealed partial class MainWindow : Window
 
     private void UpdateStorageStatus()
     {
-        _saveStatus.Content = _waitingToClose ? "等待本地操作完成…" :
-            _closeError != null ? _error != null ? "工作区未保存 · 点击查看" : "关闭未完成 · 点击查看" :
-            _settingsError != null ? "设置存储异常 · 点击查看" :
-            _error != null ? "工作区未保存 · 点击查看" : "WONDER  /  " + LauncherBuildInfo.Version;
+        _saveStatus.Content = _waitingToClose ? Tr("等待本地操作完成…") :
+            _closeError != null ? _error != null ? Tr("工作区未保存 · 点击查看") : Tr("关闭未完成 · 点击查看") :
+            _settingsError != null ? Tr("设置存储异常 · 点击查看") :
+            _error != null ? Tr("工作区未保存 · 点击查看") : "WONDER  /  " + LauncherBuildInfo.Version;
         _saveStatus.Foreground = _error == null && _settingsError == null && _closeError == null ? Palette.Muted : Palette.Error;
     }
 
     private Task ShowHelpAsync()
     {
-        var text = "框架只保留顶栏，其余内容都可自由布置。\n\n" +
-            $"功能区：长按顶边栏 {_settings.HoldDelayMilliseconds} 毫秒后拖动；目标区四边用于上下左右摆放，中央用于交换，按预览松开确认。\n" +
-            "改名：右键功能区或侧边栏，选择“重命名功能区…”，Enter 保存、Esc 取消，名称随布局保存。\n" +
-            "序号：默认隐藏，可在设置的“工作区”中开启“显示功能区序号”。\n" +
-            "大小：整条分隔边均可选中，按住鼠标直接拖动，无需长按。\n" +
-            "布局：右键选择左右或上下拆分；外缘功能区可从菜单收起为左、右、顶部或底部侧栏。\n" +
-            "侧边栏：把框架边缘的功能区拖小即可收起，悬停按固定厚度展开并压缩邻区。\n" +
-            "恢复：展开后拖动朝向工作区的边向内放大，松开恢复普通功能区。\n" +
-            "组件：短按按钮操作，长按后可在本区或跨功能区移动。\n" +
-            "定位：右键“拖动工作区中心”，拖动画布平移原点与组件；十字轴显示原点，离屏箭头提示方向。Esc 退出，右键可重置中心或整理组件。\n" +
-            "组件大小：个性化设置统一缩放桌面组件（50%–200%），组件中心位置不变。\n" +
-            "网格：个性化设置开启组件网格对齐，以功能区原点划分 20 DIP 方格，拖放对齐边缘；特殊自由移动插件可不吸附。\n" +
-            "取消：按 Esc 或切换窗口；移动组件/换区时在工作区外松开也会取消。\n\n" +
-            "提示：鼠标按住或跨窗口拖放时，悬浮提示暂停显示；操作提示继续保留。\n\n" +
-            "组件库：独立窗口，可直接操作应用；拖到功能区创建快捷方式，所有入口共享状态，移除快捷方式不会删除应用。\n" +
-            "移除：把功能区组件长按拖回组件库页面并松开，或使用组件右键菜单。\n" +
-            "Tab 切换按钮，Enter / 空格操作，F1 打开说明，Shift+F10 打开菜单。\n\n" +
-            "设置：通过桌面快捷方式、组件库或工作区菜单打开；外观和交互修改即时生效、自动保存。\n\n" +
-            "布局文件：\n" + _workspacePath + "\n\n设置文件：\n" + _settingsPath;
-        return ShowMessage("工作区操作", text);
+        var text = Tr("框架只保留顶栏，其余内容都可自由布置。\n\n") +
+            TrFormat($"功能区：长按顶边栏 {_settings.HoldDelayMilliseconds} 毫秒后拖动；目标区四边用于上下左右摆放，中央用于交换，按预览松开确认。\n") +
+            Tr("改名：右键功能区或侧边栏，选择“重命名功能区…”，Enter 保存、Esc 取消，名称随布局保存。\n") +
+            Tr("序号：默认隐藏，可在设置的“工作区”中开启“显示功能区序号”。\n") +
+            Tr("大小：整条分隔边均可选中，按住鼠标直接拖动，无需长按。\n") +
+            Tr("布局：右键选择左右或上下拆分；外缘功能区可从菜单收起为左、右、顶部或底部侧栏。\n") +
+            Tr("侧边栏：把框架边缘的功能区拖小即可收起，悬停按固定厚度展开并压缩邻区。\n") +
+            Tr("恢复：展开后拖动朝向工作区的边向内放大，松开恢复普通功能区。\n") +
+            Tr("组件：短按按钮操作，长按后可在本区或跨功能区移动。\n") +
+            Tr("定位：右键“拖动工作区中心”，拖动画布平移原点与组件；十字轴显示原点，离屏箭头提示方向。Esc 退出，右键可重置中心或整理组件。\n") +
+            Tr("组件大小：个性化设置统一缩放桌面组件（50%–200%），组件中心位置不变。\n") +
+            Tr("网格：个性化设置开启组件网格对齐，以功能区原点划分 20 DIP 方格，拖放对齐边缘；特殊自由移动插件可不吸附。\n") +
+            Tr("取消：按 Esc 或切换窗口；移动组件/换区时在工作区外松开也会取消。\n\n") +
+            Tr("提示：鼠标按住或跨窗口拖放时，悬浮提示暂停显示；操作提示继续保留。\n\n") +
+            Tr("组件库：独立窗口，可直接操作应用；拖到功能区创建快捷方式，所有入口共享状态，移除快捷方式不会删除应用。\n") +
+            Tr("移除：把功能区组件长按拖回组件库页面并松开，或使用组件右键菜单。\n") +
+            Tr("Tab 切换按钮，Enter / 空格操作，F1 打开说明，Shift+F10 打开菜单。\n\n") +
+            Tr("设置：通过桌面快捷方式、组件库或工作区菜单打开；外观和交互修改即时生效、自动保存。\n\n") +
+            Tr("布局文件：\n") + _workspacePath + Tr("\n\n设置文件：\n") + _settingsPath;
+        return ShowMessage(Tr("工作区操作"), text);
     }
 
-    private Task ShowStorageErrorAsync() => ShowMessage("布局存储", (_error ?? "布局已保存。") + "\n\n" + _workspacePath + (_loadFailed ? "\n\n当前会话允许体验，但不会写回原文件。请备份并移走该文件后重启，重新创建布局。" : "\n\n检查目录写入权限后点击重试保存，或继续编辑后自动重试。"), _loadFailed ? null : RetryWorkspaceSave);
+    private Task ShowStorageErrorAsync() => ShowMessage(Tr("布局存储"), (_error ?? Tr("布局已保存。")) + "\n\n" + _workspacePath + (_loadFailed ? Tr("\n\n当前会话允许体验，但不会写回原文件。请备份并移走该文件后重启，重新创建布局。") : Tr("\n\n检查目录写入权限后点击重试保存，或继续编辑后自动重试。")), _loadFailed ? null : RetryWorkspaceSave);
 
-    private Task ShowCloseErrorAsync() => ShowMessage("关闭未完成", _closeError + "\n\n" + _error,
-        Close, "重试关闭", ForceClose);
+    private Task ShowCloseErrorAsync() => ShowMessage(Tr("关闭未完成"), _closeError + "\n\n" + _error,
+        Close, Tr("重试关闭"), ForceClose);
 
-    private async Task ShowMessage(string title, string message, Action? retry = null, string retryLabel = "重试保存", Action? forceClose = null)
+    private async Task ShowMessage(string title, string message, Action? retry = null, string? retryLabel = null, Action? forceClose = null)
     {
         var dialog = new Window { Title = title, Width = 570, Height = 470, CanResize = false, WindowStartupLocation = WindowStartupLocation.CenterOwner, FontFamily = FontFamily };
         PageStyles.ApplyWindowTheme(dialog);
@@ -367,17 +371,17 @@ public sealed partial class MainWindow : Window
         stack.Children.Add(explanation);
         if (retry is not null)
         {
-            var retryButton = new Button { Content = retryLabel, HorizontalAlignment = HorizontalAlignment.Right };
+            var retryButton = new Button { Content = retryLabel ?? Tr("重试保存"), HorizontalAlignment = HorizontalAlignment.Right };
             retryButton.Click += (_, _) => { dialog.Close(); retry(); };
             stack.Children.Add(retryButton);
         }
         if (forceClose is not null)
         {
-            var forceButton = new Button { Content = "强制退出", HorizontalAlignment = HorizontalAlignment.Right, Foreground = Palette.Error };
+            var forceButton = new Button { Content = Tr("强制退出"), HorizontalAlignment = HorizontalAlignment.Right, Foreground = Palette.Error };
             forceButton.Click += (_, _) => { dialog.Close(); forceClose(); };
             stack.Children.Add(forceButton);
         }
-        var close = new Button { Content = "知道了", HorizontalAlignment = HorizontalAlignment.Right };
+        var close = new Button { Content = Tr("知道了"), HorizontalAlignment = HorizontalAlignment.Right };
         close.Click += (_, _) => dialog.Close();
         stack.Children.Add(close);
         dialog.Content = new ScrollViewer { Content = stack };

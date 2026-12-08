@@ -11,6 +11,7 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using Wonder.Application;
 using Wonder.Core;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Desktop;
 
@@ -25,7 +26,7 @@ internal sealed partial class AccountManagerWindow : ToolWindow
     private readonly string _offlineUsername;
     private readonly StackPanel _accounts = new() { Spacing = 9 };
     private readonly ContentControl _page = new();
-    private readonly TextBox _search = new() { PlaceholderText = "搜索玩家名或服务器", MaxLength = 128 };
+    private readonly TextBox _search = new() { PlaceholderText = Tr("搜索玩家名或服务器"), MaxLength = 128 };
     private readonly TextBlock _count = PageStyles.Hint("");
     private readonly StatusTextBlock _status = new();
     private readonly List<Control> _idle = [];
@@ -56,30 +57,30 @@ internal sealed partial class AccountManagerWindow : ToolWindow
         _selectedInstance = selectedInstance ?? (() => instances?.SelectedInstance);
         _instancePreviewKey = AccountAvatarLoader.InstanceKey(_selectedInstance(), _instances?.Catalog.Instances);
         _openBrowser = openBrowser ?? (uri => Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true }));
-        Title = "账户中心 · Wonder Launcher"; Width = 1100; Height = 800; MinWidth = 880; MinHeight = 660;
+        Title = Tr("账户中心 · Wonder Launcher"); Width = 1100; Height = 800; MinWidth = 880; MinHeight = 660;
         PageStyles.ApplyWindowTheme(this); WindowStartupLocation = WindowStartupLocation.CenterOwner;
         WonderMark.ApplyIcon(this);
         var layout = new Grid { RowDefinitions = new RowDefinitions("Auto,*,Auto"), Margin = new Thickness(28, 24) };
         var header = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(0, 0, 0, 22) };
         var title = new StackPanel { Spacing = 5 };
-        title.Children.Add(PageStyles.PageTitle("账户中心"));
-        title.Children.Add(PageStyles.Hint("你的游戏身份、角色外观与认证服务器")); header.Children.Add(title);
-        var servers = PageStyles.Button("认证服务器", "管理认证服务器", () => Navigate("servers"));
+        title.Children.Add(PageStyles.PageTitle(Tr("账户中心")));
+        title.Children.Add(PageStyles.Hint(Tr("你的游戏身份、角色外观与认证服务器"))); header.Children.Add(title);
+        var servers = PageStyles.Button(Tr("认证服务器"), Tr("管理认证服务器"), () => Navigate("servers"));
         servers.VerticalAlignment = VerticalAlignment.Center; Grid.SetColumn(servers, 1); header.Children.Add(servers); layout.Children.Add(header);
         var columns = new Grid { ColumnDefinitions = new ColumnDefinitions("280,24,*") };
         var left = new Grid { RowDefinitions = new RowDefinitions("Auto,Auto,*,Auto") };
         _count.Margin = new Thickness(0, 0, 0, 10); left.Children.Add(_count);
-        AutomationProperties.SetName(_search, "搜索账户"); _search.TextChanged += (_, _) => RefreshAccounts();
+        AutomationProperties.SetName(_search, Tr("搜索账户")); _search.TextChanged += (_, _) => RefreshAccounts();
         _search.Margin = new Thickness(0, 0, 0, 12); Grid.SetRow(_search, 1); left.Children.Add(_search);
         var accountScroll = Scroll(_accounts); Grid.SetRow(accountScroll, 2); left.Children.Add(accountScroll);
-        var add = PageStyles.Button("＋ 添加账户", "添加账户", () => { _reauthenticateId = null; Navigate("add"); });
+        var add = PageStyles.Button(Tr("＋ 添加账户"), Tr("添加账户"), () => { _reauthenticateId = null; Navigate("add"); });
         add.HorizontalAlignment = HorizontalAlignment.Stretch; add.HorizontalContentAlignment = HorizontalAlignment.Center; add.Margin = new Thickness(0, 12, 0, 0);
         Grid.SetRow(add, 3); left.Children.Add(add); columns.Children.Add(left);
         Grid.SetColumn(_page, 2); columns.Children.Add(_page); Grid.SetRow(columns, 1); layout.Children.Add(columns);
         var footer = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(0, 18, 0, 0) };
         _status.MaxLines = 3; footer.Children.Add(_status);
-        _cancel = PageStyles.Button("取消登录", "取消账户操作", () => { _service.CancelLogin(); if (_password is not null) _password.Text = ""; Refresh(); });
-        _copyError = PageStyles.Button("复制诊断", "复制账户诊断", () =>
+        _cancel = PageStyles.Button(Tr("取消登录"), Tr("取消账户操作"), () => { _service.CancelLogin(); if (_password is not null) _password.Text = ""; Refresh(); });
+        _copyError = PageStyles.Button(Tr("复制诊断"), Tr("复制账户诊断"), () =>
             UiOperation.Start(async () => { if (_service.Error is { } error) await CopyText(error); }, () => _closed));
         var footerActions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 }; footerActions.Children.Add(_copyError); footerActions.Children.Add(_cancel);
         Grid.SetColumn(footerActions, 1); footer.Children.Add(footerActions); Grid.SetRow(footer, 2); layout.Children.Add(footer);
@@ -112,59 +113,59 @@ internal sealed partial class AccountManagerWindow : ToolWindow
         _renderedSelectedId = _service.SelectedAccount?.Id;
         if (profile is null)
         {
-            var empty = Page(); empty.Children.Add(PageStyles.PageTitle("开始你的旅程"));
-            empty.Children.Add(PageStyles.Hint("添加微软正版、自定义认证服务器或离线账户。添加后可在桌面组件中快速切换。"));
-            empty.Children.Add(PageStyles.Button("添加第一个账户", "添加第一个账户", () => Navigate("add"))); return PageStyles.Card(empty);
+            var empty = Page(); empty.Children.Add(PageStyles.PageTitle(Tr("开始你的旅程")));
+            empty.Children.Add(PageStyles.Hint(Tr("添加微软正版、自定义认证服务器或离线账户。添加后可在桌面组件中快速切换。")));
+            empty.Children.Add(PageStyles.Button(Tr("添加第一个账户"), Tr("添加第一个账户"), () => Navigate("add"))); return PageStyles.Card(empty);
         }
         var body = Page();
         var identity = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
         var labels = new StackPanel { Spacing = 7 };
         labels.Children.Add(PageStyles.PageTitle(profile.Username));
-        labels.Children.Add(PageStyles.Hint(AccountService.KindLabel(profile.Kind) + (profile.Id == _service.SelectedAccount?.Id ? "  ·  当前启动账户" : "  ·  可切换使用")));
-        labels.Children.Add(PageStyles.Hint(profile.Kind == AccountKind.Offline ? "本地身份 · 不进行正版认证" : profile.LastValidatedAt is { } time ? "最近验证 " + time.ToLocalTime().ToString("MM-dd HH:mm") : "登录资料已保存 · 启动前自动验证"));
+        labels.Children.Add(PageStyles.Hint(AccountService.KindLabel(profile.Kind) + (profile.Id == _service.SelectedAccount?.Id ? Tr("  ·  当前启动账户") : Tr("  ·  可切换使用"))));
+        labels.Children.Add(PageStyles.Hint(profile.Kind == AccountKind.Offline ? Tr("本地身份 · 不进行正版认证") : profile.LastValidatedAt is { } time ? Tr("最近验证 ") + time.ToLocalTime().ToString("MM-dd HH:mm") : Tr("登录资料已保存 · 启动前自动验证")));
         identity.Children.Add(labels);
-        var use = IdleButton("使用此账户", "选择账户 " + profile.Username, async () => await Run(() => _service.SelectAsync(profile.Id)));
+        var use = IdleButton(Tr("使用此账户"), Tr("选择账户 ") + profile.Username, async () => await Run(() => _service.SelectAsync(profile.Id)));
         use.VerticalAlignment = VerticalAlignment.Center; Grid.SetColumn(use, 1); identity.Children.Add(use); body.Children.Add(identity);
         var uuid = new StackPanel { Spacing = 5 };
         uuid.Children.Add(PageStyles.Label("UUID")); uuid.Children.Add(PageStyles.Code(profile.Uuid, selectable: true));
-        uuid.Children.Add(PageStyles.Button("复制 UUID", "复制账户 UUID", () =>
+        uuid.Children.Add(PageStyles.Button(Tr("复制 UUID"), Tr("复制账户 UUID"), () =>
             UiOperation.Start(async () => await CopyText(profile.Uuid), () => _closed)));
-        if (profile.ServerUrl is { } server) uuid.Children.Add(PageStyles.Code("认证服务器  " + ServerName(server) + "\n" + server, selectable: true));
+        if (profile.ServerUrl is { } server) uuid.Children.Add(PageStyles.Code(Tr("认证服务器  ") + ServerName(server) + "\n" + server, selectable: true));
         body.Children.Add(PageStyles.Card(uuid, new Thickness(16, 12)));
         var actions = new WrapPanel { Orientation = Orientation.Horizontal };
         if (profile.Kind != AccountKind.Offline)
         {
-            actions.Children.Add(IdleButton("刷新资料", "刷新账户", async () => await Run(() => _service.RefreshAsync(profile.Id))));
-            actions.Children.Add(IdleButton("重新登录", "重新登录账户", () =>
+            actions.Children.Add(IdleButton(Tr("刷新资料"), Tr("刷新账户"), async () => await Run(() => _service.RefreshAsync(profile.Id))));
+            actions.Children.Add(IdleButton(Tr("重新登录"), Tr("重新登录账户"), () =>
             {
                 _reauthenticateId = profile.Id; Navigate("add");
                 if (_loginTabs is not null) _loginTabs.SelectedIndex = profile.Kind == AccountKind.Microsoft ? 0 : 1;
                 Refresh();
             }));
         }
-        actions.Children.Add(IdleButton("移除账户", "删除账户 " + profile.Username, () => ShowConfirmation(body, profile)));
+        actions.Children.Add(IdleButton(Tr("移除账户"), Tr("删除账户 ") + profile.Username, () => ShowConfirmation(body, profile)));
         foreach (Control c in actions.Children) c.Margin = new Thickness(0, 0, 8, 6); body.Children.Add(actions);
         if (profile.Kind == AccountKind.Offline)
         {
-            body.Children.Add(PageStyles.SectionTitle("离线身份"));
-            body.Children.Add(PageStyles.Hint("修改玩家名会生成新的离线 UUID，游戏可能把它视为另一位玩家，原存档中的背包和权限不会自动迁移。"));
-            var rename = Field(body, "玩家名", "修改离线玩家名", profile.Username, 16);
-            body.Children.Add(IdleButton("确认修改名字与 UUID", "重命名离线账户", async () => await Run(() => _service.RenameOfflineAsync(profile.Id, rename.Text ?? ""))));
+            body.Children.Add(PageStyles.SectionTitle(Tr("离线身份")));
+            body.Children.Add(PageStyles.Hint(Tr("修改玩家名会生成新的离线 UUID，游戏可能把它视为另一位玩家，原存档中的背包和权限不会自动迁移。")));
+            var rename = Field(body, Tr("玩家名"), Tr("修改离线玩家名"), profile.Username, 16);
+            body.Children.Add(IdleButton(Tr("确认修改名字与 UUID"), Tr("重命名离线账户"), async () => await Run(() => _service.RenameOfflineAsync(profile.Id, rename.Text ?? ""))));
             BuildOfflineSkinPicker(body, profile);
         }
         else if (profile.Kind == AccountKind.Microsoft) BuildAppearance(body, profile);
         else
         {
-            body.Children.Add(PageStyles.SectionTitle("第三方角色"));
-            body.Children.Add(PageStyles.Hint("皮肤、披风和角色资料由认证服务器管理。添加账户可选择该账号拥有的其他角色。"));
+            body.Children.Add(PageStyles.SectionTitle(Tr("第三方角色")));
+            body.Children.Add(PageStyles.Hint(Tr("皮肤、披风和角色资料由认证服务器管理。添加账户可选择该账号拥有的其他角色。")));
             body.Children.Add(BuildCharacterPreview(profile));
             BuildActiveCape(body, profile);
-            body.Children.Add(PageStyles.Hint("网站修改外观后点击“刷新资料”，同步当前皮肤和已选披风。"));
+            body.Children.Add(PageStyles.Hint(Tr("网站修改外观后点击“刷新资料”，同步当前皮肤和已选披风。")));
             if (_service.GetSkinManagementWebsite(profile.Id) is { } home)
             {
-                body.Children.Add(IdleButton("选择皮肤 · 打开认证网站 ↗", "选择第三方皮肤", () => OpenWebsite(home)));
-                body.Children.Add(PageStyles.Hint("将在默认浏览器中打开：\n" + home + "\n请在该网站登录并选择皮肤。Wonder 不向浏览器传递密码或令牌。"));
-                body.Children.Add(PageStyles.Button("设置皮肤管理网站", "设置第三方皮肤网站", () => Navigate("servers")));
+                body.Children.Add(IdleButton(Tr("选择皮肤 · 打开认证网站 ↗"), Tr("选择第三方皮肤"), () => OpenWebsite(home)));
+                body.Children.Add(PageStyles.Hint(Tr("将在默认浏览器中打开：\n") + home + Tr("\n请在该网站登录并选择皮肤。Wonder 不向浏览器传递密码或令牌。")));
+                body.Children.Add(PageStyles.Button(Tr("设置皮肤管理网站"), Tr("设置第三方皮肤网站"), () => Navigate("servers")));
             }
         }
         return Scroll(body);
@@ -173,15 +174,15 @@ internal sealed partial class AccountManagerWindow : ToolWindow
     {
         if (body.Children.OfType<Border>().Any(x => x.Name == "DeleteConfirmation")) return;
         var content = new StackPanel { Spacing = 10 };
-        content.Children.Add(PageStyles.Hint("移除 “" + profile.Username + "” 和本机保存的凭据？游戏存档保留。正在运行的游戏不会退出；微软应用授权可在 Microsoft 账户网站撤销。"));
-        content.Children.Add(IdleButton("确认删除", "确认删除账户", async () =>
+        content.Children.Add(PageStyles.Hint(Tr("移除 “") + profile.Username + Tr("” 和本机保存的凭据？游戏存档保留。正在运行的游戏不会退出；微软应用授权可在 Microsoft 账户网站撤销。")));
+        content.Children.Add(IdleButton(Tr("确认删除"), Tr("确认删除账户"), async () =>
         {
             var revision = _pageRevision;
             await Run(() => _service.RemoveAsync(profile.Id));
             if (!_closed && revision == _pageRevision) Navigate("details");
         }));
         Border? card = null;
-        content.Children.Add(PageStyles.Button("保留账户", "取消删除账户", () => body.Children.Remove(card!)));
+        content.Children.Add(PageStyles.Button(Tr("保留账户"), Tr("取消删除账户"), () => body.Children.Remove(card!)));
         card = PageStyles.Card(content); card.Name = "DeleteConfirmation"; body.Children.Insert(3, card);
     }
     private void Refresh()
@@ -239,17 +240,17 @@ internal sealed partial class AccountManagerWindow : ToolWindow
         catch (Exception error)
         {
             Wonder.Core.LauncherDiagnostics.Warn("AccountManager.Run", error);
-            if (!_closed) _status.Text = "操作未完成，请刷新账户后重试。";
+            if (!_closed) _status.Text = Tr("操作未完成，请刷新账户后重试。");
         }
         if (!_closed) Refresh();
     }
     private async Task CopyText(string value)
     {
-        try { if (Clipboard is { } clipboard) { await clipboard.SetTextAsync(value); if (!_closed) _status.Text = "已复制。"; } }
+        try { if (Clipboard is { } clipboard) { await clipboard.SetTextAsync(value); if (!_closed) _status.Text = Tr("已复制。"); } }
         catch (Exception error)
         {
             Wonder.Core.LauncherDiagnostics.Warn("AccountManager.Clipboard", error);
-            if (!_closed) _status.Text = "剪贴板暂不可用，可以选中文字手动复制。";
+            if (!_closed) _status.Text = Tr("剪贴板暂不可用，可以选中文字手动复制。");
         }
     }
     private void OpenWebsite(string value)
@@ -259,7 +260,7 @@ internal sealed partial class AccountManagerWindow : ToolWindow
         catch (Exception error)
         {
             Wonder.Core.LauncherDiagnostics.Warn("AccountManager.OpenWebsite", error);
-            _status.Text = "浏览器未能打开，请手动访问：" + uri.GetLeftPart(UriPartial.Path);
+            _status.Text = Tr("浏览器未能打开，请手动访问：") + uri.GetLeftPart(UriPartial.Path);
         }
     }
     private string ServerName(string url) => _service.Servers.FirstOrDefault(x => x.ApiUrl == url)?.Name ?? new Uri(url).Host;

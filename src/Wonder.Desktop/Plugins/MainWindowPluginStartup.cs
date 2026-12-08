@@ -7,6 +7,7 @@ using Avalonia.Threading;
 using Wonder.Core;
 using Wonder.Extensibility;
 using Wonder.Extensibility.Contracts;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Desktop;
 
@@ -48,7 +49,7 @@ public sealed partial class MainWindow
         var host = new PluginStartupSequence
         {
             Steps = [new("Wonder Launcher " + LauncherBuildInfo.Version),
-                new("工作区已读取。"), new("插件已载入。")]
+                new(Tr("工作区已读取。")), new(Tr("插件已载入。"))]
         };
         _startupPlayback = new PluginStartupPlayback(new[] { host }.Concat(_startupContributions));
         _startupDesktop = desktop;

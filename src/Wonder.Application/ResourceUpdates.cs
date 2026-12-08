@@ -2,6 +2,7 @@
 // Additional terms: see ADDITIONAL_TERMS.md in the repository root.
 
 using Wonder.Core;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Application;
 
@@ -39,7 +40,7 @@ public sealed partial class InstanceService
         {
             var instance = Require(catalog, id);
             var directory = ResolveContentDirectory(catalog, id);
-            if (plan.InstanceId != id || !Same(directory, plan.GameDirectory)) throw new InvalidOperationException("目标实例或游戏目录已经改变，请重新预览。");
+            if (plan.InstanceId != id || !Same(directory, plan.GameDirectory)) throw new InvalidOperationException(Tr("目标实例或游戏目录已经改变，请重新预览。"));
             ValidateContentScope(directory);
             return Apply();
             async Task<string> Apply()

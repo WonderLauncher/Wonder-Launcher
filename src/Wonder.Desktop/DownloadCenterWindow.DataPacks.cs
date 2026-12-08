@@ -2,12 +2,13 @@
 // Additional terms: see ADDITIONAL_TERMS.md in the repository root.
 using Avalonia.Controls;
 using Wonder.Core;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Desktop;
 
 internal sealed partial class DownloadCenterWindow
 {
-    private readonly ComboBox _worldPicker = Choice("目标存档");
+    private readonly ComboBox _worldPicker = Choice(Tr("目标存档"));
     private Control _worldField = null!;
     private IReadOnlyList<InstanceContent> _worlds = [];
     private CancellationTokenSource? _worldRequest;
@@ -16,17 +17,17 @@ internal sealed partial class DownloadCenterWindow
     private bool _changingWorlds;
     private InstanceContent? SelectedWorld => _worldPicker.SelectedIndex >= 0 && _worldPicker.SelectedIndex < _worlds.Count
         ? _worlds[_worldPicker.SelectedIndex] : null;
-    private string WorldNotice => SelectedWorld is { } world ? $"将安装到 saves/{world.FileName}/datapacks。" : _worldNotice;
+    private string WorldNotice => SelectedWorld is { } world ? TrFormat($"将安装到 saves/{world.FileName}/datapacks。") : _worldNotice;
 
     private Control BuildWorldField()
     {
-        _worldPicker.PlaceholderText = "选择要安装数据包的存档";
+        _worldPicker.PlaceholderText = Tr("选择要安装数据包的存档");
         _worldPicker.SelectionChanged += (_, _) => { if (!_changingWorlds) UpdateResourceInstall(); };
-        var refresh = ActionButton("刷新存档", () =>
+        var refresh = ActionButton(Tr("刷新存档"), () =>
         {
             if (SelectedResourceTarget is { } instance) { EnsureWorlds(instance, refresh: true); UpdateResourceInstall(); }
         });
-        _worldField = Field("目标存档", Pair(_worldPicker, refresh, "*,10,Auto"));
+        _worldField = Field(Tr("目标存档"), Pair(_worldPicker, refresh, "*,10,Auto"));
         _worldField.IsVisible = false;
         return _worldField;
     }
@@ -46,7 +47,7 @@ internal sealed partial class DownloadCenterWindow
         _worldContext = context;
         _worldRequest?.Cancel();
         SetWorlds([], null);
-        _worldNotice = "正在读取实例的存档…";
+        _worldNotice = Tr("正在读取实例的存档…");
         var request = _worldRequest = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
         UiOperation.Start(LoadAsync, () => _closed);
         async Task LoadAsync()
@@ -57,14 +58,14 @@ internal sealed partial class DownloadCenterWindow
                 if (_closed || request.IsCancellationRequested) return;
                 SetWorlds(worlds, previous);
                 _worldNotice = worlds.Count == 0
-                    ? "此实例没有可安装数据包的存档。请在游戏中创建世界后刷新存档，或选择仅下载文件。"
-                    : "请选择要安装数据包的存档。";
+                    ? Tr("此实例没有可安装数据包的存档。请在游戏中创建世界后刷新存档，或选择仅下载文件。")
+                    : Tr("请选择要安装数据包的存档。");
             }
             catch (OperationCanceledException) when (request.IsCancellationRequested) { }
             catch (Exception error)
             {
                 if (_closed || request.IsCancellationRequested) return;
-                _worldNotice = "读取存档失败，可点击刷新存档重试：" + error.Message;
+                _worldNotice = Tr("读取存档失败，可点击刷新存档重试：") + error.Message;
             }
             finally
             {

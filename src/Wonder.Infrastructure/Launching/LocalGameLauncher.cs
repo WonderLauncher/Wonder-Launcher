@@ -9,6 +9,7 @@ using System.Text.Json;
 using Wonder.Application;
 using Wonder.Core;
 using static Wonder.Infrastructure.LocalFiles;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Infrastructure;
 
@@ -34,7 +35,7 @@ public sealed partial class LocalGameLauncher(Func<string, CancellationToken, Ta
         {
             var java = await probe(executable, ct).ConfigureAwait(false);
             if (minimum > java.MajorVersion)
-                throw new InvalidDataException($"此实例需要 Java {minimum} 或更新版本，当前为 Java {java.MajorVersion}。");
+                throw new InvalidDataException(TrFormat($"此实例需要 Java {minimum} 或更新版本，当前为 Java {java.MajorVersion}。"));
             return java;
         }
         var majors = AutomaticJavaMajors(instance, documents, minimum);
@@ -56,7 +57,7 @@ public sealed partial class LocalGameLauncher(Func<string, CancellationToken, Ta
         if (compatible is not null)
         {
             var allowed = compatible.Where(major => major >= minimum).Order().ToArray();
-            if (allowed.Length == 0) throw new InvalidDataException("实例组件声明的 Java 版本不兼容，请检查组件版本或在实例设置中明确指定 Java。");
+            if (allowed.Length == 0) throw new InvalidDataException(Tr("实例组件声明的 Java 版本不兼容，请检查组件版本或在实例设置中明确指定 Java。"));
             return allowed;
         }
         if (minimum > 0) return [minimum];
@@ -89,7 +90,7 @@ public sealed partial class LocalGameLauncher(Func<string, CancellationToken, Ta
         void ReadVersion(string path)
         {
             ct.ThrowIfCancellationRequested();
-            if (seen.Count >= 32 || !seen.Add(Path.GetFullPath(path))) throw new InvalidDataException("版本继承存在循环或层数过多。");
+            if (seen.Count >= 32 || !seen.Add(Path.GetFullPath(path))) throw new InvalidDataException(Tr("版本继承存在循环或层数过多。"));
             var json = Json(Required(path));
             if (json.Get("inheritsFrom").Text() is { } parent)
                 ReadVersion(Path.Combine(instance.VersionsDirectory, Segment(parent), parent + ".json"));
@@ -106,17 +107,17 @@ public sealed partial class LocalGameLauncher(Func<string, CancellationToken, Ta
                 var uid = Segment(component.Get("uid").Text() ?? ""); var version = Segment(component.Get("version").Text() ?? "");
                 var patch = Path.Combine(instance.SourcePath, "patches", uid + ".json");
                 var path = File.Exists(patch) ? patch : Path.Combine(instance.RootDirectory, "meta", uid, version + ".json");
-                if (!File.Exists(path)) throw new InvalidDataException($"缺少组件元数据：{uid} {version}。请在原启动器补全后刷新。");
-                if (documents.Count >= 128) throw new InvalidDataException("组件数量超出限制。");
+                if (!File.Exists(path)) throw new InvalidDataException(TrFormat($"缺少组件元数据：{uid} {version}。请在原启动器补全后刷新。"));
+                if (documents.Count >= 128) throw new InvalidDataException(Tr("组件数量超出限制。"));
                 documents.Add(Json(path));
             }
         }
         else
         {
-            if (instance.MetadataPaths.Count != 1) throw new InvalidDataException("标准实例缺少版本描述。");
+            if (instance.MetadataPaths.Count != 1) throw new InvalidDataException(Tr("标准实例缺少版本描述。"));
             ReadVersion(instance.MetadataPaths[0]);
         }
-        if (documents.Count == 0) throw new InvalidDataException("实例缺少可用的版本元数据。");
+        if (documents.Count == 0) throw new InvalidDataException(Tr("实例缺少可用的版本元数据。"));
         return documents;
     }
 
@@ -126,9 +127,9 @@ public sealed partial class LocalGameLauncher(Func<string, CancellationToken, Ta
         var session = request.Session!;
         var userType = session.Kind switch { AccountKind.Microsoft => "msa", AccountKind.Yggdrasil => "mojang", _ => "legacy" };
         var authSession = session.Kind == AccountKind.Offline ? "0" : "token:" + session.AccessToken + ":" + session.Uuid;
-        var notices = new List<string> { $"使用 Java {java.MajorVersion}（{java.Architecture}）：{java.Executable}" };
+        var notices = new List<string> { TrFormat($"使用 Java {java.MajorVersion}（{java.Architecture}）：{java.Executable}") };
         if (session.Kind == AccountKind.Offline && session.OfflineSkinId is { } skinId)
-            notices.Add("离线默认皮肤：" + OfflineDefaultSkins.Get(skinId).Name + "。" + OfflineDefaultSkins.Get(skinId).Description + "服务器或皮肤模组可能覆盖客户端默认外观。");
+            notices.Add(Tr("离线默认皮肤：") + OfflineDefaultSkins.Get(skinId).Name + "。" + OfflineDefaultSkins.Get(skinId).Description + Tr("服务器或皮肤模组可能覆盖客户端默认外观。"));
         var features = GameLibraryFile.Features;
         var jvm = new List<string>(); var game = new List<string>(); var tweakers = new List<string>();
         var firstThreadOnMacOS = false;
@@ -140,11 +141,11 @@ public sealed partial class LocalGameLauncher(Func<string, CancellationToken, Ta
         {
             ct.ThrowIfCancellationRequested();
             foreach (var unsupported in new[] { "jarMods", "+jarMods", "agents", "+agents" })
-                if (document.Get(unsupported).Items().Any()) throw new InvalidDataException("此实例需要尚未支持的 " + unsupported + "；请使用原启动器。");
+                if (document.Get(unsupported).Items().Any()) throw new InvalidDataException(Tr("此实例需要尚未支持的 ") + unsupported + Tr("；请使用原启动器。"));
             var traits = document.Get("+traits").Items().Concat(document.Get("traits").Items()).Select(x => x.Text()).Where(x => x is not null).ToArray();
             firstThreadOnMacOS |= traits.Contains("FirstThreadOnMacOS", StringComparer.Ordinal);
             var unsupportedTraits = traits.Where(trait => trait != "FirstThreadOnMacOS").ToArray();
-            if (unsupportedTraits.Length > 0) throw new InvalidDataException("此实例需要尚未支持的启动特性：" + string.Join(", ", unsupportedTraits));
+            if (unsupportedTraits.Length > 0) throw new InvalidDataException(Tr("此实例需要尚未支持的启动特性：") + string.Join(", ", unsupportedTraits));
             main = document.Get("mainClass").Text() ?? main;
             assetIndex = SelectAssetIndex(assetIndex, document);
             if (document.Get("logging").Get("client").ValueKind == JsonValueKind.Object) logging = document.Get("logging").Get("client");
@@ -154,8 +155,8 @@ public sealed partial class LocalGameLauncher(Func<string, CancellationToken, Ta
             if (document.Get("minecraftArguments").Text() is { } legacy) game = LaunchArguments.Split(legacy);
             tweakers.AddRange(document.Get("+tweakers").Items().Select(x => x.Text() ?? ""));
         }
-        if (string.IsNullOrWhiteSpace(main) || main.Any(char.IsWhiteSpace) || main.StartsWith('-')) throw new InvalidDataException("实例主类缺失或无效。");
-        if (client is null) throw new InvalidDataException("实例缺少客户端 JAR 描述。");
+        if (string.IsNullOrWhiteSpace(main) || main.Any(char.IsWhiteSpace) || main.StartsWith('-')) throw new InvalidDataException(Tr("实例主类缺失或无效。"));
+        if (client is null) throw new InvalidDataException(Tr("实例缺少客户端 JAR 描述。"));
         var classPath = new List<string>();
         var nativeArchives = new List<(string Path, string[] Exclude)>();
         var activeLibraries = GameLibraryFile.Resolve(documents, java.Architecture).ToArray();
@@ -191,7 +192,7 @@ public sealed partial class LocalGameLauncher(Func<string, CancellationToken, Ta
         if (!jvm.Any(x => x.StartsWith("-Djava.library.path=", StringComparison.Ordinal))) jvm.Add("-Djava.library.path=${natives_directory}");
         jvm = jvm.Select(x => LaunchArguments.Expand(x, variables)).ToList();
         var extraJvm = LaunchArguments.Split(settings.JvmArguments);
-        if (extraJvm.Any(x => x is "-cp" or "-classpath" or "--class-path" or "-jar" || x.StartsWith('@'))) throw new InvalidDataException("额外 JVM 参数不能替换主类、类路径或使用参数文件。");
+        if (extraJvm.Any(x => x is "-cp" or "-classpath" or "--class-path" or "-jar" || x.StartsWith('@'))) throw new InvalidDataException(Tr("额外 JVM 参数不能替换主类、类路径或使用参数文件。"));
         jvm.AddRange(extraJvm);
         LaunchArguments.ApplyMacFirstThread(jvm, OperatingSystem.IsMacOS(), firstThreadOnMacOS, activeLibraries.Select(file => file.Library));
         jvm.RemoveAll(x => x.StartsWith("-Xms", StringComparison.Ordinal) || x.StartsWith("-Xmx", StringComparison.Ordinal));
@@ -232,7 +233,7 @@ public sealed partial class LocalGameLauncher(Func<string, CancellationToken, Ta
         var extraGame = LaunchArguments.Split(settings.GameArguments);
         var reserved = new[] { "--username", "--uuid", "--accessToken", "--session", "--userType", "--userProperties", "--clientId", "--xuid", "--gameDir", "--width", "--height", "--fullscreen" };
         if (extraGame.Any(x => reserved.Any(key => x.Equals(key, StringComparison.OrdinalIgnoreCase) || x.StartsWith(key + "=", StringComparison.OrdinalIgnoreCase))))
-            throw new InvalidDataException("额外游戏参数不能覆盖账户身份、游戏目录或窗口设置；请使用对应设置项。");
+            throw new InvalidDataException(Tr("额外游戏参数不能覆盖账户身份、游戏目录或窗口设置；请使用对应设置项。"));
         game.AddRange(extraGame);
         ct.ThrowIfCancellationRequested();
         return new(java.Executable, settings.GameDirectory!, jvm.Concat([main]).Concat(game), instance.Id, notices,
@@ -254,7 +255,7 @@ public sealed partial class LocalGameLauncher(Func<string, CancellationToken, Ta
     {
         var local = lib.Get("MMC-hint").Text() == "local";
         var relative = local ? lib.Get("MMC-filename").Text() ?? Path.GetFileName(LaunchArguments.Maven(name)) : lib.Get("downloads").Get("artifact").Get("path").Text() ?? LaunchArguments.Maven(name);
-        return Under(local ? instance.LocalLibraryDirectory ?? throw new InvalidDataException("缺少本地依赖库目录。") : instance.LibraryDirectory, relative);
+        return Under(local ? instance.LocalLibraryDirectory ?? throw new InvalidDataException(Tr("缺少本地依赖库目录。")) : instance.LibraryDirectory, relative);
     }
     internal sealed record AssetIndexReference(string Id, string? LegacyId, long? Size, HashAlgorithmName Algorithm, string? Hash);
 
@@ -277,11 +278,11 @@ public sealed partial class LocalGameLauncher(Func<string, CancellationToken, Ta
         var (path, id) = ResolveAssetIndex(Path.Combine(root, "indexes"), reference);
         var index = Json(path);
         var objects = index.Get("objects");
-        if (objects.ValueKind != JsonValueKind.Object) throw new InvalidDataException("资产索引缺少 objects。");
+        if (objects.ValueKind != JsonValueKind.Object) throw new InvalidDataException(Tr("资产索引缺少 objects。"));
         foreach (var item in objects.EnumerateObject())
         {
             ct.ThrowIfCancellationRequested(); var hash = item.Value.Get("hash").Text();
-            if (hash is null || hash.Length != 40 || !hash.All(char.IsAsciiHexDigit)) throw new InvalidDataException("资产索引包含无效哈希。");
+            if (hash is null || hash.Length != 40 || !hash.All(char.IsAsciiHexDigit)) throw new InvalidDataException(Tr("资产索引包含无效哈希。"));
             Required(Path.Combine(root, "objects", hash[..2], hash));
         }
         return (LegacyAssetMapping.Prepare(root, id, gameDirectory, index, ct), id);
@@ -310,8 +311,8 @@ public sealed partial class LocalGameLauncher(Func<string, CancellationToken, Ta
             rejected.Add(Path.GetFileName(path));
         }
 
-        var detail = rejected.Count == 0 ? "" : $" 已找到 {string.Join("、", rejected)}，但摘要不符或无法核实。";
-        throw new FileNotFoundException($"缺少当前版本的资源索引，请在原启动器补全：{canonical}。{detail}", canonical);
+        var detail = rejected.Count == 0 ? "" : TrFormat($" 已找到 {string.Join(Tr("、"), rejected)}，但摘要不符或无法核实。");
+        throw new FileNotFoundException(TrFormat($"缺少当前版本的资源索引，请在原启动器补全：{canonical}。{detail}"), canonical);
     }
     private static async Task ExtractNativesAsync(List<(string Path, string[] Exclude)> archives, string target, CancellationToken ct)
     {
@@ -326,13 +327,13 @@ public sealed partial class LocalGameLauncher(Func<string, CancellationToken, Ta
                 ct.ThrowIfCancellationRequested();
                 var destination = Under(target, entry.FullName);
                 if (entry.FullName.EndsWith('/') || entry.FullName.StartsWith("META-INF/", StringComparison.OrdinalIgnoreCase) || exclude.Any(x => entry.FullName.StartsWith(x, StringComparison.Ordinal))) continue;
-                if (++count > 10000 || entry.Length > remainingBytes) throw new InvalidDataException("原生库归档超过提取限制。");
+                if (++count > 10000 || entry.Length > remainingBytes) throw new InvalidDataException(Tr("原生库归档超过提取限制。"));
                 remainingBytes -= entry.Length;
                 await ArchiveEntryContent.ExtractAsync(entry, destination, ct, preserveFileMetadata: true).ConfigureAwait(false);
             }
         }
     }
-    private static string Required(string path) => File.Exists(path) ? path : throw new FileNotFoundException("缺少本地文件，请在原启动器补全：" + path, path);
+    private static string Required(string path) => File.Exists(path) ? path : throw new FileNotFoundException(Tr("缺少本地文件，请在原启动器补全：") + path, path);
     private static GameSession CreateOfflineSession(string username)
     {
         InstanceCatalog.ValidateOfflineUsername(username);
@@ -359,11 +360,11 @@ public sealed partial class LocalGameLauncher(Func<string, CancellationToken, Ta
             for (var i = 0; i < count; i++)
             {
                 var c = buffer[i];
-                if (c == '\n') { output(overflow ? "[超长日志已隐藏]" : line.ToString().TrimEnd('\r')); line.Clear(); overflow = false; }
+                if (c == '\n') { output(overflow ? Tr("[超长日志已隐藏]") : line.ToString().TrimEnd('\r')); line.Clear(); overflow = false; }
                 else if (line.Length < 65536 && !overflow) line.Append(c);
                 else { line.Clear(); overflow = true; }
             }
-        if (overflow) output("[超长日志已隐藏]");
+        if (overflow) output(Tr("[超长日志已隐藏]"));
         else if (line.Length > 0) output(line.ToString());
     }
 }

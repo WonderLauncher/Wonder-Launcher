@@ -7,6 +7,7 @@ using System.Text;
 using System.Text.Json;
 using Wonder.Application;
 using Wonder.Core;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Infrastructure;
 
@@ -62,11 +63,11 @@ public sealed class WindowsAccountStore(string path) : IAccountStore
         }
     }
 
-    private static InvalidDataException InvalidVault() => new("账户库无法读取或格式无效，原文件已保留。请使用原 Windows 用户，或先备份文件再重新登录。");
+    private static InvalidDataException InvalidVault() => new(Tr("账户库无法读取或格式无效，原文件已保留。请使用原 Windows 用户，或先备份文件再重新登录。"));
 
     private static byte[] Crypt(byte[] value, bool protect)
     {
-        if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("账户凭据保护需要 Windows 当前用户的数据保护服务。");
+        if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException(Tr("账户凭据保护需要 Windows 当前用户的数据保护服务。"));
         var input = new Blob { Length = value.Length, Data = Marshal.AllocHGlobal(value.Length) };
         var output = new Blob();
         try
@@ -76,7 +77,7 @@ public sealed class WindowsAccountStore(string path) : IAccountStore
             var success = protect
                 ? CryptProtectData(ref input, null, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, 1, out output)
                 : CryptUnprotectData(ref input, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, 1, out output);
-            if (!success || output.Length < 1 || output.Length > MaximumBytes) throw new CryptographicException("Windows 无法保护或解密账户凭据。");
+            if (!success || output.Length < 1 || output.Length > MaximumBytes) throw new CryptographicException(Tr("Windows 无法保护或解密账户凭据。"));
             var result = new byte[output.Length]; Marshal.Copy(output.Data, result, 0, result.Length); return result;
         }
         finally

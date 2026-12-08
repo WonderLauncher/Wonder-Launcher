@@ -10,6 +10,7 @@ using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Wonder.Core;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Desktop;
 
@@ -42,11 +43,11 @@ internal sealed class ModpackExportSelection : Grid
     {
         RowDefinitions = new("Auto,*"); RowSpacing = 6;
         var heading = new Grid { ColumnDefinitions = new("*,Auto"), Margin = new Thickness(0, 0, 2, 0) };
-        heading.Children.Add(PageStyles.SectionTitle("导出内容"));
-        AutomationProperties.SetName(_summary, "已选导出文件统计");
+        heading.Children.Add(PageStyles.SectionTitle(Tr("导出内容")));
+        AutomationProperties.SetName(_summary, Tr("已选导出文件统计"));
         SetColumn(_summary, 1); heading.Children.Add(_summary);
         Children.Add(heading);
-        var game = new Node("游戏本体", _root) { Runtime = instance.VersionLabel, Expanded = true };
+        var game = new Node(Tr("游戏本体"), _root) { Runtime = instance.VersionLabel, Expanded = true };
         _root.Children.Add(game);
         Node? mods = null;
         foreach (var category in items.GroupBy(item => item.Category).OrderBy(group => group.Key))
@@ -56,7 +57,7 @@ internal sealed class ModpackExportSelection : Grid
             if (category.Key is ModpackExportCategory.EnabledMods or ModpackExportCategory.DisabledMods or
                 ModpackExportCategory.ModConfiguration or ModpackExportCategory.MapsAndWaypoints)
             {
-                if (mods is null) { mods = new Node("模组", _root) { Expanded = true }; _root.Children.Add(mods); }
+                if (mods is null) { mods = new Node(Tr("模组"), _root) { Expanded = true }; _root.Children.Add(mods); }
                 parent = mods;
             }
             var section = new Node(CategoryTitle(category.Key), parent)
@@ -85,7 +86,7 @@ internal sealed class ModpackExportSelection : Grid
                 }
             }
         }
-        AutomationProperties.SetName(_rows, "整合包导出文件树");
+        AutomationProperties.SetName(_rows, Tr("整合包导出文件树"));
         _rows.Styles.Add(new Style(selector => selector.OfType<ListBoxItem>())
         {
             Setters = { new Setter(ListBoxItem.HorizontalContentAlignmentProperty, HorizontalAlignment.Stretch),
@@ -100,12 +101,12 @@ internal sealed class ModpackExportSelection : Grid
 
     private static string CategoryTitle(ModpackExportCategory category) => category switch
     {
-        ModpackExportCategory.GameSettings => "游戏本体设置", ModpackExportCategory.PersonalInfo => "游戏本体个人信息",
-        ModpackExportCategory.EnabledMods => "已启用的模组", ModpackExportCategory.DisabledMods => "已禁用的模组",
-        ModpackExportCategory.ModConfiguration => "模组设置", ModpackExportCategory.MapsAndWaypoints => "已绘制的地图与路标",
-        ModpackExportCategory.ResourcePacks => "资源包", ModpackExportCategory.ShaderPacks => "光影包",
-        ModpackExportCategory.Screenshots => "截图", ModpackExportCategory.Servers => "多人游戏服务器列表",
-        ModpackExportCategory.Worlds => "存档", _ => throw new ArgumentOutOfRangeException(nameof(category))
+        ModpackExportCategory.GameSettings => Tr("游戏本体设置"), ModpackExportCategory.PersonalInfo => Tr("游戏本体个人信息"),
+        ModpackExportCategory.EnabledMods => Tr("已启用的模组"), ModpackExportCategory.DisabledMods => Tr("已禁用的模组"),
+        ModpackExportCategory.ModConfiguration => Tr("模组设置"), ModpackExportCategory.MapsAndWaypoints => Tr("已绘制的地图与路标"),
+        ModpackExportCategory.ResourcePacks => Tr("资源包"), ModpackExportCategory.ShaderPacks => Tr("光影包"),
+        ModpackExportCategory.Screenshots => Tr("截图"), ModpackExportCategory.Servers => Tr("多人游戏服务器列表"),
+        ModpackExportCategory.Worlds => Tr("存档"), _ => throw new ArgumentOutOfRangeException(nameof(category))
     };
 
     public void RestoreSelection(IEnumerable<string> paths)
@@ -145,7 +146,7 @@ internal sealed class ModpackExportSelection : Grid
 
     private void RefreshSelection()
     {
-        _summary.Text = $"已选 {_root.Selected:N0} / {_root.Count:N0} 个文件 · {Size(_root.SelectedBytes)}";
+        _summary.Text = TrFormat($"已选 {_root.Selected:N0} / {_root.Count:N0} 个文件 · {Size(_root.SelectedBytes)}");
         foreach (var row in _rows.GetVisualDescendants().OfType<FileRow>()) row.Update();
     }
 
@@ -204,10 +205,10 @@ internal sealed class ModpackExportSelection : Grid
             Margin = new Thickness(3 + node.Depth * 18, 0, 8, 0);
             _expand.IsVisible = node.Children.Count != 0;
             _expand.Content = node.Expanded ? "▾" : "▸";
-            AutomationProperties.SetName(_expand, (node.Expanded ? "收起" : "展开") + node.Title);
-            AutomationProperties.SetName(_check, "选择" + id);
+            AutomationProperties.SetName(_expand, (node.Expanded ? Tr("收起") : Tr("展开")) + node.Title);
+            AutomationProperties.SetName(_check, Tr("选择") + id);
             _check.IsChecked = node.Checked; _check.IsEnabled = node.Runtime is null;
-            _label.Text = node.Runtime is null ? node.Title : $"{node.Title}（必选）";
+            _label.Text = node.Runtime is null ? node.Title : TrFormat($"{node.Title}（必选）");
             _label.FontWeight = node.File is null ? FontWeight.SemiBold : FontWeight.Normal;
             ToolTip.SetTip(_check, node.File?.RelativePath ?? node.Runtime ?? node.Title);
             _detail.Text = node.Runtime ?? (node.File is null ? $"{node.Selected:N0} / {node.Count:N0} · {Size(node.Bytes)}" : Size(node.Bytes));

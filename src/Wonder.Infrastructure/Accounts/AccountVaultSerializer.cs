@@ -4,6 +4,7 @@
 using System.Text.Json;
 using Wonder.Application;
 using Wonder.Core;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Infrastructure;
 
@@ -90,6 +91,6 @@ internal static class AccountVaultSerializer
     private static bool Bounded(string? value, int max) => value is not null && value.Length <= max && !value.Any(char.IsControl);
     private static bool SafeText(string? value, int max) => !string.IsNullOrWhiteSpace(value) && Bounded(value, max);
     private static bool ValidUuid(string? value) => value is { Length: 32 } && value.All(char.IsAsciiHexDigit);
-    private static InvalidDataException InvalidVault() => new("账户库无法读取或格式无效，原文件已保留。请先备份文件并检查当前用户的凭据保护服务。");
+    private static InvalidDataException InvalidVault() => new(Tr("账户库无法读取或格式无效，原文件已保留。请先备份文件并检查当前用户的凭据保护服务。"));
 
 }

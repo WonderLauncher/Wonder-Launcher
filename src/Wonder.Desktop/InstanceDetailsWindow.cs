@@ -8,6 +8,7 @@ using Avalonia.Threading;
 using Wonder.Application;
 using Wonder.Core;
 using Wonder.Workspace;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Desktop;
 
@@ -75,7 +76,7 @@ internal sealed class InstanceDetailsWindow : ToolWindow
     }
 
     private string WindowTitle(GameInstance instance) =>
-        instance.Name + (_page == InstanceDetailPage.LaunchSettings ? " · 启动设置" : " · 资源管理");
+        instance.Name + (_page == InstanceDetailPage.LaunchSettings ? Tr(" · 启动设置") : Tr(" · 资源管理"));
 
     private void ServiceChanged(object? sender, EventArgs args)
     {

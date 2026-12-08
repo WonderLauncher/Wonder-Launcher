@@ -3,6 +3,7 @@
 
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Workspace;
 
@@ -21,7 +22,7 @@ public sealed record WorkspacePresetAppearance(
         if (Theme is null && Accent is null && InterfaceStyle is null ||
             Theme is { } theme && !Enum.IsDefined(theme) || Accent is { } accent && !Enum.IsDefined(accent) ||
             InterfaceStyle is { } style && !Enum.IsDefined(style))
-            throw new InvalidDataException("预设的外观配置为空或包含无效的主题、强调色或界面风格。");
+            throw new InvalidDataException(Tr("预设的外观配置为空或包含无效的主题、强调色或界面风格。"));
     }
 
     public LauncherSettings ApplyTo(LauncherSettings current)
@@ -73,7 +74,7 @@ public sealed class WorkspacePreset
         ValidateName(name);
         appearance?.Validate();
         if (document.Version == 1)
-            throw new InvalidDataException("导出预设前需要完成旧版工作区坐标转换。");
+            throw new InvalidDataException(Tr("导出预设前需要完成旧版工作区坐标转换。"));
         WorkspaceStore.Validate(document, validateApplicationState: false);
         var references = new Dictionary<string, WorkspacePresetApplication>(StringComparer.Ordinal);
         var root = WorkspaceStore.CopyLayout(document.Root, newIds: true, applicationId: Reference);
@@ -83,7 +84,7 @@ public sealed class WorkspacePreset
         string Reference(ComponentItem shortcut)
         {
             if (shortcut.ApplicationId is not { } sourceId)
-                throw new InvalidDataException("导出预设前需要绑定工作区快捷方式。");
+                throw new InvalidDataException(Tr("导出预设前需要绑定工作区快捷方式。"));
             if (!references.TryGetValue(sourceId, out var reference))
             {
                 reference = new WorkspacePresetApplication($"app-{references.Count + 1}", shortcut.DefinitionId,
@@ -134,17 +135,17 @@ public sealed class WorkspacePreset
         {
             var data = JsonSerializer.Deserialize<Envelope>(json, JsonOptions);
             if (data is not { Applications.Length: <= 1024 })
-                throw new InvalidDataException("预设版本或应用引用表无效。");
+                throw new InvalidDataException(Tr("预设版本或应用引用表无效。"));
             WorkspacePresetAppearance? appearance = null;
             if (data.Version == 2 && data.Appearance.ValueKind == JsonValueKind.Object)
             {
                 appearance = data.Appearance.Deserialize<WorkspacePresetAppearance>(JsonOptions)!;
                 appearance.Validate();
                 if (!JsonElement.DeepEquals(data.Appearance, JsonSerializer.SerializeToElement(appearance, JsonOptions)))
-                    throw new InvalidDataException("预设外观字段需要使用有效的名称与取值。");
+                    throw new InvalidDataException(Tr("预设外观字段需要使用有效的名称与取值。"));
             }
             else if (data.Version != 1 || data.Appearance.ValueKind != JsonValueKind.Undefined)
-                throw new InvalidDataException("预设版本与外观配置不匹配。");
+                throw new InvalidDataException(Tr("预设版本与外观配置不匹配。"));
             ValidateName(data.Name);
             var template = new WorkspaceDocument { Root = data.Root };
             var localIds = new HashSet<string>(StringComparer.Ordinal);
@@ -152,18 +153,18 @@ public sealed class WorkspacePreset
             {
                 if (reference is null || reference.LocalApplicationId is { } id &&
                     (string.IsNullOrWhiteSpace(id) || id.Length > 80 || !localIds.Add(id)))
-                    throw new InvalidDataException("预设中的本机应用关联无效。");
+                    throw new InvalidDataException(Tr("预设中的本机应用关联无效。"));
                 template.Library.Add(new ComponentItem { Id = reference.Id, DefinitionId = reference.DefinitionId });
             }
             WorkspaceStore.Validate(template);
             var used = template.Areas.SelectMany(area => area.Components).Select(item => item.ApplicationId).ToHashSet(StringComparer.Ordinal);
             if (used.Contains(null) || used.Count != template.Library.Count)
-                throw new InvalidDataException("预设包含缺失或未使用的应用引用。");
+                throw new InvalidDataException(Tr("预设包含缺失或未使用的应用引用。"));
             return new WorkspacePreset(data, appearance);
         }
         catch (JsonException error)
         {
-            throw new InvalidDataException("预设文件的结构或字段无效。", error);
+            throw new InvalidDataException(Tr("预设文件的结构或字段无效。"), error);
         }
     }
 
@@ -182,7 +183,7 @@ public sealed class WorkspacePreset
             if (bindings is not null && bindings.TryGetValue(reference.Id, out var selectedId))
             {
                 if (selectedId is null || !local.TryGetValue(selectedId, out application) || application.DefinitionId != reference.DefinitionId)
-                    throw new InvalidDataException("所选应用不存在或与预设要求的定义不同。");
+                    throw new InvalidDataException(Tr("所选应用不存在或与预设要求的定义不同。"));
             }
             else if (useLocalAssociations && reference.LocalApplicationId is { } id && local.TryGetValue(id, out var associated) &&
                      associated.DefinitionId == reference.DefinitionId)
@@ -190,11 +191,11 @@ public sealed class WorkspacePreset
 
             application ??= candidate.CreateApplication(reference.DefinitionId);
             if (!assigned.Add(application.Id))
-                throw new InvalidDataException("预设内的独立引用须绑定到不同应用。");
+                throw new InvalidDataException(Tr("预设内的独立引用须绑定到不同应用。"));
             resolved.Add(reference.Id, application.Id);
         }
         if (bindings is not null && bindings.Keys.Any(id => !resolved.ContainsKey(id)))
-            throw new InvalidDataException("选定的应用绑定包含未知预设引用。");
+            throw new InvalidDataException(Tr("选定的应用绑定包含未知预设引用。"));
 
         candidate.Root = WorkspaceStore.CopyLayout(data.Root, newIds: true, applicationId: item => resolved[item.ApplicationId!]);
         candidate.EnsureLibrary();
@@ -206,12 +207,12 @@ public sealed class WorkspacePreset
     private static void ValidateName(string? name)
     {
         if (string.IsNullOrWhiteSpace(name) || name.Length > 120)
-            throw new InvalidDataException("预设名称应为 1 至 120 个字符。");
+            throw new InvalidDataException(Tr("预设名称应为 1 至 120 个字符。"));
     }
 
     private static void ValidateLength(long bytes)
     {
         if (bytes > WorkspaceStore.MaximumFileBytes)
-            throw new InvalidDataException("预设超过 2 MiB 限制。");
+            throw new InvalidDataException(Tr("预设超过 2 MiB 限制。"));
     }
 }

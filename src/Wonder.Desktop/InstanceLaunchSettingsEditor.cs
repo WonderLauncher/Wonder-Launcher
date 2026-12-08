@@ -9,6 +9,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Wonder.Application;
 using Wonder.Core;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Desktop;
 
@@ -25,8 +26,8 @@ internal sealed class InstanceLaunchSettingsEditor : Grid
     private readonly Dictionary<string, Slider> _memorySliders = new();
     private bool _balanced;
     private int _inheritedMinimumMemory = 512, _inheritedMaximumMemory = 4096;
-    private readonly ComboBox _fullscreen = new() { ItemsSource = new[] { "继承来源", "窗口", "全屏" }, SelectedIndex = 0, HorizontalAlignment = HorizontalAlignment.Stretch };
-    private readonly CheckBox _clearJvm = new() { Content = "清空来源的额外 JVM 参数" }, _clearGame = new() { Content = "清空来源的额外游戏参数" };
+    private readonly ComboBox _fullscreen = new() { ItemsSource = new[] { Tr("继承来源"), Tr("窗口"), Tr("全屏") }, SelectedIndex = 0, HorizontalAlignment = HorizontalAlignment.Stretch };
+    private readonly CheckBox _clearJvm = new() { Content = Tr("清空来源的额外 JVM 参数") }, _clearGame = new() { Content = Tr("清空来源的额外游戏参数") };
     private readonly TextBlock _details = PageStyles.Hint(), _effective = PageStyles.Hint();
     private readonly StatusTextBlock _draftStatus = new();
     private readonly StackPanel _editor = new() { Spacing = 13 };
@@ -38,43 +39,43 @@ internal sealed class InstanceLaunchSettingsEditor : Grid
         _drafts = drafts;
         var form = new StackPanel { Spacing = 14 };
         _details.TextWrapping = TextWrapping.Wrap; form.Children.Add(PageStyles.Card(_details)); form.Children.Add(_editor);
-        var basic = SettingSection("实例信息", "自定义名称只保存在 Wonder，实例路径保持原样。");
-        AddField(basic, "name", "实例名称");
-        AddField(basic, "directory", "游戏目录", "继承来源游戏目录");
+        var basic = SettingSection(Tr("实例信息"), Tr("自定义名称只保存在 Wonder，实例路径保持原样。"));
+        AddField(basic, "name", Tr("实例名称"));
+        AddField(basic, "directory", Tr("游戏目录"), Tr("继承来源游戏目录"));
         _editor.Children.Add(PageStyles.Card(basic));
-        var runtime = SettingSection("Java 与内存", "留空使用全局偏好或来源配置，单实例设置优先。");
-        AddField(runtime, "java", "Java 路径", "继承全局或来源；未指定时自动查找 Java");
-        AddSliderField(runtime, "min", "最小内存 MiB");
-        AddSliderField(runtime, "max", "最大内存 MiB");
+        var runtime = SettingSection(Tr("Java 与内存"), Tr("留空使用全局偏好或来源配置，单实例设置优先。"));
+        AddField(runtime, "java", Tr("Java 路径"), Tr("继承全局或来源；未指定时自动查找 Java"));
+        AddSliderField(runtime, "min", Tr("最小内存 MiB"));
+        AddSliderField(runtime, "max", Tr("最大内存 MiB"));
         LinkMemory();
         _editor.Children.Add(PageStyles.Card(runtime));
-        var display = SettingSection("游戏窗口", "为此实例指定窗口尺寸和显示模式。");
-        var dimensions = Pair(); AddField(dimensions.Left, "width", "窗口宽度"); AddField(dimensions.Right, "height", "窗口高度"); display.Children.Add(dimensions.Grid);
-        var fullscreen = new StackPanel { Spacing = 5 }; fullscreen.Children.Add(PageStyles.Hint("窗口模式")); fullscreen.Children.Add(_fullscreen); display.Children.Add(fullscreen);
+        var display = SettingSection(Tr("游戏窗口"), Tr("为此实例指定窗口尺寸和显示模式。"));
+        var dimensions = Pair(); AddField(dimensions.Left, "width", Tr("窗口宽度")); AddField(dimensions.Right, "height", Tr("窗口高度")); display.Children.Add(dimensions.Grid);
+        var fullscreen = new StackPanel { Spacing = 5 }; fullscreen.Children.Add(PageStyles.Hint(Tr("窗口模式"))); fullscreen.Children.Add(_fullscreen); display.Children.Add(fullscreen);
         _editor.Children.Add(PageStyles.Card(display));
-        AutomationProperties.SetName(_fullscreen, "窗口模式");
-        var advanced = SettingSection("高级启动参数", "留空继承全局或来源，勾选清空可显式禁用额外参数。");
-        AddField(advanced, "jvm", "额外 JVM 参数", "留空继承；含空格的值请加双引号"); advanced.Children.Add(_clearJvm);
-        AddField(advanced, "game", "额外游戏参数", "留空继承；身份、目录和窗口使用上方设置项"); advanced.Children.Add(_clearGame);
+        AutomationProperties.SetName(_fullscreen, Tr("窗口模式"));
+        var advanced = SettingSection(Tr("高级启动参数"), Tr("留空继承全局或来源，勾选清空可显式禁用额外参数。"));
+        AddField(advanced, "jvm", Tr("额外 JVM 参数"), Tr("留空继承；含空格的值请加双引号")); advanced.Children.Add(_clearJvm);
+        AddField(advanced, "game", Tr("额外游戏参数"), Tr("留空继承；身份、目录和窗口使用上方设置项")); advanced.Children.Add(_clearGame);
         _editor.Children.Add(PageStyles.Card(advanced));
         _clearJvm.IsCheckedChanged += (_, _) => { _fields["jvm"].IsEnabled = _clearJvm.IsChecked != true; MarkDraft(); };
         _clearGame.IsCheckedChanged += (_, _) => { _fields["game"].IsEnabled = _clearGame.IsChecked != true; MarkDraft(); };
         _fullscreen.SelectionChanged += (_, _) => MarkDraft();
-        _editor.Children.Add(PageStyles.Hint("数值和路径留空表示继承。保存后用于下次启动，不改写来源启动器的配置。"));
-        var saveInstance = PageStyles.Button("保存设置", "保存实例设置", () => UiOperation.Start(() => SaveAsync(false)));
+        _editor.Children.Add(PageStyles.Hint(Tr("数值和路径留空表示继承。保存后用于下次启动，不改写来源启动器的配置。")));
+        var saveInstance = PageStyles.Button(Tr("保存设置"), Tr("保存实例设置"), () => UiOperation.Start(() => SaveAsync(false)));
         saveInstance.Background = Palette.Accent; saveInstance.Foreground = Palette.OnAccent; saveInstance.MinHeight = 36; saveInstance.Padding = new Thickness(18, 8);
-        var resetInstance = PageStyles.Button("清除实例覆盖", "恢复来源设置", () => UiOperation.Start(() => SaveAsync(true)));
+        var resetInstance = PageStyles.Button(Tr("清除实例覆盖"), Tr("恢复来源设置"), () => UiOperation.Start(() => SaveAsync(true)));
         resetInstance.Background = Brushes.Transparent; resetInstance.BorderThickness = new Thickness(0); resetInstance.Foreground = Palette.Muted;
         resetInstance.Margin = new Thickness(0, 0, 20, 0);
-        ToolTip.SetTip(resetInstance, "清除此实例的全部覆盖设置，回到来源配置。");
+        ToolTip.SetTip(resetInstance, Tr("清除此实例的全部覆盖设置，回到来源配置。"));
         _saveActions.ItemSpacing = 10; _saveActions.HorizontalAlignment = HorizontalAlignment.Right;
         _saveActions.Children.Add(resetInstance); _saveActions.Children.Add(saveInstance);
         var saveFooter = new StackPanel { Spacing = 6, Margin = new Thickness(0, 10, 0, 0) };
         saveFooter.Children.Add(_saveActions); saveFooter.Children.Add(_draftStatus);
-        _conflictActions.Children.Add(PageStyles.Button("载入已保存值", "放弃草稿并载入已保存值", Reload));
-        _conflictActions.Children.Add(PageStyles.Button("保留我的修改", "合并当前实例设置和我的草稿", MergeDraft));
+        _conflictActions.Children.Add(PageStyles.Button(Tr("载入已保存值"), Tr("放弃草稿并载入已保存值"), Reload));
+        _conflictActions.Children.Add(PageStyles.Button(Tr("保留我的修改"), Tr("合并当前实例设置和我的草稿"), MergeDraft));
         saveFooter.Children.Add(_conflictActions);
-        form.Children.Add(new Expander { Header = "当前有效设置与来源诊断", Content = _effective, HorizontalAlignment = HorizontalAlignment.Stretch });
+        form.Children.Add(new Expander { Header = Tr("当前有效设置与来源诊断"), Content = _effective, HorizontalAlignment = HorizontalAlignment.Stretch });
         var scroll = new ScrollViewer { Content = form, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
         RowDefinitions = new RowDefinitions("*,Auto");
         Children.Add(scroll);
@@ -100,21 +101,21 @@ internal sealed class InstanceLaunchSettingsEditor : Grid
         _details.Text = SourceName(instance.Source) + "  ·  " + instance.SourcePath;
         var s = instance.EffectiveSettings;
         var warnings = instance.NativeConfigurationDiagnostic is { } diagnostic ? instance.Warnings.Prepend(diagnostic) : instance.Warnings;
-        _effective.Text = $"Java：{s.JavaPath ?? "自动查找"}\n内存：{s.MinimumMemoryMb}–{s.MaximumMemoryMb} MiB\n窗口：{s.WindowWidth} × {s.WindowHeight} · {(s.FullScreen == true ? "全屏" : "窗口")}\n游戏目录：{s.GameDirectory}\n配置来源：{instance.ConfigSource}\n\n" + string.Join("\n", warnings);
+        _effective.Text = TrFormat($"Java：{s.JavaPath ?? Tr("自动查找")}\n内存：{s.MinimumMemoryMb}–{s.MaximumMemoryMb} MiB\n窗口：{s.WindowWidth} × {s.WindowHeight} · {(s.FullScreen == true ? Tr("全屏") : Tr("窗口"))}\n游戏目录：{s.GameDirectory}\n配置来源：{instance.ConfigSource}\n\n") + string.Join("\n", warnings);
         var inherited = (instance with { Overrides = new() }).EffectiveSettings;
         _inheritedMinimumMemory = inherited.MinimumMemoryMb!.Value;
         _inheritedMaximumMemory = inherited.MaximumMemoryMb!.Value;
         RebalanceMemory();
-        _fields["min"].PlaceholderText = "继承 · " + inherited.MinimumMemoryMb; _fields["max"].PlaceholderText = "继承 · " + inherited.MaximumMemoryMb;
-        _fields["width"].PlaceholderText = "继承 · " + inherited.WindowWidth; _fields["height"].PlaceholderText = "继承 · " + inherited.WindowHeight;
+        _fields["min"].PlaceholderText = Tr("继承 · ") + inherited.MinimumMemoryMb; _fields["max"].PlaceholderText = Tr("继承 · ") + inherited.MaximumMemoryMb;
+        _fields["width"].PlaceholderText = Tr("继承 · ") + inherited.WindowWidth; _fields["height"].PlaceholderText = Tr("继承 · ") + inherited.WindowHeight;
 
         _editor.IsEnabled = !_saving && !_service.IsReadBlocked;
         _saveActions.IsEnabled = _editor.IsEnabled && !conflict;
         _saveActions.IsVisible = !conflict;
         _conflictActions.IsVisible = conflict;
         _conflictActions.IsEnabled = !_saving;
-        _draftStatus.Text = conflict ? "其他入口已保存设置。选「保留我的修改」可合并草稿；两处都修改的字段采用你的值，核对后再保存。"
-            : _error ?? (dirty ? "未保存的编辑 · 切换实例时保留" : "设置已保存 · 空白项继承全局或来源");
+        _draftStatus.Text = conflict ? Tr("其他入口已保存设置。选「保留我的修改」可合并草稿；两处都修改的字段采用你的值，核对后再保存。")
+            : _error ?? (dirty ? Tr("未保存的编辑 · 切换实例时保留") : Tr("设置已保存 · 空白项继承全局或来源"));
         _draftStatus.IsError = conflict || _error is not null;
     }
 
@@ -202,7 +203,7 @@ internal sealed class InstanceLaunchSettingsEditor : Grid
         _error = null;
         if (!_conflictActions.IsVisible)
         {
-            _draftStatus.Text = "未保存的编辑 · 点击保存后用于下次启动";
+            _draftStatus.Text = Tr("未保存的编辑 · 点击保存后用于下次启动");
             _draftStatus.IsError = false;
         }
     }
@@ -217,7 +218,7 @@ internal sealed class InstanceLaunchSettingsEditor : Grid
         try
         {
             string? Value(string key) => string.IsNullOrWhiteSpace(_fields[key].Text) ? null : _fields[key].Text!.Trim();
-            int? Number(string key) => Value(key) is not { } text ? null : int.TryParse(text, out var value) ? value : throw new ArgumentException("内存和窗口尺寸必须是整数。");
+            int? Number(string key) => Value(key) is not { } text ? null : int.TryParse(text, out var value) ? value : throw new ArgumentException(Tr("内存和窗口尺寸必须是整数。"));
             var settings = reset ? new InstanceSettings() : new InstanceSettings
             {
                 JavaPath = Value("java"), GameDirectory = Value("directory"), MinimumMemoryMb = Number("min"), MaximumMemoryMb = Number("max"), WindowWidth = Number("width"), WindowHeight = Number("height"),
@@ -269,8 +270,8 @@ internal sealed class InstanceLaunchSettingsEditor : Grid
             Minimum = 512, Maximum = 32768, Value = 512, SmallChange = 512, LargeChange = 1024, TickFrequency = 512,
             IsSnapToTickEnabled = true, MinHeight = 30, Margin = new Thickness(0, 2, 0, 0),
         };
-        AutomationProperties.SetName(slider, label + "滑块");
-        AutomationProperties.SetHelpText(slider, "拖动调整，或在上方直接输入精确值；留空表示继承。");
+        AutomationProperties.SetName(slider, label + Tr("滑块"));
+        AutomationProperties.SetHelpText(slider, Tr("拖动调整，或在上方直接输入精确值；留空表示继承。"));
         var syncing = false;
         slider.PropertyChanged += (_, e) =>
         {
@@ -339,6 +340,6 @@ internal sealed class InstanceLaunchSettingsEditor : Grid
     }
     private static StackPanel SettingSection(string title, string description) =>
         PageStyles.FormSection(title, description, accentTitle: true);
-    internal static string SourceName(InstanceSource source) => source switch { InstanceSource.Wonder => "Wonder", InstanceSource.Hmcl => "HMCL", InstanceSource.Pcl => "PCL", InstanceSource.Prism => "Prism", InstanceSource.MultiMc => "MultiMC", _ => "官方目录" };
+    internal static string SourceName(InstanceSource source) => source switch { InstanceSource.Wonder => "Wonder", InstanceSource.Hmcl => "HMCL", InstanceSource.Pcl => "PCL", InstanceSource.Prism => "Prism", InstanceSource.MultiMc => "MultiMC", _ => Tr("官方目录") };
 
 }

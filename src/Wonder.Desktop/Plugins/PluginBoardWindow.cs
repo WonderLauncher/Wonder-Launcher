@@ -15,6 +15,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using System.Runtime.CompilerServices;
 using Wonder.Extensibility.Contracts;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Desktop.Components;
 
@@ -45,7 +46,7 @@ internal sealed class PluginBoardView : UserControl, IDisposable
     private readonly TextBlock _caption = Text("", 15);
     private readonly TextBlock _feedback = Text("", 13);
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(50) };
-    private readonly Button _pause = new() { Content = "暂停" };
+    private readonly Button _pause = new() { Content = Tr("暂停") };
     private static readonly ConditionalWeakTable<object, TransferState> Transfers = new();
     private readonly TransferState _transfer;
     private (PluginBoardAction Action, Point Point, PointerPressedEventArgs Press)? _drag;
@@ -69,11 +70,11 @@ internal sealed class PluginBoardView : UserControl, IDisposable
     {
         _board = board;
         _transfer = board.TransferScope is { } scope ? Transfers.GetOrCreateValue(scope) : new();
-        _pause.Content = board.GetCaption is null ? "收起" : "暂停";
+        _pause.Content = board.GetCaption is null ? Tr("收起") : Tr("暂停");
         _viewportState = viewportState ?? new();
         _caption.MinHeight = 23;
         _caption.VerticalAlignment = VerticalAlignment.Center;
-        AutomationProperties.SetName(_caption, "解说条");
+        AutomationProperties.SetName(_caption, Tr("解说条"));
         AutomationProperties.SetLiveSetting(_feedback, AutomationLiveSetting.Polite);
         var header = new Grid { ColumnDefinitions = new("Auto,*,Auto"), Margin = new Thickness(12, 6), ColumnSpacing = 8 };
         header.Children.Add(board.IsDocumentFolder ? PluginDocumentFolder.Header(board.Title) : Text(board.Title, 12));
@@ -216,7 +217,7 @@ internal sealed class PluginBoardView : UserControl, IDisposable
     private void Run(Action work)
     {
         try { work(); }
-        catch (Exception error) { _feedback.Text = "工作台操作未完成：" + error.Message; }
+        catch (Exception error) { _feedback.Text = Tr("工作台操作未完成：") + error.Message; }
     }
 
     private void Render(PluginBoardFrame frame, string? focusId, bool focus = true)
@@ -237,7 +238,7 @@ internal sealed class PluginBoardView : UserControl, IDisposable
         _feedback.IsVisible = frame.Feedback.Length > 0;
         if (frame.Space is { } space && PluginBoardSpaceView.Available)
         {
-            var enter = new Button { Content = "进入场地" };
+            var enter = new Button { Content = Tr("进入场地") };
             enter.Click += (_, _) => ShowSpace(space);
             _surface.Children.Add(enter);
             if (previous?.Space != space) _space?.Update(space);
@@ -299,7 +300,7 @@ internal sealed class PluginBoardView : UserControl, IDisposable
                 choices.Children.Add(entry);
                 if (group.DraftActionId is { } draftId)
                 {
-                    var save = new Button { Content = "保存草稿", Margin = new Thickness(0, 0, 7, 5) };
+                    var save = new Button { Content = Tr("保存草稿"), Margin = new Thickness(0, 0, 7, 5) };
                     save.Click += (_, _) => Invoke(draftId, entry.Text);
                     choices.Children.Add(save);
                 }
@@ -451,8 +452,8 @@ internal sealed class PluginBoardView : UserControl, IDisposable
         {
             var files = await storage.OpenFilePickerAsync(new()
             {
-                Title = "选择日志文件", AllowMultiple = false,
-                FileTypeFilter = [new("文本日志") { Patterns = ["*.log", "*.txt"] }, FilePickerFileTypes.All]
+                Title = Tr("选择日志文件"), AllowMultiple = false,
+                FileTypeFilter = [new(Tr("文本日志")) { Patterns = ["*.log", "*.txt"] }, FilePickerFileTypes.All]
             });
             if (!_opened || files.Count == 0) return;
             using var file = files[0];
@@ -464,7 +465,7 @@ internal sealed class PluginBoardView : UserControl, IDisposable
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
-            _feedback.Text = "无法读取日志文件：" + error.Message;
+            _feedback.Text = Tr("无法读取日志文件：") + error.Message;
             _feedback.IsVisible = true;
         }
     }
@@ -514,7 +515,7 @@ internal sealed class PluginBoardView : UserControl, IDisposable
             data.Add(DataTransferItem.CreateText("Wonder plugin board"));
             await DragDrop.DoDragDropAsync(pending.Press, data, DragDropEffects.Move);
         }
-        catch (Exception error) { _feedback.Text = "拖放未完成：" + error.Message; }
+        catch (Exception error) { _feedback.Text = Tr("拖放未完成：") + error.Message; }
         finally { _transfer.Clear(); }
     }
 

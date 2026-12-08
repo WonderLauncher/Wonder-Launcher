@@ -13,6 +13,7 @@ using Avalonia.VisualTree;
 using System.Globalization;
 using System.Runtime.CompilerServices;
 using Wonder.Extensibility.Contracts;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Desktop.Components;
 
@@ -205,7 +206,7 @@ internal static class PluginCardPresenter
                     }
                 };
             }
-            AutomationProperties.SetName(scroll, context.Definition.Title + "内容");
+            AutomationProperties.SetName(scroll, context.Definition.Title + Tr("内容"));
             Grid.SetRow(scroll, 1);
             body.Children.Add(scroll);
             if (card.KeepFooterVisible)

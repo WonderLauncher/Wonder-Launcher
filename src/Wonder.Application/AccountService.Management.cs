@@ -3,6 +3,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using Wonder.Core;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Application;
 
@@ -18,13 +19,13 @@ public sealed partial class AccountService
         lock (_gate) revision = _discoveryRevision;
         return Operate(async ct =>
         {
-            if (_directory is null) throw new AccountAuthenticationException("此版本未配置认证服务器目录服务。");
+            if (_directory is null) throw new AccountAuthenticationException(Tr("此版本未配置认证服务器目录服务。"));
             lock (_gate)
             {
                 if (_discoveryRevision != revision) throw new OperationCanceledException();
                 PendingServer = null; revision = ++_discoveryRevision;
             }
-            Status = "正在读取认证服务器信息…"; Notify();
+            Status = Tr("正在读取认证服务器信息…"); Notify();
             var server = await _directory.DiscoverAsync(address, ct).ConfigureAwait(false);
             ValidateServers([server]);
             lock (_gate)
@@ -32,7 +33,7 @@ public sealed partial class AccountService
                 ct.ThrowIfCancellationRequested();
                 if (_discoveryRevision != revision) throw new OperationCanceledException();
                 PendingServer = server with { ApiUrl = NormalizeServer(server.ApiUrl) };
-                Status = "请核对认证服务器名称和实际 API 地址，然后确认添加。";
+                Status = Tr("请核对认证服务器名称和实际 API 地址，然后确认添加。");
             }
         });
     }
@@ -51,7 +52,7 @@ public sealed partial class AccountService
         lock (_gate) pending = PendingServer;
         return MutateAsync(vault =>
         {
-            if (pending is null) throw new AccountAuthenticationException("请先读取认证服务器信息。");
+            if (pending is null) throw new AccountAuthenticationException(Tr("请先读取认证服务器信息。"));
             var candidate = pending with { Name = ServerName(name ?? pending.Name) };
             var existing = vault.Servers.FindIndex(x => NormalizeServer(x.ApiUrl) == NormalizeServer(candidate.ApiUrl));
             if (existing >= 0) vault.Servers[existing] = candidate with { Id = vault.Servers[existing].Id };
@@ -64,7 +65,7 @@ public sealed partial class AccountService
     public Task RenameServerAsync(string id, string name) => MutateAsync(vault =>
     {
         var index = vault.Servers.FindIndex(x => x.Id == id);
-        if (index < 0) throw new AccountAuthenticationException("认证服务器不存在。");
+        if (index < 0) throw new AccountAuthenticationException(Tr("认证服务器不存在。"));
         vault.Servers[index] = vault.Servers[index] with { Name = ServerName(name) };
     });
 
@@ -72,9 +73,9 @@ public sealed partial class AccountService
 
     public Task RemoveServerAsync(string id) => MutateAsync(vault =>
     {
-        var server = vault.Servers.FirstOrDefault(x => x.Id == id) ?? throw new AccountAuthenticationException("认证服务器不存在。");
+        var server = vault.Servers.FirstOrDefault(x => x.Id == id) ?? throw new AccountAuthenticationException(Tr("认证服务器不存在。"));
         if (vault.Accounts.Any(x => x.Profile.Kind == AccountKind.Yggdrasil && ServersEqual(x.Profile.ServerUrl, server.ApiUrl)))
-            throw new AccountAuthenticationException("仍有账户使用此认证服务器，请先移除这些账户。");
+            throw new AccountAuthenticationException(Tr("仍有账户使用此认证服务器，请先移除这些账户。"));
         vault.Servers.Remove(server);
     });
 
@@ -83,12 +84,12 @@ public sealed partial class AccountService
     public Task RenameOfflineAsync(string id, string username) => MutateAsync(vault =>
     {
         var index = vault.Accounts.FindIndex(x => x.Profile.Id == id && x.Profile.Kind == AccountKind.Offline);
-        if (index < 0) throw new AccountAuthenticationException("只能修改离线账户的玩家名。");
+        if (index < 0) throw new AccountAuthenticationException(Tr("只能修改离线账户的玩家名。"));
         username = username.Trim(); AccountLimits.ValidateUsernameLength(username); InstanceCatalog.ValidateOfflineUsername(username);
         var current = vault.Accounts[index];
         var uuid = OfflineDefaultSkins.CreateUuid(username, current.Profile.OfflineSkinId);
         if (vault.Accounts.Any(x => x.Profile.Id != id && x.Profile.Kind == AccountKind.Offline && x.Profile.Username == username))
-            throw new AccountAuthenticationException("已存在同名离线账户，请直接选择已有账户。");
+            throw new AccountAuthenticationException(Tr("已存在同名离线账户，请直接选择已有账户。"));
         vault.Accounts[index] = new(current.Profile with { Username = username, Uuid = uuid }, current.Credentials);
     });
 
@@ -103,7 +104,7 @@ public sealed partial class AccountService
     public Task SetOfflineSkinAsync(string id, string? skinId) => MutateAsync(vault =>
     {
         var index = vault.Accounts.FindIndex(x => x.Profile.Id == id && x.Profile.Kind == AccountKind.Offline);
-        if (index < 0) throw new AccountAuthenticationException("只能为离线账户选择默认皮肤。");
+        if (index < 0) throw new AccountAuthenticationException(Tr("只能为离线账户选择默认皮肤。"));
         var current = vault.Accounts[index];
         var uuid = OfflineDefaultSkins.CreateUuid(current.Profile.Username, skinId);
         vault.Accounts[index] = new(current.Profile with { Uuid = uuid, OfflineSkinId = skinId,
@@ -113,8 +114,8 @@ public sealed partial class AccountService
     public Task RefreshAsync(string id) => Operate(async ct =>
     {
         var current = GetAccount(id);
-        if (current.Profile.Kind == AccountKind.Offline) { Status = "离线账户无需网络验证。"; return; }
-        Status = "正在刷新账户资料…"; Notify();
+        if (current.Profile.Kind == AccountKind.Offline) { Status = Tr("离线账户无需网络验证。"); return; }
+        Status = Tr("正在刷新账户资料…"); Notify();
         await RefreshAccount(current, ct, preserveValidSession: true).ConfigureAwait(false);
     });
 
@@ -130,15 +131,15 @@ public sealed partial class AccountService
     private Task ChangeAppearance(string id, Func<IMicrosoftAccountAppearance, AuthenticatedAccount, CancellationToken, Task<AccountProfile>> change) => Operate(async ct =>
     {
         var current = GetAccount(id, AccountKind.Microsoft);
-        if (_microsoft is not IMicrosoftAccountAppearance appearance) throw new AccountAuthenticationException("此版本未提供正版外观服务。");
-        Status = "正在验证账户并提交外观修改…"; Notify();
+        if (_microsoft is not IMicrosoftAccountAppearance appearance) throw new AccountAuthenticationException(Tr("此版本未提供正版外观服务。"));
+        Status = Tr("正在验证账户并提交外观修改…"); Notify();
         // Persist rotated refresh credentials even when the following remote appearance request fails.
         current = await RefreshAccount(current, ct).ConfigureAwait(false);
         ct.ThrowIfCancellationRequested();
         var profile = await change(appearance, current, ct).ConfigureAwait(false);
         VerifyIdentity(current.Profile, profile);
         SaveAccount(new(profile with { Id = current.Profile.Id, LastValidatedAt = DateTimeOffset.UtcNow }, current.Credentials), ct, select: false);
-        Status = "外观已更新。正在运行的游戏可能需要重新登录才能显示。";
+        Status = Tr("外观已更新。正在运行的游戏可能需要重新登录才能显示。");
     });
 
     private async Task<AuthenticatedAccount> RefreshAccount(AuthenticatedAccount current, CancellationToken ct, bool preserveValidSession = false)
@@ -152,7 +153,7 @@ public sealed partial class AccountService
             : await _yggdrasil.RefreshAsync(current.Profile, current.Credentials, ct).ConfigureAwait(false);
         VerifyIdentity(current.Profile, refreshed.Profile);
         if (string.IsNullOrEmpty(refreshed.Credentials.AccessToken) || refreshed.Credentials.ExpiresAt <= DateTimeOffset.UtcNow)
-            throw new AccountAuthenticationException("账户会话已过期，请重新登录。");
+            throw new AccountAuthenticationException(Tr("账户会话已过期，请重新登录。"));
         var result = new AuthenticatedAccount(refreshed.Profile with { Id = current.Profile.Id, LastValidatedAt = DateTimeOffset.UtcNow }, refreshed.Credentials);
         // A successful rotation may revoke the previous token. Commit only after identity and
         // session validation, but finish this commit even when the caller cancels preparation.
@@ -176,8 +177,8 @@ public sealed partial class AccountService
     {
         lock (_gate)
         {
-            var account = _vault.Accounts.FirstOrDefault(x => x.Profile.Id == id) ?? throw new AccountAuthenticationException("账户不存在。");
-            if (kind is not null && account.Profile.Kind != kind) throw new AccountAuthenticationException("此操作不适用于该账户类型。");
+            var account = _vault.Accounts.FirstOrDefault(x => x.Profile.Id == id) ?? throw new AccountAuthenticationException(Tr("账户不存在。"));
+            if (kind is not null && account.Profile.Kind != kind) throw new AccountAuthenticationException(Tr("此操作不适用于该账户类型。"));
             return account;
         }
     }
@@ -187,14 +188,14 @@ public sealed partial class AccountService
         if (received.Kind != expected.Kind || !string.Equals(received.Uuid, expected.Uuid, StringComparison.OrdinalIgnoreCase) ||
             !ServersEqual(received.ServerUrl, expected.ServerUrl) ||
             (!allowNewMicrosoftApplication && received.ClientId != expected.ClientId))
-            throw new AccountAuthenticationException("认证返回的身份与原账户不一致，请使用原账户重新登录。");
+            throw new AccountAuthenticationException(Tr("认证返回的身份与原账户不一致，请使用原账户重新登录。"));
     }
 
     private static void VerifyThirdPartyLogin(ThirdPartyLogin login, AuthenticatedAccount account)
     {
         if (account.Profile.Kind != AccountKind.Yggdrasil || !ServersEqual(login.ServerUrl, account.Profile.ServerUrl) ||
             !login.Profiles.Any(x => string.Equals(x.Id, account.Profile.Uuid, StringComparison.OrdinalIgnoreCase)))
-            throw new AccountAuthenticationException("认证服务器返回的角色不匹配。");
+            throw new AccountAuthenticationException(Tr("认证服务器返回的角色不匹配。"));
     }
 
     private static bool ServersEqual(string? first, string? second) => first is null || second is null
@@ -204,14 +205,14 @@ public sealed partial class AccountService
     {
         if (value.Length > 2048 || !Uri.TryCreate(value, UriKind.Absolute, out var uri) || uri.Scheme != "https" ||
             uri.UserInfo.Length > 0 || uri.Query.Length > 0 || uri.Fragment.Length > 0)
-            throw new AccountAuthenticationException("认证 API 地址必须是有效的 HTTPS 根地址。");
+            throw new AccountAuthenticationException(Tr("认证 API 地址必须是有效的 HTTPS 根地址。"));
         return uri.AbsoluteUri.TrimEnd('/') + "/";
     }
 
     private static string ServerName(string value)
     {
         value = value.Trim();
-        if (value.Length is < 1 or > 120 || value.Any(char.IsControl)) throw new AccountAuthenticationException("服务器名称须为 1–120 个可显示字符。");
+        if (value.Length is < 1 or > 120 || value.Any(char.IsControl)) throw new AccountAuthenticationException(Tr("服务器名称须为 1–120 个可显示字符。"));
         return value;
     }
 

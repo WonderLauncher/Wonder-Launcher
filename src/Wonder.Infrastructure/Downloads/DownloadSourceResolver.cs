@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Additional terms: see ADDITIONAL_TERMS.md in the repository root.
 using Wonder.Core;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Infrastructure;
 
@@ -13,7 +14,7 @@ public static class DownloadSourceResolver
     public static IReadOnlyList<string> Resolve(string url, DownloadSource source)
     {
         var uri = RequireUrl(url);
-        if (!Enum.IsDefined(source)) throw new ArgumentException("下载源无效。", nameof(source));
+        if (!Enum.IsDefined(source)) throw new ArgumentException(Tr("下载源无效。"), nameof(source));
         if (source == DownloadSource.Official) return [uri.AbsoluteUri];
         // BMCLAPI's documented directory mappings: https://bmclapidoc.bangbang93.com/.
         var prefix = uri.Host.ToLowerInvariant() switch
@@ -40,18 +41,18 @@ public static class DownloadSourceResolver
             (!mirrorCdn && !uri.IsDefaultPort) || uri.UserInfo.Length != 0 || uri.Fragment.Length != 0 ||
             uri.HostNameType != UriHostNameType.Dns || (!mirrorCdn && !KnownHost(uri.IdnHost)) ||
             (hosts.Length != 0 && !hosts.Contains(uri.IdnHost, StringComparer.OrdinalIgnoreCase)))
-            throw new InvalidDataException("下载地址必须使用受支持主机的默认 HTTPS 端口，且不能包含凭据或片段。");
+            throw new InvalidDataException(Tr("下载地址必须使用受支持主机的默认 HTTPS 端口，且不能包含凭据或片段。"));
         var authority = value.AsSpan(value.IndexOf("://", StringComparison.Ordinal) + 3);
         var end = authority.IndexOfAny('/', '?', '#');
         if ((end < 0 ? authority : authority[..end]).Contains('@'))
-            throw new InvalidDataException("下载地址不能包含凭据。");
+            throw new InvalidDataException(Tr("下载地址不能包含凭据。"));
         if (mirrorCdn)
         {
             // BMCLAPI selects public OpenBMCLAPI nodes, including nodes on non-default ports.
             // The engine still checks DNS addresses on connect and verifies the trusted file hash.
             try { TextureConnectionPolicy.CheckLiteralTarget(uri, allowPrivateNetwork: false); }
             catch (Wonder.Application.AccountAuthenticationException error)
-            { throw new InvalidDataException("下载镜像重定向指向受限网络。", error); }
+            { throw new InvalidDataException(Tr("下载镜像重定向指向受限网络。"), error); }
         }
         return uri;
     }

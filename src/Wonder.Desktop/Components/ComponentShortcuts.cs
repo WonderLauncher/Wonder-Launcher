@@ -10,6 +10,7 @@ using Wonder.Extensibility.Contracts;
 using Wonder.UI;
 using Wonder.UI.Avalonia;
 using Ellipse = global::Avalonia.Controls.Shapes.Ellipse;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Desktop.Components;
 
@@ -58,7 +59,7 @@ internal static class ComponentShortcuts
         ArgumentNullException.ThrowIfNull(glyph);
         ArgumentNullException.ThrowIfNull(open);
         var outline = context.Outline ?? throw new InvalidOperationException(
-            "图标形态必须在注册时声明形状（shape），否则呈现上下文没有可用的轮廓。");
+            Tr("图标形态必须在注册时声明形状（shape），否则呈现上下文没有可用的轮廓。"));
         var size = new Size(context.Definition.Width, context.Definition.Height);
         var inset = Math.Min(size.Width, size.Height) * ShortcutMetrics.BadgeInset;
         var glyphHost = new ContentControl { HorizontalAlignment = HorizontalAlignment.Center,

@@ -6,6 +6,7 @@ using System.Text;
 using System.Text.Json;
 using Wonder.Application;
 using Wonder.Core;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Infrastructure;
 
@@ -32,7 +33,7 @@ public sealed partial class MinecraftDownloadCatalog
         if (!File.Exists(path)) return null;
         await using var stream = File.OpenRead(path);
         var receipt = await JsonSerializer.DeserializeAsync<ResourceReceipt>(stream, cancellationToken: ct);
-        if (receipt?.Files is null || receipt.Files.Count > 100000) throw new InvalidDataException("资源安装清单无效。");
+        if (receipt?.Files is null || receipt.Files.Count > 100000) throw new InvalidDataException(Tr("资源安装清单无效。"));
         return receipt;
     }
     private static async Task RecordResource(string root, ResourceInstallRequest request, IEnumerable<(string Path, string? Project)> installed,
@@ -43,7 +44,7 @@ public sealed partial class MinecraftDownloadCatalog
         {
             var relative = Relative(root, path);
             if (!files.ContainsKey(relative)) files.Add(relative, new(relative, await ContentHash(SafePackPath(root, relative), ct)
-                ?? throw new FileNotFoundException("安装缺少已登记的资源文件。", path), owner));
+                ?? throw new FileNotFoundException(Tr("安装缺少已登记的资源文件。"), path), owner));
         }
         var local = request.LocalArchivePath is not null;
         var receipt = new ResourceReceipt(request.Project.Provider, local ? null : request.Project.Id, request.Version.VersionNumber,

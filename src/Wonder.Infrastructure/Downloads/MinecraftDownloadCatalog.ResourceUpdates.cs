@@ -7,6 +7,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Wonder.Application;
 using Wonder.Core;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Infrastructure;
 
@@ -33,11 +34,11 @@ public sealed partial class MinecraftDownloadCatalog : IResourceUpdates
         if (runtimeChanged)
         {
             if (instance.Source != InstanceSource.Wonder || !WonderPath.Comparer.Equals(instance.RootDirectory, instance.EffectiveSettings.GameDirectory))
-                throw new InvalidOperationException("此版本更换 Minecraft 或加载器。请为共享游戏目录或其他启动器的实例新建整合包实例。");
+                throw new InvalidOperationException(Tr("此版本更换 Minecraft 或加载器。请为共享游戏目录或其他启动器的实例新建整合包实例。"));
             WonderInstanceConfigurationStore.Create(root, instance.Name, version, null);
             var oldPath = SafePath(instance.RootDirectory, WonderInstanceConfigurationStore.FileName);
             if (WonderInstanceConfigurationStore.Read(instance.RootDirectory).Id != instance.Id)
-                throw new InvalidDataException("原实例标识不匹配。");
+                throw new InvalidDataException(Tr("原实例标识不匹配。"));
             var original = JsonNode.Parse(File.ReadAllBytes(oldPath))!.AsObject();
             var staged = SafePath(root, WonderInstanceConfigurationStore.FileName);
             var target = JsonNode.Parse(File.ReadAllBytes(staged))!.AsObject();
@@ -69,7 +70,7 @@ public sealed partial class MinecraftDownloadCatalog : IResourceUpdates
         IProgress<DownloadProgress>? progress, CancellationToken ct)
     {
         if (request.Project.Kind != DownloadResourceKind.Modpack || request.LocalArchivePath is null)
-            throw new ArgumentException("请选择本地整合包归档。");
+            throw new ArgumentException(Tr("请选择本地整合包归档。"));
         return PreviewChange(instance, request.Project, request.Version, [], options, progress, ct, null, request);
     }
 
@@ -78,11 +79,11 @@ public sealed partial class MinecraftDownloadCatalog : IResourceUpdates
         ResourceInstallRequest? installedPack, ResourceInstallRequest? localUpdate)
     {
         if (project.Kind is not (DownloadResourceKind.Mod or DownloadResourceKind.Modpack) || project.Id != version.ProjectId)
-            throw new ArgumentException("请选择当前项目的模组或整合包版本。");
+            throw new ArgumentException(Tr("请选择当前项目的模组或整合包版本。"));
         if (localUpdate is null) EnsureDownloadable(version, project.Provider);
         var root = EffectiveRoot(instance);
         var head = ReadHead(root);
-        if (ReadMarker(root, "pending") is not null) throw new IOException("上次更新中断，请先运行「还原上次更新」。");
+        if (ReadMarker(root, "pending") is not null) throw new IOException(Tr("上次更新中断，请先运行「还原上次更新」。"));
         var receiptPath = ReceiptPath(project);
         var receiptBefore = await ContentHash(SafePath(root, receiptPath), ct);
         var settingsBefore = project.Kind == DownloadResourceKind.Modpack && instance.Source == InstanceSource.Wonder
@@ -92,14 +93,14 @@ public sealed partial class MinecraftDownloadCatalog : IResourceUpdates
             current = await IdentifyInstalledMod(root, project, knownVersions, ct);
         if (current is null && project.Kind == DownloadResourceKind.Modpack && installedPack is not null)
             current = await HistoricalPackReceipt(instance, installedPack, project, options, progress, ct);
-        if (current is null) throw new InvalidOperationException("未找到此项目的安装清单或能与发布版本匹配的旧文件。请确认目标实例。缺少原安装记录的历史整合包可另建实例安装。");
+        if (current is null) throw new InvalidOperationException(Tr("未找到此项目的安装清单或能与发布版本匹配的旧文件。请确认目标实例。缺少原安装记录的历史整合包可另建实例安装。"));
         var localMatch = current.ProjectId is null && current.Provider == project.Provider && localUpdate is null &&
             await MatchesPublishedArchive(current, project, knownVersions, options, ct);
         var explicitlyLocal = localUpdate is not null && current.ProjectId is null;
         if (current.Provider != project.Provider || current.ProjectId != project.Id && !localMatch && !explicitlyLocal)
-            throw new InvalidOperationException("该实例的整合包来源与此项目不匹配，无法核实本地归档的发布版本。");
+            throw new InvalidOperationException(Tr("该实例的整合包来源与此项目不匹配，无法核实本地归档的发布版本。"));
         if (current.VersionId == version.Id || explicitlyLocal && current.ArchiveSha512 == localUpdate!.LocalArchiveSha512)
-            throw new InvalidOperationException("该实例已经安装所选版本。");
+            throw new InvalidOperationException(Tr("该实例已经安装所选版本。"));
         var temporary = Directory.CreateTempSubdirectory("Wonder-resource-update-").FullName;
         try
         {
@@ -119,7 +120,7 @@ public sealed partial class MinecraftDownloadCatalog : IResourceUpdates
                 staged = project.Provider == ResourceProvider.CurseForge ? await InstallCurseForgeModpack(request, options, progress, ct, instance)
                     : await InstallModpack(request, options, progress, ct, instance);
             }
-            var incoming = await ReadReceipt(SafePath(staged, receiptPath), ct) ?? throw new InvalidDataException("新版本没有生成安装清单。");
+            var incoming = await ReadReceipt(SafePath(staged, receiptPath), ct) ?? throw new InvalidDataException(Tr("新版本没有生成安装清单。"));
             var changes = new List<ResourceUpdateChange>();
             var writes = new List<UpdateWrite>();
             var conflict = false;
@@ -134,7 +135,7 @@ public sealed partial class MinecraftDownloadCatalog : IResourceUpdates
                 old.TryGetValue(relative, out var prior);
                 next.TryGetValue(relative, out var wanted);
                 var path = SafePackPath(root, relative);
-                if (PlayerData(relative)) { changes.Add(new(relative, "保留玩家数据")); continue; }
+                if (PlayerData(relative)) { changes.Add(new(relative, Tr("保留玩家数据"))); continue; }
                 var modifiedPath = relative;
                 if (relative.StartsWith("mods/", StringComparison.OrdinalIgnoreCase) && !File.Exists(path) &&
                     (File.Exists(SafePackPath(root, relative + ".disabled")) || wanted?.ProjectId is { } owner && disabledOwners.Contains(owner)))
@@ -145,19 +146,19 @@ public sealed partial class MinecraftDownloadCatalog : IResourceUpdates
                 {
                     var replacingSharedRelease = prior?.ProjectId is { } dependency && incoming.Files.Any(file =>
                         file.ProjectId == dependency && !WonderPath.Comparer.Equals(file.Path, relative));
-                    if (wanted is not null || replacingSharedRelease) { conflict = true; changes.Add(new(modifiedPath, "冲突：其他已安装项目也使用此依赖版本")); }
-                    else changes.Add(new(modifiedPath, "保留其他项目的依赖"));
+                    if (wanted is not null || replacingSharedRelease) { conflict = true; changes.Add(new(modifiedPath, Tr("冲突：其他已安装项目也使用此依赖版本"))); }
+                    else changes.Add(new(modifiedPath, Tr("保留其他项目的依赖")));
                     continue;
                 }
                 if (prior is not null && actual is null && Config(relative) ||
                     actual is not null && (prior is null || !string.Equals(actual, prior.Sha256, StringComparison.OrdinalIgnoreCase)))
                 {
                     if (Config(relative) || !relative.StartsWith("mods/", StringComparison.OrdinalIgnoreCase))
-                        changes.Add(new(modifiedPath, "保留本地文件或修改"));
-                    else { conflict = true; changes.Add(new(modifiedPath, "冲突：本地模组与原版本不同")); }
+                        changes.Add(new(modifiedPath, Tr("保留本地文件或修改")));
+                    else { conflict = true; changes.Add(new(modifiedPath, Tr("冲突：本地模组与原版本不同"))); }
                     continue;
                 }
-                changes.Add(new(modifiedPath, actual is null ? "新增" : wanted is null ? "移除" : "替换"));
+                changes.Add(new(modifiedPath, actual is null ? Tr("新增") : wanted is null ? Tr("移除") : Tr("替换")));
                 writes.Add(new(modifiedPath, actual, wanted?.Sha256, wanted is null ? null : SafePackPath(staged, relative)));
             }
             if (File.Exists(SafePath(staged, WonderInstanceConfigurationStore.FileName)))
@@ -173,19 +174,19 @@ public sealed partial class MinecraftDownloadCatalog : IResourceUpdates
                         var existing = await ContentHash(SafePath(root, relative), ct);
                         var desired = await ContentHash(SafePath(staged, relative), ct);
                         if (existing == desired) continue;
-                        if (existing is not null) { conflict = true; changes.Add(new(relative, "冲突：现有运行文件与新版不同")); continue; }
+                        if (existing is not null) { conflict = true; changes.Add(new(relative, Tr("冲突：现有运行文件与新版不同"))); continue; }
                         writes.Add(new(relative, null, desired, path));
-                        changes.Add(new(relative, "新增运行文件"));
+                        changes.Add(new(relative, Tr("新增运行文件")));
                     }
                 }
                 var config = WonderInstanceConfigurationStore.FileName;
                 writes.Add(new(config, settingsBefore, await ContentHash(SafePath(staged, config), ct), SafePath(staged, config)));
-                changes.Add(new(config, $"切换 Minecraft {incoming.Minecraft} · {incoming.Loader} {incoming.LoaderVersion}"));
+                changes.Add(new(config, TrFormat($"切换 Minecraft {incoming.Minecraft} · {incoming.Loader} {incoming.LoaderVersion}")));
             }
             var receipt = SafePath(staged, receiptPath);
             writes.Add(new(receiptPath, receiptBefore, await ContentHash(receipt, ct), receipt));
             if (writes.Select(change => change.Path).Distinct(WonderPath.Comparer).Count() != writes.Count)
-                throw new InvalidDataException("更新清单包含重复的启用或禁用文件路径。");
+                throw new InvalidDataException(Tr("更新清单包含重复的启用或禁用文件路径。"));
             return new UpdatePlan(temporary, this) { InstanceId = instance.Id, GameDirectory = root, OldVersion = current.Version, NewVersion = incoming.Version,
                 PreviousPackName = current.Title, Changes = changes, Writes = writes, CanApply = !conflict, Head = head };
         }
@@ -202,7 +203,7 @@ public sealed partial class MinecraftDownloadCatalog : IResourceUpdates
         var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(installed))));
         var completed = LocalFiles.Json(marker);
         if (!completed.TryGetProperty("fingerprint", out var fingerprint) || fingerprint.ValueKind != JsonValueKind.String || fingerprint.GetString() != hash) return null;
-        progress?.Report(new("正在从原始发布版本核实旧整合包清单…"));
+        progress?.Report(new(Tr("正在从原始发布版本核实旧整合包清单…")));
         var temporary = Directory.CreateTempSubdirectory("Wonder-previous-release-").FullName;
         try
         {

@@ -4,6 +4,7 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using Wonder.Core;
 using static Wonder.Infrastructure.LocalFiles;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Infrastructure;
 
@@ -20,14 +21,14 @@ internal static class LegacyAssetMapping
         {
             ct.ThrowIfCancellationRequested();
             if (Path.IsPathRooted(item.Name) || item.Name.Contains('\\') || item.Name.Contains(':') || item.Name.Split('/').Any(x => x is "" or "." or ".."))
-                throw new InvalidDataException("旧式资源路径无效。");
+                throw new InvalidDataException(Tr("旧式资源路径无效。"));
             var hash = item.Value.Get("hash").Text()!;
             foreach (var target in targets)
             {
                 var destination = Under(target, item.Name);
                 for (var path = destination; path is not null; path = Path.GetDirectoryName(path))
                     if (Path.Exists(path) && (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0)
-                        throw new InvalidDataException("资源映射目录包含符号链接，未写入。");
+                        throw new InvalidDataException(Tr("资源映射目录包含符号链接，未写入。"));
                 mappings.Add((Path.Combine(assets, "objects", hash[..2], hash), destination, hash));
             }
         }
@@ -36,10 +37,10 @@ internal static class LegacyAssetMapping
             ct.ThrowIfCancellationRequested();
             if (File.Exists(item.Destination))
             {
-                if (!Matches(item.Destination, item.Hash)) throw new IOException("资源映射位置已有不同文件，未覆盖：" + item.Destination);
+                if (!Matches(item.Destination, item.Hash)) throw new IOException(Tr("资源映射位置已有不同文件，未覆盖：") + item.Destination);
                 continue;
             }
-            if (!Matches(item.Source, item.Hash)) throw new InvalidDataException("旧式资源校验失败，请重新下载：" + item.Hash);
+            if (!Matches(item.Source, item.Hash)) throw new InvalidDataException(Tr("旧式资源校验失败，请重新下载：") + item.Hash);
             Directory.CreateDirectory(Path.GetDirectoryName(item.Destination)!);
             var temporary = item.Destination + ".wonder-" + Guid.NewGuid().ToString("N") + ".tmp";
             try { File.Copy(item.Source, temporary, false); ct.ThrowIfCancellationRequested(); File.Move(temporary, item.Destination, false); }

@@ -20,6 +20,7 @@ function Get-InputFiles([string]$directory) {
 
 $paths = @(
     'README.md','Wonder.md','PRIVACY.md','LICENSE','LICENSE.zh-CN.md','ADDITIONAL_TERMS.md','BRANDING.md','NOTICE','THIRD-PARTY-NOTICES.md'
+    if (Test-Path -LiteralPath (Join-Path $Root 'README.en.md') -PathType Leaf) { 'README.en.md' }
     'Guides/README.md','Guides/13-wonder-ui-foundation.md','Guides/14-settings-component.md','Guides/15-portable-data-and-motion.md'
     'Guides/16-component-system.md','Guides/18-instance-management-and-launch.md','Guides/21-settings-pages-and-instance-cards.md'
     'Guides/22-instance-selection-and-directory-actions.md','Guides/26-account-management.md','Guides/28-login-diagnostics-and-default-skins.md'
@@ -49,6 +50,7 @@ $paths = @(
                 $path = [IO.Path]::GetRelativePath($Root, $item.FullName).Replace('\','/')
                 if (!$plugins -and $path -like 'src/Wonder.Desktop/Plugins/*') { continue }
                 if ($item.Extension -in @('.cs','.axaml','.props','.targets','.manifest') -or
+                    $path -eq 'src/Wonder.Core/Localization/en.json' -or
                     $path -match '^src/Wonder.Desktop/Assets/(InstanceIcons/[^/]+\.png|Brand/[^/]+\.(png|svg|ico))$' -or
                     $path -eq 'src/Wonder.Desktop/Assets/Presets/DefaultHome.wonderdesktop' -or
                     ($plugins -and $path -in @('src/Wonder.Desktop/Plugins/index.json',

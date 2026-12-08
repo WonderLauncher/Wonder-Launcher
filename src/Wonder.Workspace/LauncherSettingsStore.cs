@@ -5,6 +5,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
 using Wonder.UI;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Workspace;
 
@@ -43,9 +44,9 @@ public sealed class LauncherSettingsStore
         {
             using var stream = File.OpenRead(path);
             if (stream.Length > MaximumFileBytes)
-                throw new InvalidDataException("设置文件超过 64 KiB 限制，原文件已保留。");
+                throw new InvalidDataException(Tr("设置文件超过 64 KiB 限制，原文件已保留。"));
             var settings = JsonSerializer.Deserialize<LauncherSettings>(stream, JsonOptions)
-                ?? throw new InvalidDataException("设置文件内容为空，原文件已保留。");
+                ?? throw new InvalidDataException(Tr("设置文件内容为空，原文件已保留。"));
             // Earlier Wonder builds allowed up to 1000 ms. Keep the preference within the new range on load.
             if (settings.HoldDelayMilliseconds is > LauncherSettings.MaximumHoldDelayMilliseconds and <= 1000)
                 settings = settings with { HoldDelayMilliseconds = LauncherSettings.MaximumHoldDelayMilliseconds };
@@ -54,7 +55,7 @@ public sealed class LauncherSettingsStore
         }
         catch (FileNotFoundException) { return createDefault(); }
         catch (DirectoryNotFoundException) { return createDefault(); }
-        catch (JsonException error) { throw new InvalidDataException("设置文件格式无效，原文件已保留。", error); }
+        catch (JsonException error) { throw new InvalidDataException(Tr("设置文件格式无效，原文件已保留。"), error); }
     }
 
     public void Save(LauncherSettings settings)
@@ -70,7 +71,7 @@ public sealed class LauncherSettingsStore
             {
                 JsonSerializer.Serialize(stream, settings, JsonOptions);
                 if (stream.Length > MaximumFileBytes)
-                    throw new InvalidDataException("设置文件超过 64 KiB 限制。");
+                    throw new InvalidDataException(Tr("设置文件超过 64 KiB 限制。"));
                 stream.Flush(flushToDisk: true);
             }
 

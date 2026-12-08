@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Additional terms: see ADDITIONAL_TERMS.md in the repository root.
 
+using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Styling;
 using Avalonia.Themes.Fluent;
 using Wonder.Core;
 using Wonder.Workspace;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Desktop;
 
@@ -21,19 +23,35 @@ public sealed partial class MainWindow
     private bool _settingsLoadFailed;
     private LauncherSettings? _appliedSettings;
 
-    private void InitializeSettings(bool newDefaultHome)
+    private bool ReadStartupSettings(LauncherStartupPreferences? startup)
     {
-        var createdDefault = false;
-        ReadSettings(newDefaultHome ? CreateDefault : null);
+        if (startup is not null) LauncherText.Language = startup.SystemLanguage;
+        var missing = false;
+        ReadSettings(() =>
+        {
+            missing = true;
+            return new LauncherSettings();
+        });
+        if (startup is not null)
+        {
+            LauncherText.Language = _settings.Language ?? startup.SystemLanguage;
+            CultureInfo.DefaultThreadCurrentUICulture = CultureInfo.CurrentUICulture = LauncherText.Culture;
+            _settings = _settings with { Language = LauncherText.Language };
+        }
+        return missing;
+    }
+
+    private void InitializeSettings(bool newDefaultHome, bool missing, LauncherStartupPreferences? startup)
+    {
+        if (missing && newDefaultHome)
+            _settings = DefaultHomePreset.CreateSettings() with { Language = _settings.Language };
+        if (missing && startup is not null)
+            _settings = _settings with { Theme = startup.ReadSystemTheme() ?? LauncherTheme.Dark };
+
         ActualThemeVariantChanged += (_, _) => ApplyPalette();
         ApplySettings();
-        if (createdDefault && !_settingsLoadFailed) SaveSettings();
-
-        LauncherSettings CreateDefault()
-        {
-            createdDefault = true;
-            return DefaultHomePreset.CreateSettings();
-        }
+        if (!_settingsLoadFailed && ((missing && (newDefaultHome || startup is not null)) || _settings.Language != _lastStoredSettings.Language))
+            SaveSettings();
     }
 
     private void ReadSettings(Func<LauncherSettings>? createDefault = null)
@@ -54,7 +72,7 @@ public sealed partial class MainWindow
         {
             Wonder.Core.LauncherDiagnostics.Warn("ReadSettings", ex);
             _settingsLoadFailed = true;
-            _settingsError = $"设置读取失败，原文件已保留。\n{ex.Message}\n可修复文件后重试，或确认恢复默认设置。";
+            _settingsError = TrFormat($"设置读取失败，原文件已保留。\n{ex.Message}\n可修复文件后重试，或确认恢复默认设置。");
             return null;
         }
     }
@@ -103,19 +121,19 @@ public sealed partial class MainWindow
 
     private string? ApplyPresetSettings(WorkspaceView view, Func<LauncherSettings, LauncherSettings> change)
     {
-        if (GetPresetAppearance(view) is null) return "当前无法安全写入外观设置，可以单独应用布局。";
+        if (GetPresetAppearance(view) is null) return Tr("当前无法安全写入外观设置，可以单独应用布局。");
         var stored = ReadStoredSettings();
         if (stored is null)
         {
             _settingsWindow?.UpdateStatus(_settingsError, _settingsLoadFailed);
             UpdateStorageStatus();
-            return "外观未应用。可以取消勾选外观后单独应用布局。\n" + _settingsError;
+            return Tr("外观未应用。可以取消勾选外观后单独应用布局。\n") + _settingsError;
         }
         var hasUnsavedChanges = _settings != _lastStoredSettings;
         if (hasUnsavedChanges && stored != _lastStoredSettings && stored != _settings)
-            return "本机有尚未保存的设置，磁盘设置也已更改。外观未应用。可以取消勾选外观后单独应用布局。";
+            return Tr("本机有尚未保存的设置，磁盘设置也已更改。外观未应用。可以取消勾选外观后单独应用布局。");
         var candidate = change(hasUnsavedChanges ? _settings : stored);
-        if (!SaveSettings(candidate)) return "外观未应用。可以取消勾选外观后单独应用布局。\n" + _settingsError;
+        if (!SaveSettings(candidate)) return Tr("外观未应用。可以取消勾选外观后单独应用布局。\n") + _settingsError;
         _settings = candidate;
         _settingsWindow?.SetValues(candidate);
         ApplySettings();
@@ -184,7 +202,7 @@ public sealed partial class MainWindow
         catch (Exception ex) when (IsSettingsStorageError(ex))
         {
             Wonder.Core.LauncherDiagnostics.Warn("SaveSettings", ex);
-            _settingsError = $"设置尚未保存。检查文件和目录的写入权限后点击重试。\n{ex.Message}";
+            _settingsError = TrFormat($"设置尚未保存。检查文件和目录的写入权限后点击重试。\n{ex.Message}");
         }
         _settingsWindow?.UpdateStatus(_settingsError, _settingsLoadFailed);
         UpdateStorageStatus();
@@ -209,7 +227,7 @@ public sealed partial class MainWindow
         // The window asks for confirmation before replacing an unreadable file.
         // From this point Retry means retry the confirmed write, not reload the bad file.
         _settingsLoadFailed = false;
-        _settings = new LauncherSettings { LastStartupLogoDate = _settings.LastStartupLogoDate };
+        _settings = new LauncherSettings { Language = _settings.Language, LastStartupLogoDate = _settings.LastStartupLogoDate };
         ApplySettings();
         _settingsWindow?.SetValues(_settings);
         SaveSettings();

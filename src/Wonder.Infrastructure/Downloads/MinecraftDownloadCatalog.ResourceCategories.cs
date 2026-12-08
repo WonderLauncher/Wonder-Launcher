@@ -2,6 +2,7 @@
 // Additional terms: see ADDITIONAL_TERMS.md in the repository root.
 using Wonder.Core;
 using static Wonder.Infrastructure.LocalFiles;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Infrastructure;
 
@@ -11,7 +12,7 @@ public sealed partial class MinecraftDownloadCatalog
         DownloadOptions options, CancellationToken ct = default)
     {
         options.Validate();
-        if (!Enum.IsDefined(provider) || !Enum.IsDefined(kind)) throw new ArgumentException("资源平台或类型无效。");
+        if (!Enum.IsDefined(provider) || !Enum.IsDefined(kind)) throw new ArgumentException(Tr("资源平台或类型无效。"));
         var categories = new List<ResourceCategory>();
         if (provider == ResourceProvider.CurseForge)
         {

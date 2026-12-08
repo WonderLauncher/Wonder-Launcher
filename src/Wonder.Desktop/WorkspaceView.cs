@@ -13,6 +13,7 @@ using Avalonia.VisualTree;
 using Wonder.Workspace;
 using Wonder.Desktop.Components;
 using Wonder.Extensibility.Contracts;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Desktop;
 
@@ -170,7 +171,7 @@ public sealed partial class WorkspaceView : Panel
             if (!requestedIds.Contains(application.Id)) continue;
             var existing = applications.FirstOrDefault(item => item.Id == application.Id);
             if (existing is not null && existing.DefinitionId != application.DefinitionId)
-                throw new InvalidDataException("应用标识与现有组件定义冲突。");
+                throw new InvalidDataException(Tr("应用标识与现有组件定义冲突。"));
             if (existing is null) applications.Add(application);
         }
         document.Library = applications;
@@ -182,7 +183,7 @@ public sealed partial class WorkspaceView : Panel
         Rebuild();
         ComponentLibraryDropTarget?.RefreshItems(Document.Library.ToArray());
         NotifyChanged();
-        ObserveInteraction("workspace.replace", "工作区");
+        ObserveInteraction("workspace.replace", Tr("工作区"));
     }
 
     public void CancelGesture()
@@ -217,20 +218,20 @@ public sealed partial class WorkspaceView : Panel
     {
         var menu = new ContextMenu();
         var area = areaId == null ? null : Document.FindArea(areaId);
-        var items = new List<Control> { Menu("组件库…", () => ComponentLibraryRequested?.Invoke()), Menu("设置…", OpenSettings), new Separator() };
+        var items = new List<Control> { Menu(Tr("组件库…"), () => ComponentLibraryRequested?.Invoke()), Menu(Tr("设置…"), OpenSettings), new Separator() };
         if (componentId != null && area != null)
         {
             if (area.Components.FirstOrDefault(c => c.Id == componentId) is { } shortcut)
             {
                 items.Add(VariantMenu(area, shortcut));
-                items.Add(Menu("组件背景不透明度…", () => UiOperation.Start(() => EditComponentOpacityAsync(shortcut), () => _disposed)));
+                items.Add(Menu(Tr("组件背景不透明度…"), () => UiOperation.Start(() => EditComponentOpacityAsync(shortcut), () => _disposed)));
                 if (FindPanelEditor(area, shortcut) is { } panel)
                 {
-                    items.Add(Menu(panel.IsEditing ? "结束面板编辑" : "编辑面板布局", () => TogglePanelEditing(area, shortcut)));
-                    items.Add(Menu("恢复面板默认布局", panel.ResetLayout, shortcut.PanelLayout is not null));
+                    items.Add(Menu(panel.IsEditing ? Tr("结束面板编辑") : Tr("编辑面板布局"), () => TogglePanelEditing(area, shortcut)));
+                    items.Add(Menu(Tr("恢复面板默认布局"), panel.ResetLayout, shortcut.PanelLayout is not null));
                 }
             }
-            items.Add(Menu("移除这个组件", () =>
+            items.Add(Menu(Tr("移除这个组件"), () =>
             {
                 if (area.Components.FirstOrDefault(c => c.Id == componentId) is { } item) RemoveShortcut(item);
             }));
@@ -238,18 +239,18 @@ public sealed partial class WorkspaceView : Panel
         }
         if (area != null)
         {
-            items.Add(Menu("重命名功能区…", () => UiOperation.Start(() => RenameAreaAsync(area), () => _disposed)));
+            items.Add(Menu(Tr("重命名功能区…"), () => UiOperation.Start(() => RenameAreaAsync(area), () => _disposed)));
             if (componentId is null && PanelEditors(area) is { Count: > 0 } panelEntries)
-                items.Add(new MenuItem { Header = "编辑功能区中的面板", ItemsSource = panelEntries });
-            items.Add(Menu("整理组件到可见范围", () => RecoverComponents(area)));
+                items.Add(new MenuItem { Header = Tr("编辑功能区中的面板"), ItemsSource = panelEntries });
+            items.Add(Menu(Tr("整理组件到可见范围"), () => RecoverComponents(area)));
             var useCenter = _settings.ComponentPositionMode == ComponentPositionMode.CenterDistance;
-            items.Add(Menu(_centerAreaId == area.Id ? "结束中心拖动" : "拖动工作区中心", () => EditCenter(_centerAreaId == area.Id ? null : area), useCenter));
-            items.Add(Menu("重置工作区中心", () => ResetCenter(area), useCenter));
+            items.Add(Menu(_centerAreaId == area.Id ? Tr("结束中心拖动") : Tr("拖动工作区中心"), () => EditCenter(_centerAreaId == area.Id ? null : area), useCenter));
+            items.Add(Menu(Tr("重置工作区中心"), () => ResetCenter(area), useCenter));
             if (BuildSidebarMenu(area) is { } sidebarMenu) items.Add(sidebarMenu);
             items.Add(new Separator());
-            items.Add(Menu("左右拆分功能区", () => AddArea(area.Id, SplitAxis.Horizontal)));
-            items.Add(Menu("上下拆分功能区", () => AddArea(area.Id, SplitAxis.Vertical)));
-            items.Add(Menu(area.PluginBoardDefinitionId is null ? "移除此功能区" : "移除工作台并保留组件", () =>
+            items.Add(Menu(Tr("左右拆分功能区"), () => AddArea(area.Id, SplitAxis.Horizontal)));
+            items.Add(Menu(Tr("上下拆分功能区"), () => AddArea(area.Id, SplitAxis.Vertical)));
+            items.Add(Menu(area.PluginBoardDefinitionId is null ? Tr("移除此功能区") : Tr("移除工作台并保留组件"), () =>
             {
                 if (area.PluginBoardDefinitionId is not null) Document.ReleasePluginBoardArea(area);
                 else Document.RemoveArea(area.Id);
@@ -260,22 +261,22 @@ public sealed partial class WorkspaceView : Panel
         }
         else
         {
-            items.Add(Menu("添加功能区", () => AddArea(null, SplitAxis.Horizontal)));
-            if (Document.Root is not null) items.Add(Menu("添加上下功能区", () => AddArea(null, SplitAxis.Vertical)));
+            items.Add(Menu(Tr("添加功能区"), () => AddArea(null, SplitAxis.Horizontal)));
+            if (Document.Root is not null) items.Add(Menu(Tr("添加上下功能区"), () => AddArea(null, SplitAxis.Vertical)));
         }
-        items.Add(Menu("导出布局预设…", () => UiOperation.Start(() => ChoosePresetFileAsync(export: true), () => _disposed), !_choosingPreset));
-        items.Add(Menu("导入布局预设…", () => UiOperation.Start(() => ChoosePresetFileAsync(export: false), () => _disposed), !_choosingPreset));
-        items.Add(Menu("导出桌面布局包…", () => UiOperation.Start(() => ChoosePresetFileAsync(export: true, desktop: true), () => _disposed), !_choosingPreset));
-        items.Add(Menu("导入桌面布局包…", () => UiOperation.Start(() => ChoosePresetFileAsync(export: false, desktop: true), () => _disposed), !_choosingPreset));
+        items.Add(Menu(Tr("导出布局预设…"), () => UiOperation.Start(() => ChoosePresetFileAsync(export: true), () => _disposed), !_choosingPreset));
+        items.Add(Menu(Tr("导入布局预设…"), () => UiOperation.Start(() => ChoosePresetFileAsync(export: false), () => _disposed), !_choosingPreset));
+        items.Add(Menu(Tr("导出桌面布局包…"), () => UiOperation.Start(() => ChoosePresetFileAsync(export: true, desktop: true), () => _disposed), !_choosingPreset));
+        items.Add(Menu(Tr("导入桌面布局包…"), () => UiOperation.Start(() => ChoosePresetFileAsync(export: false, desktop: true), () => _disposed), !_choosingPreset));
         if (Components.Registry.Find(ComponentIds.Launch) is not null && Components.Registry.Find(ComponentIds.Instances) is not null)
-            items.Add(Menu("内置布局 · 启动与实例…", () => UiOperation.Start(ChooseLaunchPresetAsync, () => _disposed), !_choosingPreset));
+            items.Add(Menu(Tr("内置布局 · 启动与实例…"), () => UiOperation.Start(ChooseLaunchPresetAsync, () => _disposed), !_choosingPreset));
         if (TopLevel.GetTopLevel(this) is MainWindow)
-            items.Add(Menu("恢复默认主页…", () => UiOperation.Start(RestoreDefaultHomeAsync, () => _disposed), !_choosingPreset));
+            items.Add(Menu(Tr("恢复默认主页…"), () => UiOperation.Start(RestoreDefaultHomeAsync, () => _disposed), !_choosingPreset));
         else
-            items.Add(Menu("恢复默认布局", RestoreDefaultLayout));
-        items.Add(Menu("清空框架", () => ReplaceDocument(WorkspaceDocument.CreateEmpty())));
+            items.Add(Menu(Tr("恢复默认布局"), RestoreDefaultLayout));
+        items.Add(Menu(Tr("清空框架"), () => ReplaceDocument(WorkspaceDocument.CreateEmpty())));
         items.Add(new Separator());
-        items.Add(Menu("操作说明", () => HelpRequested?.Invoke(this, EventArgs.Empty)));
+        items.Add(Menu(Tr("操作说明"), () => HelpRequested?.Invoke(this, EventArgs.Empty)));
         menu.ItemsSource = items;
         return menu;
     }
@@ -290,23 +291,23 @@ public sealed partial class WorkspaceView : Panel
             choices.Add(Choice(saved, available: false));
         var status = selection.Reason switch
         {
-            VariantSelectionReason.MissingDefinition => "缺少组件定义，已保留原快捷方式",
-            VariantSelectionReason.Unsupported => "当前使用卡片，已保留请求的形态",
-            VariantSelectionReason.LegacySidebar => "侧栏沿用此组件的默认外观",
-            VariantSelectionReason.Sidebar when shortcut.RequestedVariant != ComponentVariant.Compact => "侧栏临时显示紧凑形态",
+            VariantSelectionReason.MissingDefinition => Tr("缺少组件定义，已保留原快捷方式"),
+            VariantSelectionReason.Unsupported => Tr("当前使用卡片，已保留请求的形态"),
+            VariantSelectionReason.LegacySidebar => Tr("侧栏沿用此组件的默认外观"),
+            VariantSelectionReason.Sidebar when shortcut.RequestedVariant != ComponentVariant.Compact => Tr("侧栏临时显示紧凑形态"),
             _ => null
         };
         if (status is not null) choices.Add(new MenuItem { Header = status, IsEnabled = false });
-        return new MenuItem { Header = "快捷方式形态", ItemsSource = choices };
+        return new MenuItem { Header = Tr("快捷方式形态"), ItemsSource = choices };
 
         MenuItem Choice(ComponentVariant? variant, bool available = true)
         {
             var label = variant switch
             {
-                ComponentVariant.Compact => "紧凑", ComponentVariant.Icon => "图标", ComponentVariant.Bar => "横条",
-                ComponentVariant.Card => "卡片", ComponentVariant.Panel => "面板", _ => "应用默认形态"
+                ComponentVariant.Compact => Tr("紧凑"), ComponentVariant.Icon => Tr("图标"), ComponentVariant.Bar => Tr("横条"),
+                ComponentVariant.Card => Tr("卡片"), ComponentVariant.Panel => Tr("面板"), _ => Tr("应用默认形态")
             };
-            var choice = Menu(available ? label : label + "（暂不可用）", () => ChangeComponentVariant(area, shortcut, variant), available);
+            var choice = Menu(available ? label : label + Tr("（暂不可用）"), () => ChangeComponentVariant(area, shortcut, variant), available);
             choice.ToggleType = MenuItemToggleType.Radio;
             choice.IsChecked = shortcut.RequestedVariant == variant;
             return choice;
@@ -315,7 +316,7 @@ public sealed partial class WorkspaceView : Panel
 
     private void RestoreDefaultLayout()
     {
-        var preset = WorkspacePreset.Capture("默认布局", WorkspaceDocument.CreateDefault());
+        var preset = WorkspacePreset.Capture(Tr("默认布局"), WorkspaceDocument.CreateDefault());
         var reference = preset.Applications.Single();
         var settings = Document.Library.First(application => application.DefinitionId == reference.DefinitionId);
         ReplaceDocument(preset.Prepare(Document, new Dictionary<string, string> { [reference.Id] = settings.Id }));
@@ -630,7 +631,7 @@ public sealed partial class WorkspaceView : Panel
             {
                 divider = new Border { Background = Brushes.Transparent, ZIndex = 1,
                     Child = new Border { Background = Palette.Line, CornerRadius = new CornerRadius(2), IsHitTestVisible = false } };
-                ToolTip.SetTip(divider, "按住整条分隔边拖动，即可调整大小");
+                ToolTip.SetTip(divider, Tr("按住整条分隔边拖动，即可调整大小"));
                 _splitters.Add(node.Id, divider);
                 Children.Add(divider);
             }
@@ -813,7 +814,7 @@ public sealed partial class WorkspaceView : Panel
         }
         Focus();
         Cursor = new Cursor(_gesture.Split != null ? (_gesture.Split.Axis == SplitAxis.Horizontal ? StandardCursorType.SizeWestEast : StandardCursorType.SizeNorthSouth) : StandardCursorType.SizeAll);
-        _dragText.Text = _gesture.SidebarArea != null ? "松开保持侧边栏 · Esc 取消" : _gesture.Split != null ? "调整大小 · Esc 取消" : _gesture.Component != null ? "拖入功能区放置 · Esc 取消" : "拖到目标边缘摆放，中央交换 · Esc 取消";
+        _dragText.Text = _gesture.SidebarArea != null ? Tr("松开保持侧边栏 · Esc 取消") : _gesture.Split != null ? Tr("调整大小 · Esc 取消") : _gesture.Component != null ? Tr("拖入功能区放置 · Esc 取消") : Tr("拖到目标边缘摆放，中央交换 · Esc 取消");
         _dragText.Foreground = Palette.Accent;
         _dragLabel.IsVisible = true;
         UpdateHighlights();
@@ -947,7 +948,7 @@ public sealed partial class WorkspaceView : Panel
         {
             if (ComponentLibraryAt(gesture.Last, checkX11: gesture.CapturedAcrossWindows, releasing: true) != null)
             {
-                ObserveGesture(gesture, "end", "组件库");
+                ObserveGesture(gesture, "end", Tr("组件库"));
                 EndGesture();
                 RemoveShortcut(dragged);
                 return;
@@ -1092,7 +1093,7 @@ public sealed partial class WorkspaceView : Panel
             var context = ContextFor(e.Source as Visual);
             ContextMenu = CreateWorkspaceMenu(context.AreaId, context.ComponentId);
             ContextMenu.Open(this);
-            ObserveInteraction("context.open", Document.FindArea(context.AreaId ?? "")?.Title ?? "工作区", "keyboard");
+            ObserveInteraction("context.open", Document.FindArea(context.AreaId ?? "")?.Title ?? Tr("工作区"), "keyboard");
             e.Handled = true;
         }
     }
@@ -1114,7 +1115,7 @@ public sealed partial class WorkspaceView : Panel
         }
         ContextMenu = CreateWorkspaceMenu(areaId, componentId);
         ContextMenu.Open(this);
-        ObserveInteraction("context.open", Document.FindArea(areaId ?? "")?.Title ?? "工作区");
+        ObserveInteraction("context.open", Document.FindArea(areaId ?? "")?.Title ?? Tr("工作区"));
         e.Handled = true;
     }
 

@@ -4,14 +4,19 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Wonder.Workspace;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Desktop;
 
 /// <summary>The settings shown in Personalization, with their portable representation and display labels.</summary>
 internal static class DesktopPersonalization
 {
-    internal sealed record Field(string Key, string Section, string Label, Func<LauncherSettings, string> Display,
-        Func<LauncherSettings, JsonElement> Read, Func<LauncherSettings, JsonElement, LauncherSettings> Apply);
+    internal sealed record Field(string Key, string SectionText, string LabelText, Func<LauncherSettings, string> Display,
+        Func<LauncherSettings, JsonElement> Read, Func<LauncherSettings, JsonElement, LauncherSettings> Apply)
+    {
+        internal string Section => Tr(SectionText);
+        internal string Label => Tr(LabelText);
+    }
 
     internal static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
@@ -26,15 +31,15 @@ internal static class DesktopPersonalization
         Option("interfaceStyle", "外观", "界面风格", x => x.InterfaceStyle, (x, value) => x with { InterfaceStyle = value }, value => SettingsWindow.StyleNames[(int)value]),
         Option("accent", "外观", "强调色", x => x.Accent, (x, value) => x with { Accent = value }, value => SettingsWindow.AccentNames[(int)value]),
         Option("motionMode", "外观", "动效模式", x => x.MotionMode, (x, value) => x with { MotionMode = value },
-            value => value switch { Wonder.UI.MotionMode.Off => "关闭动画", Wonder.UI.MotionMode.Reduced => "减少动态", _ => "标准" }),
+            value => value switch { Wonder.UI.MotionMode.Off => Tr("关闭动画"), Wonder.UI.MotionMode.Reduced => Tr("减少动态"), _ => Tr("标准") }),
         Option("motionSpeedPercent", "外观", "动画速度", x => x.MotionSpeedPercent, (x, value) => x with { MotionSpeedPercent = value }, Percent),
         Option("showDailyStartupLogo", "外观", "每日首次启动显示 Logo", x => x.ShowDailyStartupLogo, (x, value) => x with { ShowDailyStartupLogo = value }, Toggle),
         Option("startupLogoAnimation", "外观", "开场动画样式", x => x.StartupLogoAnimation, (x, value) => x with { StartupLogoAnimation = value },
-            value => value == StartupLogoAnimation.FragmentRelease ? "碎星剥落" : "停稳闪星"),
+            value => value == StartupLogoAnimation.FragmentRelease ? Tr("碎星剥落") : Tr("停稳闪星")),
         Option("showAreaNumbers", "工作区", "显示功能区序号", x => x.ShowAreaNumbers, (x, value) => x with { ShowAreaNumbers = value }, Toggle),
         Option("snapComponentsToGrid", "工作区", "组件网格对齐", x => x.SnapComponentsToGrid, (x, value) => x with { SnapComponentsToGrid = value }, Toggle),
         Option("componentPositionMode", "工作区", "组件布局方式", x => x.ComponentPositionMode, (x, value) => x with { ComponentPositionMode = value },
-            value => value == ComponentPositionMode.BorderProportional ? "按边框比例" : "按中心点距离"),
+            value => value == ComponentPositionMode.BorderProportional ? Tr("按边框比例") : Tr("按中心点距离")),
         Option("componentScalePercent", "工作区", "组件整体大小", x => x.ComponentScalePercent, (x, value) => x with { ComponentScalePercent = value }, Percent),
         Option("componentOpacityPercent", "工作区", "组件整体背景不透明度", x => x.ComponentOpacityPercent,
             (x, value) => x with { ComponentOpacityPercent = value }, Percent),
@@ -48,7 +53,7 @@ internal static class DesktopPersonalization
     internal static LauncherSettings Apply(LauncherSettings settings, IReadOnlyDictionary<string, JsonElement> values)
     {
         if (values.Keys.Any(key => !Fields.Any(field => field.Key == key)))
-            throw new InvalidDataException("桌面布局包包含未知的个性化设置。");
+            throw new InvalidDataException(Tr("桌面布局包包含未知的个性化设置。"));
         foreach (var field in Fields)
             if (values.TryGetValue(field.Key, out var value)) settings = field.Apply(settings, value);
         settings.Validate();
@@ -62,6 +67,6 @@ internal static class DesktopPersonalization
 
     private static string Percent(int value) => $"{value}%";
     private static string Dip(int value) => $"{value} DIP";
-    private static string Milliseconds(int value) => $"{value} 毫秒";
-    private static string Toggle(bool value) => value ? "开启" : "关闭";
+    private static string Milliseconds(int value) => TrFormat($"{value} 毫秒");
+    private static string Toggle(bool value) => value ? Tr("开启") : Tr("关闭");
 }

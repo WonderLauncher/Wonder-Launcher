@@ -8,7 +8,9 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Wonder.UI;
 using Wonder.UI.Avalonia;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Desktop.Components;
 
@@ -29,15 +31,15 @@ internal sealed class DownloadCornerPanel : EditablePanel, IDisposable
         HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
     private readonly Border _well = new() { CornerRadius = new CornerRadius(12), BorderThickness = new Thickness(1), ClipToBounds = true };
     private readonly StackPanel _body = new();
-    private readonly TextBlock _eyebrow = new() { Text = "下载", LetterSpacing = 1, MaxLines = 1 };
-    private readonly TextBlock _source = new() { MaxLines = 1, TextTrimming = TextTrimming.CharacterEllipsis, HorizontalAlignment = HorizontalAlignment.Right };
+    private readonly TextBlock _source = new() { MaxLines = 2, TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.CharacterEllipsis };
     private readonly TextBlock _percent = new() { FontWeight = FontWeight.SemiBold, MaxLines = 1, VerticalAlignment = VerticalAlignment.Center,
         Margin = new Thickness(0, 0, 8, 0) };
-    private readonly TextBlock _title = new() { FontWeight = FontWeight.SemiBold, MaxLines = 1, TextTrimming = TextTrimming.CharacterEllipsis,
+    private readonly TextBlock _title = new() { FontWeight = FontWeight.SemiBold, MaxLines = 2, TextWrapping = TextWrapping.Wrap,
+        TextTrimming = TextTrimming.CharacterEllipsis,
         VerticalAlignment = VerticalAlignment.Center };
-    private readonly TextBlock _status = new() { MaxLines = 1, TextTrimming = TextTrimming.CharacterEllipsis };
-    private readonly TextBlock _note = new() { MaxLines = 1, TextTrimming = TextTrimming.CharacterEllipsis };
-    private readonly ProgressBar _progress = PageStyles.ProgressBar("当前下载进度");
+    private readonly TextBlock _status = new() { MaxLines = 2, TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.CharacterEllipsis };
+    private readonly TextBlock _note = new() { MaxLines = 2, TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.CharacterEllipsis };
+    private readonly ProgressBar _progress = PageStyles.ProgressBar(Tr("当前下载进度"));
     private readonly Border _listWell = new() { CornerRadius = new CornerRadius(12), BorderThickness = new Thickness(1), ClipToBounds = true };
     private readonly StackPanel _list = new() { Spacing = 8, Margin = new Thickness(10, 8, 12, 8) };
     private readonly ScrollViewer _scroll;
@@ -59,29 +61,25 @@ internal sealed class DownloadCornerPanel : EditablePanel, IDisposable
         _backdrop.Button.VerticalAlignment = VerticalAlignment.Stretch;
 
         _open.Content = _openLabel;
-        AutomationProperties.SetName(_open, "打开下载中心");
-        ToolTip.SetTip(_open, "打开下载中心：查看全部任务、暂停、重试与更换下载源");
+        AutomationProperties.SetName(_open, Tr("打开下载中心"));
+        ToolTip.SetTip(_open, Tr("打开下载中心：查看全部任务、暂停、重试与更换下载源"));
         _open.Click += (_, _) => { if (!_context.IsPreview && !_disposed) _context.Invoke("open"); };
 
-        var header = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 8 };
-        header.Children.Add(_eyebrow);
-        Grid.SetColumn(_source, 1);
-        header.Children.Add(_source);
         var headline = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*") };
         headline.Children.Add(_percent);
         Grid.SetColumn(_title, 1);
         headline.Children.Add(_title);
         _progress.Margin = new Thickness(0, 2, 0, 0);
-        _body.Children.Add(header);
         _body.Children.Add(headline);
         _body.Children.Add(_status);
-        _body.Children.Add(_progress);
         _body.Children.Add(_note);
+        _body.Children.Add(_source);
+        _body.Children.Add(_progress);
         _well.Child = _body;
 
         _scroll = new ScrollViewer { Content = _list, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto, IsVisible = false };
-        AutomationProperties.SetName(_scroll, "下载任务列表");
+        AutomationProperties.SetName(_scroll, Tr("下载任务列表"));
         _listWell.Child = _scroll;
         _listWell.IsVisible = false;
 
@@ -138,7 +136,7 @@ internal sealed class DownloadCornerPanel : EditablePanel, IDisposable
             _percent.Text = percent.ToString("F0", CultureInfo.InvariantCulture) + "%";
             _percent.IsVisible = state == "Running" && !indeterminate;
             var speed = values.GetValueOrDefault("speed", "");
-            _status.Text = string.Join(" · ", new[] { state == "Queued" ? "等待开始" : FirstLine(status), speed }
+            _status.Text = string.Join(" · ", new[] { state == "Queued" ? Tr("等待开始") : FirstLine(status), speed }
                 .Where(part => !string.IsNullOrEmpty(part)));
             _progress.IsVisible = true;
             _progress.IsIndeterminate = state == "Running" && indeterminate;
@@ -146,15 +144,15 @@ internal sealed class DownloadCornerPanel : EditablePanel, IDisposable
         }
         else
         {
-            _title.Text = _failed ? $"{failed} 项下载失败" : rows.Length == 0 ? "没有下载任务" : "没有进行中的下载";
+            _title.Text = _failed ? TrFormat($"{failed} 项下载失败") : rows.Length == 0 ? Tr("没有下载任务") : Tr("没有进行中的下载");
             _percent.IsVisible = false;
             _status.Text = rows.Length == 0 ? "" : FirstLine(status);
             _progress.IsVisible = false;
         }
         _status.IsVisible = _status.Text?.Length > 0;
         var notes = new List<string>();
-        if (queued > 0) notes.Add($"另有 {queued} 项排队");
-        if (failed > 0) notes.Add(_active ? $"{failed} 项失败，可在下载中心重试" : "打开下载中心查看原因或重试");
+        if (queued > 0) notes.Add(TrFormat($"另有 {queued} 项排队"));
+        if (failed > 0) notes.Add(_active ? TrFormat($"{failed} 项失败，可在下载中心重试") : Tr("打开下载中心查看原因或重试"));
         _note.Text = string.Join(" · ", notes);
         _note.IsVisible = notes.Count > 0;
         _noteError = failed > 0;
@@ -186,7 +184,6 @@ internal sealed class DownloadCornerPanel : EditablePanel, IDisposable
         _well.BorderBrush = _failed ? theme.Error : _active ? theme.AccentLine : m.GlassRim;
         ShortcutBackground.Set(_listWell, m.GlassFace);
         _listWell.BorderBrush = m.GlassRim;
-        _eyebrow.Foreground = theme.Muted;
         _source.Foreground = theme.Muted;
         _percent.Foreground = theme.Accent;
         _title.Foreground = _failed ? theme.Error : theme.Text;
@@ -198,8 +195,8 @@ internal sealed class DownloadCornerPanel : EditablePanel, IDisposable
     {
         var s = _context.Scale;
         return PanelStackLayout.Plan(size, new Size(ShortcutMetrics.Card.Width * s, ShortcutMetrics.Bar.Height * s),
-            _wellFit > 0 ? Math.Min(WellHeight * s, _wellFit) : WellHeight * s, _hasList ? ListHeight * s : 0, alignRight: true,
-            scale: s, wellMinimum: _wellFit > 0 ? Math.Min(WellHeight * s, _wellFit) : 0);
+            _wellFit > 0 ? _wellFit : WellHeight * s, _hasList ? ListHeight * s : 0, alignRight: true,
+            scale: s, wellMinimum: _wellFit);
     }
 
     private void Apply()
@@ -207,15 +204,13 @@ internal sealed class DownloadCornerPanel : EditablePanel, IDisposable
         var s = Scale;
         _well.IsVisible = _plan.ShowWell;
         _listWell.IsVisible = _scroll.IsVisible = _plan.ShowExtra;
-        _eyebrow.FontSize = 9 * s;
-        _source.FontSize = 9.5 * s;
         _percent.FontSize = 22 * s;
-        _title.FontSize = 13 * s;
-        _status.FontSize = _note.FontSize = 10.5 * s;
+        _title.FontSize = 14 * s;
+        _source.FontSize = _status.FontSize = _note.FontSize = WonderDesignTokens.BodySize * s;
         _body.Margin = new Thickness(12 * s, 9 * s, 12 * s, 9 * s);
         _body.Spacing = 3 * s;
-        _source.IsVisible = _plan.Well.Width >= 190;
-        _openLabel.Text = _plan.Compact || _plan.Row.Width < 170 ? "下载中心" : "打开下载中心";
+        _source.IsVisible = !string.IsNullOrEmpty(_source.Text) && _plan.Well.Width >= 190;
+        _openLabel.Text = _plan.Compact || _plan.Row.Width < 170 ? Tr("下载中心") : Tr("打开下载中心");
         _openLabel.FontSize = Math.Clamp(_plan.Row.Height * .27, 10, 15);
     }
 

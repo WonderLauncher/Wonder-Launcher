@@ -2,6 +2,7 @@
 // Additional terms: see ADDITIONAL_TERMS.md in the repository root.
 
 using Wonder.Extensibility.Contracts;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Extensibility;
 
@@ -23,7 +24,7 @@ public sealed partial class PluginManager
             !InRange(desktop.TopInset, 0, 4096) || desktop.FirstActivationOrder is < 0 or > 1024 ||
             !InRange(desktop.RevealDelayMilliseconds, 0, 60_000) || !InRange(desktop.RevealDurationMilliseconds, 0, 10_000) ||
             !InRange(desktop.RevealOffsetY, -1024, 1024) || registration.CreateRuntime is null)
-            throw new InvalidDataException("插件组件的标识、尺寸、轮廓或桌面行为无效。");
+            throw new InvalidDataException(Tr("插件组件的标识、尺寸、轮廓或桌面行为无效。"));
 
         var card = registration.Card;
         if (card is null || card.Title is null || card.Title.Length > 256 ||
@@ -35,12 +36,12 @@ public sealed partial class PluginManager
             !InRange(style.TitleFontSize, 1, 256) || !InRange(style.TextFontSize, 1, 256) ||
             !InRange(style.FooterFontSize, 1, 256) || !InRange(card.RowLineHeight, 1, 512) ||
             !InRange(style.TextLineHeight, 1, 512) || card.ScrollBarWidth is { } width && !InRange(width, 1, 32))
-            throw new InvalidDataException("插件卡片的文字绑定或样式无效。");
+            throw new InvalidDataException(Tr("插件卡片的文字绑定或样式无效。"));
 
         if (card.Narration is { } narration && (card.Scrollable ||
             !HasText(narration.TextOpacityKey, 80) || !HasText(narration.IndicatorOpacityKey, 80) ||
             !HasText(narration.IndicatorActiveKey, 80) || !Color(narration.ActiveColor) || !Color(narration.IdleColor)))
-            throw new InvalidDataException("插件状态条的绑定或样式无效。");
+            throw new InvalidDataException(Tr("插件状态条的绑定或样式无效。"));
 
         if (card.Rows is null || card.Rows.Count > 128 || card.Rows.Any(row => row is null ||
             row.Label is null || row.Label.Length > 256 || !HasText(row.ValueKey, 80) ||
@@ -51,11 +52,11 @@ public sealed partial class PluginManager
             row.EmphasisKey is { } emphasis && !HasText(emphasis, 80) ||
             row.HighlightProgressKey is { } progress && !HasText(progress, 80) || !Color(row.HighlightColor) ||
             row.ValueOffsetYKey is { } offset && !HasText(offset, 80)))
-            throw new InvalidDataException("插件卡片的读数行无效。");
+            throw new InvalidDataException(Tr("插件卡片的读数行无效。"));
 
         if (registration.Board is { } board && (!HasText(board.OpenActionId, 80) || !HasText(board.Title, 256) ||
             board.Open is null || board.Invoke is null || !card.Rows.Any(row => row.ActionId == board.OpenActionId)))
-            throw new InvalidDataException("插件工作台必须绑定到已有的卡片动作。");
+            throw new InvalidDataException(Tr("插件工作台必须绑定到已有的卡片动作。"));
 
         return registration with
         {

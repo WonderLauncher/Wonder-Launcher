@@ -4,12 +4,13 @@ using System.IO.Compression;
 using System.Text.Json;
 using Wonder.Core;
 using static Wonder.Infrastructure.LocalFiles;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Infrastructure;
 
 public sealed partial class MinecraftDownloadCatalog
 {
-    private const string MissingDataPackZip = "此版本没有发布可安装到世界的数据包 ZIP。";
+    private static string MissingDataPackZip => Tr("此版本没有发布可安装到世界的数据包 ZIP。");
 
     public Task<ResourceSearchResult> SearchResourcesAsync(DownloadResourceKind kind, string query, string? minecraftVersion, string? loader, int offset, DownloadOptions options, CancellationToken ct = default) =>
         SearchResourcesAsync(ResourceProvider.Modrinth, kind, query, minecraftVersion, loader, offset, options, ct);
@@ -20,7 +21,7 @@ public sealed partial class MinecraftDownloadCatalog
     public async Task<ResourceSearchResult> SearchResourcesAsync(ResourceProvider provider, DownloadResourceKind kind, string query, string? minecraftVersion, string? loader, string? categoryId, int offset, DownloadOptions options, CancellationToken ct = default)
     {
         options.Validate();
-        if (!Enum.IsDefined(provider) || !Enum.IsDefined(kind) || offset < 0 || offset > 1_000_000) throw new ArgumentException("资源平台、搜索类型或页码无效。");
+        if (!Enum.IsDefined(provider) || !Enum.IsDefined(kind) || offset < 0 || offset > 1_000_000) throw new ArgumentException(Tr("资源平台、搜索类型或页码无效。"));
         if (provider == ResourceProvider.CurseForge) return await SearchCurseForgeAsync(kind, query, minecraftVersion, loader, categoryId, offset, ct);
         var type = ResourceType(kind);
         // v2 reports mixed-format projects as mods. Match both project membership and a data-pack release for the requested game version.
@@ -33,7 +34,7 @@ public sealed partial class MinecraftDownloadCatalog
         var json = await GetJson($"{Modrinth}/search?query={Escape(query)}&facets={Escape(JsonSerializer.Serialize(facets))}&limit=20&offset={offset}&index=relevance", options, ct);
         return new(json.Get("hits").Items().Select(x =>
         {
-            var id = x.Get("project_id").Text() ?? throw new InvalidDataException("资源缺少 ID。");
+            var id = x.Get("project_id").Text() ?? throw new InvalidDataException(Tr("资源缺少 ID。"));
             return new ResourceProject(id, x.Get("title").Text() ?? "", x.Get("description").Text() ?? "", kind, x.Get("icon_url").Text(), Long(x.Get("downloads")) ?? 0)
             {
                 Author = x.Get("author").Text(),
@@ -44,7 +45,7 @@ public sealed partial class MinecraftDownloadCatalog
 
     public async Task<ResourceProject> GetResourceProjectAsync(ResourceProject project, DownloadOptions options, CancellationToken ct = default)
     {
-        if (!Enum.IsDefined(project.Provider)) throw new ArgumentException("资源平台无效。");
+        if (!Enum.IsDefined(project.Provider)) throw new ArgumentException(Tr("资源平台无效。"));
         if (project.Provider == ResourceProvider.CurseForge) return await GetCurseForgeProjectAsync(project, ct);
         var endpoint = $"{Modrinth}/project/{Escape(project.Id)}";
         var projectTask = GetJson(endpoint, options, ct);
@@ -62,7 +63,7 @@ public sealed partial class MinecraftDownloadCatalog
             Description = data.Get("description").Text() ?? project.Description,
             IconUrl = data.Get("icon_url").Text() ?? project.IconUrl,
             Downloads = Long(data.Get("downloads")) ?? project.Downloads,
-            Author = authors.Length > 0 ? string.Join("、", authors) : project.Author,
+            Author = authors.Length > 0 ? string.Join(Tr("、"), authors) : project.Author,
             PageUrl = ResourcePage(project.Kind, data.Get("slug").Text() ?? project.Id)
         };
     }
@@ -87,7 +88,7 @@ public sealed partial class MinecraftDownloadCatalog
     private async Task<IReadOnlyList<ResourceVersion>> GetResourceVersions(ResourceProvider provider, string projectId, string? minecraftVersion,
         string? loader, DownloadResourceKind? kind, DownloadOptions options, CancellationToken ct)
     {
-        if (!Enum.IsDefined(provider)) throw new ArgumentException("资源平台无效。");
+        if (!Enum.IsDefined(provider)) throw new ArgumentException(Tr("资源平台无效。"));
         if (provider == ResourceProvider.CurseForge) return await GetCurseForgeVersionsAsync(projectId, minecraftVersion, loader, ct);
         var query = new List<string> { "include_changelog=false" };
         if (!string.IsNullOrWhiteSpace(minecraftVersion)) query.Add("game_versions=" + Escape(JsonSerializer.Serialize(new[] { minecraftVersion })));
@@ -125,7 +126,7 @@ public sealed partial class MinecraftDownloadCatalog
             DownloadUnavailableReason = selected.Length == 0 ? kind switch
             {
                 DownloadResourceKind.DataPack => MissingDataPackZip,
-                DownloadResourceKind.Mod when mixedMod => "此版本没有发布模组 JAR。",
+                DownloadResourceKind.Mod when mixedMod => Tr("此版本没有发布模组 JAR。"),
                 _ => null
             } : null,
             ReleaseType = value.Get("version_type").Text(),
@@ -137,17 +138,17 @@ public sealed partial class MinecraftDownloadCatalog
     {
         options.Validate();
         var provider = request.Project.Provider;
-        if (!Enum.IsDefined(provider)) throw new ArgumentException("资源平台无效。");
-        if (request.Project.Id != request.Version.ProjectId) throw new InvalidDataException("资源版本不属于所选项目。");
+        if (!Enum.IsDefined(provider)) throw new ArgumentException(Tr("资源平台无效。"));
+        if (request.Project.Id != request.Version.ProjectId) throw new InvalidDataException(Tr("资源版本不属于所选项目。"));
         if (request.LocalArchivePath is null) EnsureDownloadable(request.Version, provider);
         else if (request.DownloadOnly || request.Project.Kind != DownloadResourceKind.Modpack)
-            throw new InvalidDataException("本地整合包只支持安装到新实例。");
+            throw new InvalidDataException(Tr("本地整合包只支持安装到新实例。"));
         if (request.DownloadOnly) return await DownloadResourceFilesAsync(request, options, progress, ct);
         if (request.Project.Kind == DownloadResourceKind.Modpack)
             return provider == ResourceProvider.CurseForge ? await InstallCurseForgeModpack(request, options, progress, ct) : await InstallModpack(request, options, progress, ct);
         var steps = new InstallSteps(progress, 2);
-        steps.Begin("检查版本与依赖");
-        if (!Path.IsPathFullyQualified(request.TargetDirectory) || !Directory.Exists(request.TargetDirectory)) throw new DirectoryNotFoundException("请先选择已存在的实例游戏目录。");
+        steps.Begin(Tr("检查版本与依赖"));
+        if (!Path.IsPathFullyQualified(request.TargetDirectory) || !Directory.Exists(request.TargetDirectory)) throw new DirectoryNotFoundException(Tr("请先选择已存在的实例游戏目录。"));
         if (OperatingSystem.IsLinux() && request.DataPackWorld is { FileSystemIdentity: null } legacy)
         {
             // Earlier journals only stored the timestamp. Bind a verified legacy target for the remainder of this install.
@@ -158,7 +159,7 @@ public sealed partial class MinecraftDownloadCatalog
         var resultDirectory = SafePath(request.TargetDirectory, Folder(request.Project.Kind));
         if (request.Project.Kind == DownloadResourceKind.Mod &&
             await ReadReceipt(SafePath(request.TargetDirectory, ReceiptPath(request.Project)), ct) is { } installed && installed.VersionId != request.Version.Id)
-            throw new IOException("该模组已有安装记录，请使用「更新已有实例」预览版本变更。");
+            throw new IOException(Tr("该模组已有安装记录，请使用「更新已有实例」预览版本变更。"));
         var files = new Dictionary<string, DownloadFile>(WonderPath.Comparer); var visited = new HashSet<string>(); var projects = new Dictionary<string, string>();
         var owners = new Dictionary<string, string>(WonderPath.Comparer);
         var worldFiles = new HashSet<string>(WonderPath.Comparer);
@@ -166,15 +167,15 @@ public sealed partial class MinecraftDownloadCatalog
         {
             ct.ThrowIfCancellationRequested();
             if (!visited.Add(version.Id)) return;
-            if (visited.Count > 128) throw new InvalidDataException("资源依赖层级过多。");
-            if (projects.TryGetValue(version.ProjectId, out var prior) && prior != version.Id) throw new InvalidDataException("所选资源需要互相冲突的依赖版本。");
+            if (visited.Count > 128) throw new InvalidDataException(Tr("资源依赖层级过多。"));
+            if (projects.TryGetValue(version.ProjectId, out var prior) && prior != version.Id) throw new InvalidDataException(Tr("所选资源需要互相冲突的依赖版本。"));
             projects[version.ProjectId] = version.Id;
-            if (!string.IsNullOrWhiteSpace(request.MinecraftVersion) && !version.GameVersions.Contains(request.MinecraftVersion)) throw new InvalidDataException("资源版本不兼容所选 Minecraft 版本。");
+            if (!string.IsNullOrWhiteSpace(request.MinecraftVersion) && !version.GameVersions.Contains(request.MinecraftVersion)) throw new InvalidDataException(Tr("资源版本不兼容所选 Minecraft 版本。"));
             if (kind == DownloadResourceKind.Mod && (string.IsNullOrWhiteSpace(request.Loader) || request.Loader == "vanilla" || !version.Loaders.Contains(request.Loader)))
-                throw new InvalidDataException("模组需要兼容的已安装加载器，请选择 Fabric、Quilt、Forge 或 NeoForge 实例。");
+                throw new InvalidDataException(Tr("模组需要兼容的已安装加载器，请选择 Fabric、Quilt、Forge 或 NeoForge 实例。"));
             if (kind == DownloadResourceKind.DataPack && (string.IsNullOrWhiteSpace(request.MinecraftVersion) ||
                 provider == ResourceProvider.Modrinth && !version.Loaders.Contains("datapack", StringComparer.OrdinalIgnoreCase)))
-                throw new InvalidDataException("发布文件与所选实例的数据包类型或 Minecraft 版本不匹配。");
+                throw new InvalidDataException(Tr("发布文件与所选实例的数据包类型或 Minecraft 版本不匹配。"));
             EnsureDownloadable(version, provider);
             foreach (var dependency in version.Dependencies.Where(x => x.Type == "required"))
             {
@@ -188,11 +189,11 @@ public sealed partial class MinecraftDownloadCatalog
                 if (kind == DownloadResourceKind.DataPack)
                 {
                     if (!file.Destination.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
-                        throw new InvalidDataException("Java 版世界需要 ZIP 格式的数据包：" + file.Destination);
+                        throw new InvalidDataException(Tr("Java 版世界需要 ZIP 格式的数据包：") + file.Destination);
                     worldFiles.Add(destination);
                 }
                 var download = file with { Destination = destination };
-                if (files.TryGetValue(destination, out var old) && old.Url != file.Url) throw new InvalidDataException("依赖文件名冲突：" + file.Destination);
+                if (files.TryGetValue(destination, out var old) && old.Url != file.Url) throw new InvalidDataException(Tr("依赖文件名冲突：") + file.Destination);
                 files[destination] = download;
                 owners[destination] = version.ProjectId;
             }
@@ -200,8 +201,8 @@ public sealed partial class MinecraftDownloadCatalog
         await Resolve(request.Version, request.Project.Kind);
         // Existing resource files belong to the player. Only an identical hash permits reuse.
         foreach (var file in files.Values)
-            if (File.Exists(file.Destination) && !await MatchesHash(file, ct)) throw new IOException("目标已存在不同文件，未覆盖：" + Path.GetFileName(file.Destination));
-        var transfer = steps.Begin("下载并校验资源");
+            if (File.Exists(file.Destination) && !await MatchesHash(file, ct)) throw new IOException(Tr("目标已存在不同文件，未覆盖：") + Path.GetFileName(file.Destination));
+        var transfer = steps.Begin(Tr("下载并校验资源"));
         if (worldFiles.Count > 0) await InstallDataPackFiles(request, files.Values, worldFiles, options, transfer, ct);
         else await engine.DownloadManyAsync(files.Values.ToArray(), options, transfer, ct);
         if (request.Project.Kind == DownloadResourceKind.Mod)
@@ -216,13 +217,13 @@ public sealed partial class MinecraftDownloadCatalog
         {
             var project = await GetCurseForgeProjectDataAsync(curseForgeId, ct);
             var dependencyKind = CurseForgeProjectKind(project.Get("classId").Number());
-            if (dependencyKind == DownloadResourceKind.Modpack) throw new InvalidDataException("必需依赖是整合包，无法安装到现有实例。");
+            if (dependencyKind == DownloadResourceKind.Modpack) throw new InvalidDataException(Tr("必需依赖是整合包，无法安装到现有实例。"));
             if (dependency.VersionId is { } pinned)
                 return (await GetCurseForgeVersionAsync(project, pinned, ct), dependencyKind);
             var versions = await GetCurseForgeVersionsAsync(project, request.MinecraftVersion,
                 dependencyKind == DownloadResourceKind.Mod ? request.Loader : null, ct);
             var version = versions.FirstOrDefault(candidate => candidate.Files.Count > 0) ?? versions.FirstOrDefault();
-            return (version ?? throw new InvalidDataException("必需依赖没有兼容版本：" + curseForgeId), dependencyKind);
+            return (version ?? throw new InvalidDataException(Tr("必需依赖没有兼容版本：") + curseForgeId), dependencyKind);
         }
         if (provider == ResourceProvider.Modrinth)
         {
@@ -230,9 +231,9 @@ public sealed partial class MinecraftDownloadCatalog
                 ? await GetJson($"{Modrinth}/version/{Escape(versionId)}", options, ct) : default;
             var pinnedProject = pinned.Get("project_id").Text();
             var projectId = pinnedProject ?? dependency.ProjectId;
-            if (string.IsNullOrWhiteSpace(projectId)) throw new InvalidDataException("必需依赖缺少项目或版本 ID。");
+            if (string.IsNullOrWhiteSpace(projectId)) throw new InvalidDataException(Tr("必需依赖缺少项目或版本 ID。"));
             if (pinned.ValueKind != JsonValueKind.Undefined && dependency.ProjectId is { } expectedProject && expectedProject != pinnedProject)
-                throw new InvalidDataException("必需依赖版本不属于指定项目。");
+                throw new InvalidDataException(Tr("必需依赖版本不属于指定项目。"));
             var project = await GetJson($"{Modrinth}/project/{Escape(projectId)}", options, ct);
             var loaders = (pinned.ValueKind == JsonValueKind.Undefined ? project : pinned).Get("loaders").Items().Select(item => item.Text()).ToArray();
             var dependencyKind = project.Get("project_type").Text() switch
@@ -242,27 +243,27 @@ public sealed partial class MinecraftDownloadCatalog
                 "mod" => DownloadResourceKind.Mod,
                 "resourcepack" => DownloadResourceKind.ResourcePack,
                 "shader" => DownloadResourceKind.Shader,
-                _ => throw new InvalidDataException("必需依赖的资源类型不能安装到现有实例。")
+                _ => throw new InvalidDataException(Tr("必需依赖的资源类型不能安装到现有实例。"))
             };
             if (pinned.ValueKind != JsonValueKind.Undefined) return (ParseResourceVersion(pinned, dependencyKind), dependencyKind);
             var versions = await GetResourceVersionsAsync(new ResourceProject(projectId, "", "", dependencyKind), request.MinecraftVersion,
                 dependencyKind == DownloadResourceKind.Mod ? request.Loader : null, options, ct);
             return (versions.FirstOrDefault(candidate => candidate.Files.Count != 0) ?? versions.FirstOrDefault() ??
-                throw new InvalidDataException("必需依赖没有兼容版本：" + projectId), dependencyKind);
+                throw new InvalidDataException(Tr("必需依赖没有兼容版本：") + projectId), dependencyKind);
         }
-        throw new InvalidDataException("必需依赖缺少项目或版本 ID。");
+        throw new InvalidDataException(Tr("必需依赖缺少项目或版本 ID。"));
     }
 
     private static void EnsureDownloadable(ResourceVersion version, ResourceProvider provider)
     {
         if (version.Files.Count == 0)
-            throw new InvalidDataException(version.DownloadUnavailableReason ?? "资源版本没有可下载的文件。");
+            throw new InvalidDataException(version.DownloadUnavailableReason ?? Tr("资源版本没有可下载的文件。"));
         foreach (var file in version.Files)
         {
             DownloadEngine.ValidateHash(file);
             var uri = DownloadSourceResolver.RequireUrl(file.Url);
             if (provider == ResourceProvider.Modrinth ? uri.IdnHost != "cdn.modrinth.com" : !DownloadSourceResolver.IsCurseForgeCdn(uri.IdnHost))
-                throw new InvalidDataException("资源文件的下载主机与来源平台不匹配。");
+                throw new InvalidDataException(Tr("资源文件的下载主机与来源平台不匹配。"));
         }
     }
 
@@ -271,22 +272,22 @@ public sealed partial class MinecraftDownloadCatalog
         DownloadResourceKind.Mod => "mods",
         DownloadResourceKind.ResourcePack => "resourcepacks",
         DownloadResourceKind.Shader => "shaderpacks",
-        _ => throw new InvalidDataException("资源类型不能安装到现有实例。")
+        _ => throw new InvalidDataException(Tr("资源类型不能安装到现有实例。"))
     };
 
     private async Task<string> DownloadResourceFilesAsync(ResourceInstallRequest request, DownloadOptions options, IProgress<DownloadProgress>? progress, CancellationToken ct)
     {
-        if (!Path.IsPathFullyQualified(request.TargetDirectory)) throw new ArgumentException("请选择完整的下载目录。");
+        if (!Path.IsPathFullyQualified(request.TargetDirectory)) throw new ArgumentException(Tr("请选择完整的下载目录。"));
         var steps = new InstallSteps(progress, 2);
-        steps.Begin("检查下载文件与目录");
+        steps.Begin(Tr("检查下载文件与目录"));
         var root = Path.GetFullPath(request.TargetDirectory);
         var files = request.Version.Files.Select(file => file with { Destination = SafePath(root, StrictSegment(file.Destination)) }).ToArray();
         if (files.Select(x => x.Destination).Distinct(WonderPath.Comparer).Count() != files.Length)
-            throw new InvalidDataException("下载文件重名。");
+            throw new InvalidDataException(Tr("下载文件重名。"));
         foreach (var file in files)
             if (File.Exists(file.Destination) && !await MatchesHash(file, ct))
-                throw new IOException("目标已存在不同文件，未覆盖：" + Path.GetFileName(file.Destination));
-        await engine.DownloadManyAsync(files, options, steps.Begin("下载并校验原始文件"), ct);
+                throw new IOException(Tr("目标已存在不同文件，未覆盖：") + Path.GetFileName(file.Destination));
+        await engine.DownloadManyAsync(files, options, steps.Begin(Tr("下载并校验原始文件")), ct);
         return root;
     }
 
@@ -298,7 +299,7 @@ public sealed partial class MinecraftDownloadCatalog
         if (transaction.Completed is { } complete) return complete;
         var steps = new InstallSteps(progress, 9);
         var archivePath = Path.Combine(transaction.Stage, "pack.mrpack");
-        var archiveFingerprints = await PreparePackArchive(request, archivePath, ".mrpack", options, steps.Begin("读取整合包文件"), ct);
+        var archiveFingerprints = await PreparePackArchive(request, archivePath, ".mrpack", options, steps.Begin(Tr("读取整合包文件")), ct);
         using var archive = ZipFile.OpenRead(archivePath);
         var index = await ReadModrinthIndex(archive, ct);
         var (minecraft, packLoader, packLoaderVersion) = ReadModrinthDependencies(index);
@@ -310,16 +311,16 @@ public sealed partial class MinecraftDownloadCatalog
             if (item.Get("env").Get("client").Text() == "unsupported") continue;
             if (item.Get("env").Get("client").Text() == "optional" && optional is not null && !optional.Contains(item.Get("path").Text() ?? "")) continue;
             var path = SafePackPath(root, item.Get("path").Text() ?? "");
-            var hash = item.Get("hashes").Get("sha512").Text() ?? item.Get("hashes").Get("sha1").Text() ?? throw new InvalidDataException("整合包文件缺少哈希。");
+            var hash = item.Get("hashes").Get("sha512").Text() ?? item.Get("hashes").Get("sha1").Text() ?? throw new InvalidDataException(Tr("整合包文件缺少哈希。"));
             downloads.Add(new(RequiredUrl(item.Get("downloads").Items().FirstOrDefault().Text(),
                 "cdn.modrinth.com", "github.com", "raw.githubusercontent.com", "gitlab.com"), path, hash,
                 item.Get("hashes").Get("sha512").Text() is null ? "SHA1" : "SHA512", Long(item.Get("fileSize"))));
         }
-        if (downloads.Select(x => x.Destination).Distinct(WonderPath.Comparer).Count() != downloads.Count) throw new InvalidDataException("整合包包含重复文件路径。");
+        if (downloads.Select(x => x.Destination).Distinct(WonderPath.Comparer).Count() != downloads.Count) throw new InvalidDataException(Tr("整合包包含重复文件路径。"));
         var installRuntime = !contentOnly && (updating is null || !MatchesPackRuntime(updating, minecraft, packLoader, packLoaderVersion));
         var version = installRuntime ? await InstallGameContent(new(minecraft, request.InstanceName ?? request.Project.Title, request.TargetDirectory, packLoader, packLoaderVersion, request.JavaPath), root, options, steps, ct) : updating!.VersionId;
-        await engine.DownloadManyAsync(downloads, options, steps.Begin("下载整合包内容"), ct);
-        steps.Begin("解压客户端配置");
+        await engine.DownloadManyAsync(downloads, options, steps.Begin(Tr("下载整合包内容")), ct);
+        steps.Begin(Tr("解压客户端配置"));
         var remainingBytes = 8L * 1024 * 1024 * 1024;
         var count = 0;
         var packPaths = downloads.Select(file => file.Destination).ToList();
@@ -328,9 +329,9 @@ public sealed partial class MinecraftDownloadCatalog
             {
                 ct.ThrowIfCancellationRequested();
                 if (entry.FullName.EndsWith('/')) continue;
-                if (++count > 50_000 || entry.Length > remainingBytes) throw new InvalidDataException("整合包解压大小超出限制。");
+                if (++count > 50_000 || entry.Length > remainingBytes) throw new InvalidDataException(Tr("整合包解压大小超出限制。"));
                 remainingBytes -= entry.Length;
-                if (((entry.ExternalAttributes >> 16) & 0xf000) == 0xa000) throw new InvalidDataException("整合包不允许符号链接。");
+                if (((entry.ExternalAttributes >> 16) & 0xf000) == 0xa000) throw new InvalidDataException(Tr("整合包不允许符号链接。"));
                 var target = SafePackPath(root, entry.FullName[prefix.Length..]);
                 await ArchiveEntryContent.ExtractAsync(entry, target, ct);
                 packPaths.Add(target);
@@ -338,7 +339,7 @@ public sealed partial class MinecraftDownloadCatalog
         archive.Dispose(); File.Delete(archivePath);
         await RecordInstalledPackAsync(root, request, packPaths, minecraft, packLoader, packLoaderVersion, ct, archiveFingerprints);
         if (updating is not null) return FinishStagedPack(root, updating, version, installRuntime);
-        steps.Begin("保存并登记实例");
+        steps.Begin(Tr("保存并登记实例"));
         return CompleteInstall(transaction.Stage, request.TargetDirectory, version, ct, request.InstallInCollection);
     }
 
@@ -346,7 +347,7 @@ public sealed partial class MinecraftDownloadCatalog
     {
         var path = SafePath(root, relative);
         if (new[] { "versions", "libraries", "assets", "runtime", "installer", "wonder.instance.json", UpdateDirectory }.Contains(relative.Split('/')[0], StringComparer.OrdinalIgnoreCase) || relative.StartsWith("launcher_profiles", StringComparison.OrdinalIgnoreCase))
-            throw new InvalidDataException("整合包不能替换启动器管理的游戏文件。");
+            throw new InvalidDataException(Tr("整合包不能替换启动器管理的游戏文件。"));
         return path;
     }
     private static async Task<bool> MatchesHash(DownloadFile file, CancellationToken ct)

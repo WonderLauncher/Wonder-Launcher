@@ -10,6 +10,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Wonder.Desktop.Components;
 using Wonder.Extensibility.Contracts;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Desktop;
 
@@ -34,7 +35,7 @@ internal sealed class WonderLibraryApplicationView : Border
         this.Bind(BorderBrushProperty, this.GetResourceObservable(WonderSurfaceMaterials.RimKey));
         BorderThickness = new Thickness(1);
         Padding = new Thickness(16);
-        AutomationProperties.SetName(this, definition.Title + " · 库内应用");
+        AutomationProperties.SetName(this, definition.Title + Tr(" · 库内应用"));
 
         var heading = new StackPanel { Spacing = 2 };
         heading.Children.Add(PageStyles.SectionTitle(definition.Title));
@@ -44,8 +45,8 @@ internal sealed class WonderLibraryApplicationView : Border
             Background = Brushes.Transparent, Child = heading,
             Padding = new Thickness(4, 2, 4, 2), Cursor = new Cursor(StandardCursorType.Hand)
         };
-        AutomationProperties.SetName(DragHandle, "拖动" + definition.Title);
-        ToolTip.SetTip(DragHandle, "拖到功能区创建快捷方式");
+        AutomationProperties.SetName(DragHandle, Tr("拖动") + definition.Title);
+        ToolTip.SetTip(DragHandle, Tr("拖到功能区创建快捷方式"));
 
         var toggle = new ToggleButton { IsChecked = expanded, VerticalAlignment = VerticalAlignment.Center };
         Grid.SetColumn(toggle, 1);
@@ -61,8 +62,8 @@ internal sealed class WonderLibraryApplicationView : Border
         void ShowOperations(bool show)
         {
             Operations.IsVisible = show;
-            toggle.Content = show ? "收起" : "展开";
-            AutomationProperties.SetName(toggle, (show ? "收起" : "展开") + definition.Title + "的操作");
+            toggle.Content = show ? Tr("收起") : Tr("展开");
+            AutomationProperties.SetName(toggle, (show ? Tr("收起") : Tr("展开")) + definition.Title + Tr("的操作"));
         }
         ShowOperations(expanded);
         toggle.IsCheckedChanged += (_, _) =>
@@ -77,7 +78,7 @@ internal sealed class WonderLibraryApplicationView : Border
     {
         if (_shortcutCount == count) return;
         _shortcutCount = count;
-        _placement.Text = count == 0 ? "仅在组件库" : $"工作区有 {count} 个快捷方式";
+        _placement.Text = count == 0 ? Tr("仅在组件库") : TrFormat($"工作区有 {count} 个快捷方式");
         _placement.Tone = count == 0 ? TextTone.Muted : TextTone.Accent;
     }
 }

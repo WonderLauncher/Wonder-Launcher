@@ -4,6 +4,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Extensibility;
 
@@ -17,9 +18,9 @@ public sealed partial class PluginManager
             CheckWritable();
             var fingerprint = Fingerprint(local.Directory);
             if (HasConsent(id, fingerprint)) return null;
-            var analysis = PluginAnalyzer.Analyze(local.Directory);
+            var analysis = PluginAnalyzer.Analyze(local.Directory, localized: true);
             if (fingerprint != Fingerprint(local.Directory))
-                throw new InvalidOperationException("插件文件在分析期间发生变化，请重新启用并查看提示。");
+                throw new InvalidOperationException(Tr("插件文件在分析期间发生变化，请重新启用并查看提示。"));
             _installed[id] = local;
             return new(local.Manifest, fingerprint, analysis);
         }
@@ -30,7 +31,7 @@ public sealed partial class PluginManager
         var local = ReadCurrentPlugin(RequireInstalled(id));
         CheckWritable();
         if (!string.Equals(Fingerprint(local.Directory), fingerprint, StringComparison.Ordinal))
-            throw new InvalidOperationException("插件文件已改变，请重新查看启用提示后再同意。");
+            throw new InvalidOperationException(Tr("插件文件已改变，请重新查看启用提示后再同意。"));
         var consents = new Dictionary<string, string>(_consents, StringComparer.Ordinal) { [id] = fingerprint };
         WriteAtomic(_settingsPath, JsonSerializer.Serialize(new PluginSettings(_enabled.Order(StringComparer.Ordinal).ToArray(), consents), Json));
         _consents = consents;
@@ -51,14 +52,14 @@ public sealed partial class PluginManager
     private void RequireConsent(LocalPlugin local)
     {
         if (!HasConsent(local.Manifest.Id, Fingerprint(local.Directory)))
-            throw new InvalidOperationException("请先阅读并同意此插件的启用提示。");
+            throw new InvalidOperationException(Tr("请先阅读并同意此插件的启用提示。"));
     }
 
     private static LocalPlugin ReadCurrentPlugin(LocalPlugin local)
     {
         var manifest = ReadManifest(local.Directory);
         if (manifest.Id != local.Manifest.Id)
-            throw new InvalidDataException("插件 ID 已改变，请刷新本地插件。");
+            throw new InvalidDataException(Tr("插件 ID 已改变，请刷新本地插件。"));
         return new(manifest, local.Directory);
     }
 
@@ -74,7 +75,7 @@ public sealed partial class PluginManager
             CheckLink(current);
             foreach (var entry in Directory.EnumerateFileSystemEntries(current))
             {
-                if (++count > EntryLimit) throw new InvalidDataException("插件目录的文件数量超出限制。");
+                if (++count > EntryLimit) throw new InvalidDataException(Tr("插件目录的文件数量超出限制。"));
                 CheckLink(entry);
                 if (Directory.Exists(entry)) pending.Push(entry);
                 else files.Add(entry);
@@ -88,7 +89,7 @@ public sealed partial class PluginManager
             _ = SplitRelativePath(relative);
             using var stream = File.OpenRead(file);
             remaining -= stream.Length;
-            if (remaining < 0) throw new InvalidDataException("插件文件总大小超过 128 MiB。");
+            if (remaining < 0) throw new InvalidDataException(Tr("插件文件总大小超过 128 MiB。"));
             fingerprint.AppendData(Encoding.UTF8.GetBytes(relative));
             fingerprint.AppendData([0]);
             fingerprint.AppendData(SHA256.HashData(stream));

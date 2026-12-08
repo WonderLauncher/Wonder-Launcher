@@ -17,6 +17,20 @@ const appName, hostName = "Wonder.Desktop.exe", "dotnet.exe"
 const runtimeURL = "https://builds.dotnet.microsoft.com/dotnet/Runtime/10.0.15/dotnet-runtime-10.0.15-win-x64.zip"
 const runtimeSHA512 = "06f0bedd59ae4ac722ada805a6d6bbf605bcdc790c71f59b7003878072902b5cde5dec8c40c0baa81192660d4748e9d79afdbdcb0c0ea9d6b821d0a044c4c6dd"
 
+func systemUsesEnglish() bool {
+	readLanguage := syscall.NewLazyDLL("kernel32.dll").NewProc("GetUserDefaultUILanguage")
+	if readLanguage.Find() != nil {
+		return false
+	}
+	language, _, _ := readLanguage.Call()
+	switch language & 0x3ff {
+	case 0, 0x04, 0x7f: // unavailable, Chinese, invariant
+		return false
+	default:
+		return true
+	}
+}
+
 func wide(s string) *uint16 { value, _ := syscall.UTF16PtrFromString(s); return value }
 func privateRuntimePath() (string, error) {
 	data, err := os.UserCacheDir()

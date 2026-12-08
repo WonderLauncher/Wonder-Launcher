@@ -6,6 +6,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Wonder.Application;
 using Wonder.Core;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Infrastructure;
 
@@ -20,7 +21,7 @@ public sealed partial class MinecraftDownloadCatalog
         var path = SafePath(root, UpdateDirectory + "/" + name);
         if (!File.Exists(path)) return null;
         var id = File.ReadAllText(path);
-        if (!Guid.TryParseExact(id, "N", out _)) throw new InvalidDataException("版本还原记录无效。");
+        if (!Guid.TryParseExact(id, "N", out _)) throw new InvalidDataException(Tr("版本还原记录无效。"));
         return id;
     }
     private static void WriteMarker(string root, string name, string? id)
@@ -38,11 +39,11 @@ public sealed partial class MinecraftDownloadCatalog
         var root = EffectiveRoot(instance);
         var head = ReadHead(root);
         var pending = ReadMarker(root, "pending");
-        var id = pending ?? head ?? throw new InvalidOperationException("此实例没有可还原的更新记录。");
+        var id = pending ?? head ?? throw new InvalidOperationException(Tr("此实例没有可还原的更新记录。"));
         await using var stream = File.OpenRead(HistoryPath(root, id, "journal.json"));
         var journal = await JsonSerializer.DeserializeAsync<UpdateHistory>(stream, cancellationToken: ct);
         if (journal?.Files is null || journal.Files.Count > 200000 || journal.Parent is not null && !Guid.TryParseExact(journal.Parent, "N", out _))
-            throw new InvalidDataException("版本还原清单无效。");
+            throw new InvalidDataException(Tr("版本还原清单无效。"));
         var writes = new List<UpdateWrite>();
         var display = new List<ResourceUpdateChange>();
         var conflict = false;
@@ -53,12 +54,12 @@ public sealed partial class MinecraftDownloadCatalog
             if (PlayerData(item.Path))
             {
                 // Older update histories could include command history or waypoints.
-                display.Add(new(item.Path, "保留玩家数据"));
+                display.Add(new(item.Path, Tr("保留玩家数据")));
                 continue;
             }
             if (item.Path.StartsWith(UpdateDirectory + "/", StringComparison.OrdinalIgnoreCase) &&
                 !(item.Path == UpdateDirectory + "/pack.json" || System.Text.RegularExpressions.Regex.IsMatch(item.Path, @"^\.wonder-updates/mod-[A-F0-9]{64}\.json$")))
-                throw new InvalidDataException("还原记录包含无效的管理文件。");
+                throw new InvalidDataException(Tr("还原记录包含无效的管理文件。"));
             var actual = await ContentHash(SafePath(root, item.Path), ct);
             if (actual == item.Before) continue;
             if (actual != item.After)
@@ -68,7 +69,7 @@ public sealed partial class MinecraftDownloadCatalog
                     var before = HistoryPath(root, id, index + ".before");
                     var after = HistoryPath(root, id, "runtime-after.json");
                     if (await ContentHash(before, ct) != item.Before || await ContentHash(after, ct) != item.After)
-                        throw new InvalidDataException("原启动版本的配置快照缺失或已损坏。");
+                        throw new InvalidDataException(Tr("原启动版本的配置快照缺失或已损坏。"));
                     var live = JsonNode.Parse(await File.ReadAllBytesAsync(SafePath(root, item.Path), ct))!.AsObject();
                     var old = JsonNode.Parse(await File.ReadAllBytesAsync(before, ct))!.AsObject();
                     var updated = JsonNode.Parse(await File.ReadAllBytesAsync(after, ct))!.AsObject();
@@ -78,20 +79,20 @@ public sealed partial class MinecraftDownloadCatalog
                         foreach (var key in versionFields) live[key] = old[key]?.DeepClone();
                         mergedSettings = JsonSerializer.SerializeToUtf8Bytes(live);
                         writes.Add(new(item.Path, actual, Convert.ToHexString(SHA256.HashData(mergedSettings)), null));
-                        display.Add(new(item.Path, "还原启动版本，保留当前实例设置"));
+                        display.Add(new(item.Path, Tr("还原启动版本，保留当前实例设置")));
                         continue;
                     }
                     if (JsonNode.DeepEquals(live["id"], old["id"]) && versionFields.All(key => JsonNode.DeepEquals(live[key], old[key]))) continue;
                 }
-                if (Config(item.Path)) display.Add(new(item.Path, "保留更新后的配置修改"));
-                else { conflict = true; display.Add(new(item.Path, "冲突：更新后文件有变动")); }
+                if (Config(item.Path)) display.Add(new(item.Path, Tr("保留更新后的配置修改")));
+                else { conflict = true; display.Add(new(item.Path, Tr("冲突：更新后文件有变动"))); }
                 continue;
             }
             var source = item.Before is null ? null : HistoryPath(root, id, index + ".before");
-            if (source is not null && await ContentHash(source, ct) != item.Before) throw new InvalidDataException("更新前的文件快照缺失或已损坏：" + item.Path);
+            if (source is not null && await ContentHash(source, ct) != item.Before) throw new InvalidDataException(Tr("更新前的文件快照缺失或已损坏：") + item.Path);
             writes.Add(new(item.Path, item.After, item.Before, source));
             if (!item.Path.StartsWith(UpdateDirectory + "/", StringComparison.OrdinalIgnoreCase))
-                display.Add(new(item.Path, item.Before is null ? "移除更新新增文件" : "还原旧版文件"));
+                display.Add(new(item.Path, item.Before is null ? Tr("移除更新新增文件") : Tr("还原旧版文件")));
         }
         var temporary = Directory.CreateTempSubdirectory("Wonder-update-restore-").FullName;
         if (mergedSettings is not null)
@@ -112,17 +113,17 @@ public sealed partial class MinecraftDownloadCatalog
     public async Task ApplyAsync(ResourceUpdatePlan preview, CancellationToken ct)
     {
         if (preview is not UpdatePlan plan || !ReferenceEquals(this, plan.Owner) || !plan.CanApply)
-            throw new InvalidOperationException("更新计划不可执行，请重新预览。");
+            throw new InvalidOperationException(Tr("更新计划不可执行，请重新预览。"));
         var root = plan.GameDirectory;
         Directory.CreateDirectory(SafePath(root, UpdateDirectory));
         using var guard = new FileStream(SafePath(root, UpdateDirectory + "/lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
         var pending = ReadMarker(root, "pending");
         if (ReadHead(root) != plan.Head || pending is not null && pending != plan.RestoreId)
-            throw new IOException("更新记录已经改变，请重新预览。");
+            throw new IOException(Tr("更新记录已经改变，请重新预览。"));
         foreach (var change in plan.Writes)
         {
-            if (await ContentHash(SafePath(root, change.Path), ct) != change.Before) throw new IOException("文件在预览后已改变：" + change.Path);
-            if (change.Source is not null && await ContentHash(change.Source, ct) != change.After) throw new IOException("待写入的文件已改变：" + change.Path);
+            if (await ContentHash(SafePath(root, change.Path), ct) != change.Before) throw new IOException(Tr("文件在预览后已改变：") + change.Path);
+            if (change.Source is not null && await ContentHash(change.Source, ct) != change.After) throw new IOException(Tr("待写入的文件已改变：") + change.Path);
         }
         if (plan.Rollback)
         {
@@ -180,7 +181,7 @@ public sealed partial class MinecraftDownloadCatalog
         await using (var input = File.OpenRead(file))
         await using (var output = new FileStream(destination, FileMode.CreateNew, FileAccess.Write, FileShare.None))
             await input.CopyToAsync(output, ct);
-        if (await ContentHash(destination, ct) != expected) throw new IOException("文件在准备期间已改变：" + file);
+        if (await ContentHash(destination, ct) != expected) throw new IOException(Tr("文件在准备期间已改变：") + file);
     }
 
     private static async Task Publish(string root, UpdateWrite change, CancellationToken ct)
@@ -191,7 +192,7 @@ public sealed partial class MinecraftDownloadCatalog
         try
         {
             if (change.Source is not null) await CopyChecked(change.Source, temporary, change.After!, ct);
-            if (await ContentHash(SafePath(root, change.Path), ct) != change.Before) throw new IOException("文件在更新期间已改变：" + change.Path);
+            if (await ContentHash(SafePath(root, change.Path), ct) != change.Before) throw new IOException(Tr("文件在更新期间已改变：") + change.Path);
             ct.ThrowIfCancellationRequested();
             if (change.Source is null) File.Delete(path);
             else File.Move(temporary, path, change.Before is not null);

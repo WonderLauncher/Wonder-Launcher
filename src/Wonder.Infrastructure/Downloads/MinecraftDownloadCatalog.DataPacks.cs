@@ -5,6 +5,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Wonder.Core;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Infrastructure;
 
@@ -15,16 +16,16 @@ public sealed partial class MinecraftDownloadCatalog
     private static string DataPackDirectory(ResourceInstallRequest request, out string? identity)
     {
         if (request.DataPackWorld is not { IsValid: true } selected)
-            throw new InvalidDataException("此资源需要安装到一个世界，请先选择 Java 版存档。");
+            throw new InvalidDataException(Tr("此资源需要安装到一个世界，请先选择 Java 版存档。"));
         var world = "saves/" + StrictSegment(selected.DirectoryName);
         var directory = new DirectoryInfo(SafePath(request.TargetDirectory, world));
         InstanceFileOperations.EnsurePathWithoutLinks(directory.FullName);
         identity = LinuxFileIdentity.Read(directory.FullName);
         if (!directory.Exists || !selected.Matches(identity, directory.CreationTimeUtc) ||
             !InstanceFileOperations.IsJavaWorld(directory.FullName))
-            throw new InvalidDataException("所选世界已被移动、替换或无法读取 Java 版存档，请重新选择：" + selected.DirectoryName);
+            throw new InvalidDataException(Tr("所选世界已被移动、替换或无法读取 Java 版存档，请重新选择：") + selected.DirectoryName);
         var target = world + "/datapacks";
-        if (File.Exists(SafePath(request.TargetDirectory, target))) throw new IOException("世界中的 datapacks 已被同名文件占用。");
+        if (File.Exists(SafePath(request.TargetDirectory, target))) throw new IOException(Tr("世界中的 datapacks 已被同名文件占用。"));
         return target;
     }
 
@@ -50,18 +51,18 @@ public sealed partial class MinecraftDownloadCatalog
             var candidate = staged.TryGetValue(path, out var file) ? file.Destination : path;
             InstanceFileOperations.EnsurePathWithoutLinks(candidate);
             using var zip = ZipFile.OpenRead(candidate);
-            var metadata = zip.GetEntry("pack.mcmeta") ?? throw new InvalidDataException("数据包 ZIP 根目录缺少 pack.mcmeta：" + Path.GetFileName(path));
+            var metadata = zip.GetEntry("pack.mcmeta") ?? throw new InvalidDataException(Tr("数据包 ZIP 根目录缺少 pack.mcmeta：") + Path.GetFileName(path));
             using var json = JsonDocument.Parse(await ArchiveEntryContent.ReadAsync(metadata, 1024 * 1024, ct));
             if (json.RootElement.ValueKind != JsonValueKind.Object || !json.RootElement.TryGetProperty("pack", out var pack) || pack.ValueKind != JsonValueKind.Object)
-                throw new InvalidDataException("数据包 ZIP 的 pack.mcmeta 无效：" + Path.GetFileName(path));
+                throw new InvalidDataException(Tr("数据包 ZIP 的 pack.mcmeta 无效：") + Path.GetFileName(path));
         }
         // Validate every target again before publishing any dependency. Move never overwrites a new player file.
         foreach (var file in files)
         {
             var path = SafePath(root, Relative(root, file.Destination));
-            if (Directory.Exists(path)) throw new IOException("目标文件名已被目录占用：" + path);
-            if (File.Exists(path) && !await MatchesHash(file, ct)) throw new IOException("目标已存在不同文件，未覆盖：" + path);
-            if (!File.Exists(path) && !staged.ContainsKey(path)) throw new IOException("已安装的依赖在下载期间消失，请重试：" + path);
+            if (Directory.Exists(path)) throw new IOException(Tr("目标文件名已被目录占用：") + path);
+            if (File.Exists(path) && !await MatchesHash(file, ct)) throw new IOException(Tr("目标已存在不同文件，未覆盖：") + path);
+            if (!File.Exists(path) && !staged.ContainsKey(path)) throw new IOException(Tr("已安装的依赖在下载期间消失，请重试：") + path);
         }
         ct.ThrowIfCancellationRequested();
         _ = DataPackDirectory(request);
@@ -101,7 +102,7 @@ public sealed partial class MinecraftDownloadCatalog
                 { retained.Add(path); }
             }
             if (retained.Count != 0)
-                throw new IOException(failure.Message + "。以下文件已改变或无法撤回，请检查：" + string.Join("、", retained), failure);
+                throw new IOException(failure.Message + Tr("。以下文件已改变或无法撤回，请检查：") + string.Join(Tr("、"), retained), failure);
             throw;
         }
     }

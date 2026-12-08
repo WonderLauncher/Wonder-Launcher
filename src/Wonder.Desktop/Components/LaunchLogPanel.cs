@@ -8,6 +8,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Wonder.UI.Avalonia;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Desktop.Components;
 
@@ -31,13 +32,13 @@ internal sealed class LaunchLogPanel : EditablePanel, IDisposable
     private readonly ContentControl _glyph = new() { IsHitTestVisible = false, HorizontalAlignment = HorizontalAlignment.Center,
         VerticalAlignment = VerticalAlignment.Center, HorizontalContentAlignment = HorizontalAlignment.Center,
         VerticalContentAlignment = VerticalAlignment.Center };
-    private readonly TextBlock _eyebrow = new() { Text = "启动日志", LetterSpacing = 1, MaxLines = 1 };
+    private readonly TextBlock _eyebrow = new() { Text = Tr("启动日志"), LetterSpacing = 1, MaxLines = 1 };
     private readonly TextBlock _phase = new() { FontWeight = FontWeight.SemiBold, MaxLines = 1, TextTrimming = TextTrimming.CharacterEllipsis };
     private readonly TextBlock _latest = new() { TextWrapping = TextWrapping.Wrap, MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis };
     private readonly TextBox _tail = new()
     {
         IsReadOnly = true, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 0, Padding = new Thickness(0),
-        BorderThickness = new Thickness(0), Background = Brushes.Transparent, PlaceholderText = "启动后在这里显示最近几行日志"
+        BorderThickness = new Thickness(0), Background = Brushes.Transparent, PlaceholderText = Tr("启动后在这里显示最近几行日志")
     };
     private readonly GlassButton _expand = new(9, new Thickness(8, 0));
     private readonly GlassButton _cancel = new(9, new Thickness(8, 0));
@@ -63,12 +64,12 @@ internal sealed class LaunchLogPanel : EditablePanel, IDisposable
         _backdrop.Button.VerticalAlignment = VerticalAlignment.Stretch;
 
         _expand.Content = _expandLabel;
-        AutomationProperties.SetName(_expand, "查看启动状态");
-        ToolTip.SetTip(_expand, "打开启动状态窗口：完整日志与诊断信息");
+        AutomationProperties.SetName(_expand, Tr("查看启动状态"));
+        ToolTip.SetTip(_expand, Tr("打开启动状态窗口：完整日志与诊断信息"));
         _expand.Click += (_, _) => { if (!_context.IsPreview && !_disposed) _openStatus(TopLevel.GetTopLevel(this) as Window); };
         _cancel.Content = _cancelLabel;
-        AutomationProperties.SetName(_cancel, "取消启动准备");
-        ToolTip.SetTip(_cancel, "停止正在进行的启动准备，不会启动游戏");
+        AutomationProperties.SetName(_cancel, Tr("取消启动准备"));
+        ToolTip.SetTip(_cancel, Tr("停止正在进行的启动准备，不会启动游戏"));
         _cancel.Click += (_, _) => { if (!_context.IsPreview && !_disposed) _context.Invoke("cancel"); };
 
         _tile.Child = _glyph;
@@ -77,8 +78,8 @@ internal sealed class LaunchLogPanel : EditablePanel, IDisposable
         top.Children.Add(_tile);
         Grid.SetColumn(heading, 2);
         top.Children.Add(heading);
-        AutomationProperties.SetName(_latest, "当前启动状态");
-        AutomationProperties.SetName(_tail, "最近启动日志");
+        AutomationProperties.SetName(_latest, Tr("当前启动状态"));
+        AutomationProperties.SetName(_tail, Tr("最近启动日志"));
         ScrollViewer.SetHorizontalScrollBarVisibility(_tail, ScrollBarVisibility.Disabled);
         ScrollViewer.SetVerticalScrollBarVisibility(_tail, ScrollBarVisibility.Auto);
         Grid.SetRow(_latest, 1);
@@ -133,7 +134,7 @@ internal sealed class LaunchLogPanel : EditablePanel, IDisposable
         _hasError = error.Length > 0;
         _phase.Text = GameComponents.DescribePhase(_phaseKey);
         // The most recent meaningful update: the error when there is one, otherwise the service's own status line.
-        _latest.Text = _hasError ? error : status.Length > 0 ? status : "启动游戏后，这里显示当前进展";
+        _latest.Text = _hasError ? error : status.Length > 0 ? status : Tr("启动游戏后，这里显示当前进展");
         var detail = string.Join("\n", new[] { status, error }.Where(text => text.Length > 0));
         ToolTip.SetTip(_latest, detail.Length > 0 ? detail : null);
         var tail = Tail(_context.Get("logs"));
@@ -196,8 +197,8 @@ internal sealed class LaunchLogPanel : EditablePanel, IDisposable
         _body.Margin = new Thickness(12 * s, 10 * s, 12 * s, 8 * s);
         _body.RowSpacing = 6 * s;
         var shortLabels = _plan.Compact || _plan.Row.Width < 220;
-        _expandLabel.Text = shortLabels ? "查看状态" : "查看启动状态";
-        _cancelLabel.Text = shortLabels ? "取消" : "取消准备";
+        _expandLabel.Text = shortLabels ? Tr("查看状态") : Tr("查看启动状态");
+        _cancelLabel.Text = shortLabels ? Tr("取消") : Tr("取消准备");
         _expandLabel.FontSize = _cancelLabel.FontSize = Math.Clamp(_plan.Row.Height * .27, 10, 15);
         UpdateGlyph();
     }

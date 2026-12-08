@@ -19,6 +19,7 @@ using Wonder.Extensibility.Contracts;
 using Wonder.UI;
 using Wonder.UI.Avalonia;
 using Wonder.Workspace;
+using static Wonder.Core.LauncherText;
 
 namespace Wonder.Desktop;
 
@@ -368,7 +369,7 @@ internal sealed class ComponentView : Viewbox, IDisposable, ICustomHitTest
         _outline = _host.GetOutline(Item, EffectiveVariant);
         if (registration is null || _session?.Status is ComponentRunStatus.Faulted or ComponentRunStatus.Unavailable)
         {
-            BuildFailure(_session?.Error ?? "尚未安装或注册：" + Item.Application.DefinitionId, FailureSource.Runtime);
+            BuildFailure(_session?.Error ?? Tr("尚未安装或注册：") + Item.Application.DefinitionId, FailureSource.Runtime);
             return;
         }
         try
@@ -420,8 +421,9 @@ internal sealed class ComponentView : Viewbox, IDisposable, ICustomHitTest
             IsEnabled = !_preview
         };
         SurfaceFeedback.Attach(surface, WonderMotion.Clock, button);
-        AutomationProperties.SetName(button, "打开" + title);
-        ToolTip.SetTip(button, "打开" + title + " · 长按移动");
+        var openTitle = TrFormat($"打开{title}");
+        AutomationProperties.SetName(button, openTitle);
+        ToolTip.SetTip(button, openTitle + Tr(" · 长按移动"));
         button.Click += (_, _) =>
         {
             if (entry.OpenPage is not null) entry.OpenPage(TopLevel.GetTopLevel(this) as Window);
@@ -485,7 +487,7 @@ internal sealed class ComponentView : Viewbox, IDisposable, ICustomHitTest
         _outline = null;
         _presentationOutline = null;
         var panel = new StackPanel { Spacing = 9, Margin = new Thickness(14) };
-        panel.Children.Add(PageStyles.SectionTitle(source == FailureSource.Presentation ? "此处组件显示失败" : "组件暂不可用", TextTone.Error));
+        panel.Children.Add(PageStyles.SectionTitle(source == FailureSource.Presentation ? Tr("此处组件显示失败") : Tr("组件暂不可用"), TextTone.Error));
         var identifier = PageStyles.Hint(Item.Application.DefinitionId);
         identifier.FontSize = 10;
         identifier.LineHeight = double.NaN;
@@ -495,7 +497,7 @@ internal sealed class ComponentView : Viewbox, IDisposable, ICustomHitTest
         message.LineHeight = double.NaN;
         message.MaxHeight = 56;
         panel.Children.Add(message);
-        var retry = new Button { Content = "重试", FontSize = 11, IsEnabled = !_preview, HorizontalAlignment = HorizontalAlignment.Left };
+        var retry = new Button { Content = Tr("重试"), FontSize = 11, IsEnabled = !_preview, HorizontalAlignment = HorizontalAlignment.Left };
         retry.Click += (_, _) =>
         {
             if (_disposed || _preview) return;
