@@ -24,6 +24,7 @@ namespace Wonder.Desktop;
 
 internal sealed class ComponentView : Viewbox, IDisposable, ICustomHitTest
 {
+    private static readonly MotionPreset PageChange = new(TimeSpan.FromMilliseconds(120), MotionEasing.CubicOut);
     private static readonly MotionPreset VariantChange = new(TimeSpan.FromMilliseconds(150), MotionEasing.CubicOut);
     private readonly ComponentHost _host;
     private readonly bool _preview;
@@ -43,7 +44,9 @@ internal sealed class ComponentView : Viewbox, IDisposable, ICustomHitTest
     private enum FailureSource { None, Presentation, Runtime }
     private FailureSource _failure;
     private bool _refreshing;
+    private bool _refreshPending;
     private bool _inViewport;
+    private Rect _effectiveViewport;
     private double _scale = 1;
     private bool _scaleApplied;
     private bool _sidebar;
@@ -56,8 +59,10 @@ internal sealed class ComponentView : Viewbox, IDisposable, ICustomHitTest
     private Size? _fillSize;
     private ComponentVariant? _builtVariant;
     private readonly bool _useDefault;
+    private ComponentVariant? _temporaryVariant;
+    internal double PresentationScale => _scale;
     private ComponentVariantSelection Selection => _host.Registry.ResolveVariant(Item.DefinitionId,
-        _useDefault ? null : Item.RequestedVariant, _sidebar);
+        _useDefault ? null : _temporaryVariant ?? Item.RequestedVariant, _sidebar);
     public ComponentVariant EffectiveVariant => Selection.Variant;
     public bool IsCompact => EffectiveVariant == ComponentVariant.Compact;
     internal EditablePanel? PanelEditor => _content?.Panel;
@@ -120,8 +125,9 @@ internal sealed class ComponentView : Viewbox, IDisposable, ICustomHitTest
         _pendingVariantChange = null;
     }
 
-    public void SetAreaPresentation(bool sidebar, Size? fillSize = null)
+    public void SetAreaPresentation(bool sidebar, Size? fillSize = null, ComponentVariant? temporaryVariant = null)
     {
+        _temporaryVariant = temporaryVariant;
         _fillSize = sidebar ? null : fillSize;
         _sidebar = sidebar;
         if (_builtVariant != EffectiveVariant)
@@ -186,6 +192,8 @@ internal sealed class ComponentView : Viewbox, IDisposable, ICustomHitTest
             CancelDeferredVariantChange();
             _attached = false;
             _inViewport = false;
+            _effectiveViewport = default;
+            _presentationContext?.SetVisible(false);
             ReleaseVisibilitySubscriptions();
             DetachSession();
             FinishSurfaceMotion();
@@ -193,24 +201,38 @@ internal sealed class ComponentView : Viewbox, IDisposable, ICustomHitTest
         EffectiveViewportChanged += (_, args) =>
         {
             if (_preview) return;
-            _inViewport = args.EffectiveViewport.Intersects(new Rect(Bounds.Size));
-            UpdateVisibility();
+            _effectiveViewport = args.EffectiveViewport;
+            UpdateViewportIntersection();
         };
+        // An initially hidden page can receive its viewport while its bounds are
+        // still empty. Its first arrange need not change that viewport.
+        SizeChanged += (_, _) => UpdateViewportIntersection();
+    }
+
+    private void UpdateViewportIntersection()
+    {
+        if (_preview || !_attached) return;
+        var intersects = _effectiveViewport.Intersects(new Rect(Bounds.Size));
+        if (_inViewport == intersects) return;
+        _inViewport = intersects;
+        UpdateVisibility();
     }
 
     internal bool IsInVisibleViewport => _attached && _runtimeVisible && _inViewport &&
-        _visibilityAncestors.All(ancestor => ancestor.IsVisible);
+        _visibilityAncestors.All(ancestor => ancestor.IsVisible && ancestor is not Window { WindowState: WindowState.Minimized });
 
     private void UpdateVisibility()
     {
         var visible = IsInVisibleViewport;
         if (!visible) FinishSurfaceMotion();
+        _presentationContext?.SetVisible(visible);
         _session?.SetVisible(visible);
+        if (visible && _refreshPending) Refresh();
     }
 
     private void AncestorVisibilityChanged(object? sender, AvaloniaPropertyChangedEventArgs args)
     {
-        if (args.Property == IsVisibleProperty) UpdateVisibility();
+        if (args.Property == IsVisibleProperty || args.Property == Window.WindowStateProperty) UpdateVisibility();
     }
 
     private void ReleaseVisibilitySubscriptions()
@@ -252,6 +274,12 @@ internal sealed class ComponentView : Viewbox, IDisposable, ICustomHitTest
             if (_presentationOutline is not null)
                 _presentationOutline.Transform = new ScaleTransform(NativeSize.Width, NativeSize.Height);
         }
+    }
+
+    internal void ShowPage()
+    {
+        if (!_disposed && !_preview && IsInVisibleViewport && Child is { } surface && ButtonClickRipples.AnimationsEnabled())
+            AnimateSurface(surface, PageChange, .72);
     }
 
     private void AnimateSurface(Control surface, MotionPreset preset, double fromOpacity)
@@ -309,11 +337,22 @@ internal sealed class ComponentView : Viewbox, IDisposable, ICustomHitTest
         catch (Exception exception) { FailPresentation(exception); }
     }
 
-    private void RuntimeChanged(object? sender, EventArgs args) => Refresh();
+    private void RuntimeChanged(object? sender, EventArgs args)
+    {
+        // Other shortcuts may keep the same application running while this
+        // presentation is paged out. The shared snapshot already holds its latest state.
+        if (!IsInVisibleViewport && _session?.Status is ComponentRunStatus.Ready or ComponentRunStatus.Suspended)
+        {
+            _refreshPending = true;
+            return;
+        }
+        Refresh();
+    }
 
     private void Refresh()
     {
         if (_disposed || _refreshing) return;
+        _refreshPending = false;
         _refreshing = true;
         try
         {
@@ -357,6 +396,7 @@ internal sealed class ComponentView : Viewbox, IDisposable, ICustomHitTest
                 () => _session?.Values ?? new ReadOnlyDictionary<string, string>(Item.Application.State),
                 (action, value) => _session?.Invoke(action, value), _presentationOutline, OpenDetails,
                 _preview ? null : Item.Id, _host.DataDirectory, () => _scale);
+            context.SetVisible(IsInVisibleViewport);
             _presentationContext = context;
             _content = Selection.Entry is { } entry ? BuildSidebarEntry(context, entry) : (variant?.Create ?? registration.CreatePresentation)(context);
             _failure = FailureSource.None;
@@ -413,7 +453,7 @@ internal sealed class ComponentView : Viewbox, IDisposable, ICustomHitTest
         {
             ShortcutBackground.Set(surface, button.IsPressed ? theme.Pressed : button.IsPointerOver ? theme.Hover
                 : selected ? theme.Active : theme.Materials.GlassFace);
-            surface.BorderBrush = selected || button.IsFocused ? theme.Materials.ActiveGlassRim
+            surface.BorderBrush = button.IsFocused ? theme.Focus : selected ? theme.Materials.ActiveGlassRim
                 : button.IsPointerOver ? theme.Materials.HoverRim : theme.Materials.GlassRim;
             surface.BorderThickness = new Thickness(selected || button.IsFocused ? 2 : 1);
             button.Foreground = selected || button.IsPointerOver || button.IsFocused ? theme.Text : theme.Muted;
@@ -435,7 +475,12 @@ internal sealed class ComponentView : Viewbox, IDisposable, ICustomHitTest
 
     private void OpenDetails()
     {
-        if (_detailsWindow is not null) { _detailsWindow.Activate(); return; }
+        if (_detailsWindow is not null)
+        {
+            if (_detailsWindow.WindowState == WindowState.Minimized) _detailsWindow.WindowState = WindowState.Normal;
+            _detailsWindow.Activate();
+            return;
+        }
         var component = new ComponentView(Item, _host, useDefault: true);
         component.SetScale(1);
         var owner = TopLevel.GetTopLevel(this) as Window;

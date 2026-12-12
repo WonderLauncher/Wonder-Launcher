@@ -81,6 +81,8 @@ public sealed partial class WorkspaceView : Panel
             area.SetScale(settings.ComponentScalePercent / 100d);
         }
         _holdTimer.Interval = TimeSpan.FromMilliseconds(settings.HoldDelayMilliseconds);
+        if (previous.HoldDelayMilliseconds != settings.HoldDelayMilliseconds && _editingPanel is { IsEditing: true })
+            _editingPanel.SetEditing(true, settings.HoldDelayMilliseconds);
         _sidebarCloseTimer.Stop();
         _sidebarCloseTimer.Interval = TimeSpan.FromMilliseconds(settings.SidebarCloseDelayMilliseconds);
         ScheduleSidebarClose();
@@ -98,7 +100,7 @@ public sealed partial class WorkspaceView : Panel
         Background = Brushes.Transparent;
         Focusable = true;
         ClipToBounds = true;
-        _dragText = new TextBlock { FontSize = 12, Foreground = Palette.Accent };
+        _dragText = new TextBlock { FontSize = 12, Foreground = Palette.AccentInk };
         _dragLabel = new Border { Child = _dragText, Background = Palette.Raised, BorderBrush = Palette.LineStrong, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Padding = new Thickness(12, 8), IsHitTestVisible = false, IsVisible = false };
         foreach (var overlay in new[] { _dragLabel, _areaPlacementPreview })
             overlay.Bind(Border.BoxShadowProperty, overlay.GetResourceObservable(Wonder.UI.Avalonia.WonderThemeResources.ElevationKey));
@@ -111,7 +113,7 @@ public sealed partial class WorkspaceView : Panel
         AddHandler(KeyDownEvent, KeyPressed, RoutingStrategies.Tunnel);
         PointerCaptureLost += (_, _) => { if (!_finishing) CancelGesture(); };
         ContextRequested += OpenContextMenu;
-        PointerExited += (_, _) => { _hoveredSplitId = null; UpdateHighlights(); };
+        PointerExited += (_, _) => SetHoveredSplit(null);
         DetachedFromVisualTree += (_, _) => { CancelGesture(); FinishSidebarAnimation(); };
         DragDrop.SetAllowDrop(this, true);
         DragDrop.AddDragEnterHandler(this, ComponentDragOver);
@@ -668,7 +670,9 @@ public sealed partial class WorkspaceView : Panel
             view.SetRuntimeVisible(_runtimeVisible && view.IsVisible);
             view.Opacity = view.Area.SidebarEdge == SidebarEdge.None ? 1 : SidebarContentOpacity(id);
             view.ZIndex = id == _expandedSidebarId ? 200 : 0;
-            seededPositions |= view.PositionComponents(rect.Size);
+            if (_sidebarPresented is null && _gesture is not { Split: not null })
+                seededPositions |= view.SeedBorderPositions(rect.Size);
+            view.PositionComponents(rect.Size);
             view.Arrange(rect);
         }
         foreach (var (id, view) in _splitters)
@@ -727,7 +731,7 @@ public sealed partial class WorkspaceView : Panel
                 gesture.OriginalX = view.Item.X;
                 gesture.OriginalY = view.Item.Y;
                 gesture.ComponentBounds = componentBounds;
-                gesture.Anchor = ComponentGrabAnchor.At(view.EffectiveVariant, position, componentBounds, componentBounds.Size / ComponentScale);
+                gesture.Anchor = ComponentGrabAnchor.At(view.EffectiveVariant, position, componentBounds, componentBounds.Size / view.PresentationScale);
             }
             if (gesture.Component == null)
             {
@@ -772,7 +776,7 @@ public sealed partial class WorkspaceView : Panel
         Focus();
         Cursor = new Cursor(_gesture.Split != null ? (_gesture.Split.Axis == SplitAxis.Horizontal ? StandardCursorType.SizeWestEast : StandardCursorType.SizeNorthSouth) : StandardCursorType.SizeAll);
         _dragText.Text = _gesture.SidebarArea != null ? Tr("松开保持侧边栏 · Esc 取消") : _gesture.Split != null ? Tr("调整大小 · Esc 取消") : _gesture.Component != null ? Tr("拖入功能区放置 · Esc 取消") : Tr("拖到目标边缘摆放，中央交换 · Esc 取消");
-        _dragText.Foreground = Palette.Accent;
+        _dragText.Foreground = Palette.AccentInk;
         _dragLabel.IsVisible = true;
         UpdateHighlights();
         InvalidateMeasure();
@@ -784,17 +788,27 @@ public sealed partial class WorkspaceView : Panel
 
     private void Moved(object? sender, PointerEventArgs e)
     {
-        UpdateSidebarHover(e.GetPosition(this));
+        var position = e.GetPosition(this);
+        UpdateSidebarHover(position);
         var gesture = _gesture;
         if (gesture == null)
         {
-            var snapshot = Snapshot;
-            _hoveredSplitId = IsOverExpandedSidebar(e.GetPosition(this)) ? null : snapshot.Splits.Keys.FirstOrDefault(id => SplitHitBounds(id, snapshot).Contains(e.GetPosition(this)));
-            UpdateHighlights();
+            string? hovered = null;
+            if (_splitters.Count != 0 && !IsOverExpandedSidebar(position))
+            {
+                var snapshot = Snapshot;
+                foreach (var id in snapshot.Splits.Keys)
+                    if (SplitHitBounds(id, snapshot).Contains(position))
+                    {
+                        hovered = id;
+                        break;
+                    }
+            }
+            SetHoveredSplit(hovered);
             return;
         }
         if (e.Pointer.Id != gesture.Pointer.Id) return;
-        gesture.Last = e.GetPosition(this);
+        gesture.Last = position;
         var delta = gesture.Last - gesture.Start;
         if (!gesture.Active)
         {
@@ -999,12 +1013,25 @@ public sealed partial class WorkspaceView : Panel
                 component.SetSelected(_gesture is { Active: true } && component.Item == _gesture.Component);
         }
         foreach (var (id, border) in _splitters)
+            HighlightSplit(border, _gesture is { Active: true, Split: not null } && id == _gesture.Split.Id ||
+                _gesture == null && id == _hoveredSplitId);
+    }
+
+    private void SetHoveredSplit(string? id)
+    {
+        if (_hoveredSplitId == id) return;
+        if (_gesture is null)
         {
-            var selected = _gesture is { Active: true, Split: not null } && id == _gesture.Split.Id;
-            var highlighted = selected || _gesture == null && id == _hoveredSplitId;
-            border.Background = highlighted ? Palette.Active : Brushes.Transparent;
-            if (border.Child is Border line) line.Background = highlighted ? Palette.Accent : Palette.Line;
+            if (_hoveredSplitId is { } previous && _splitters.TryGetValue(previous, out var old)) HighlightSplit(old, false);
+            if (id is not null && _splitters.TryGetValue(id, out var current)) HighlightSplit(current, true);
         }
+        _hoveredSplitId = id;
+    }
+
+    private static void HighlightSplit(Border border, bool highlighted)
+    {
+        border.Background = highlighted ? Palette.Active : Brushes.Transparent;
+        if (border.Child is Border line) line.Background = highlighted ? Palette.Focus : Palette.Line;
     }
 
     private void KeyPressed(object? sender, KeyEventArgs e)
@@ -1089,10 +1116,10 @@ public sealed partial class WorkspaceView : Panel
         return null;
     }
 
-    private Rect SplitHitBounds(string id, LayoutSnapshot snapshot)
+    private static Rect SplitHitBounds(string id, LayoutSnapshot snapshot)
     {
         var rect = ToRect(snapshot.Splits[id]);
-        var horizontal = Document.FindNode(id)!.Axis == SplitAxis.Horizontal;
+        var horizontal = snapshot.SplitAxes[id] == SplitAxis.Horizontal;
         return horizontal ? new Rect(rect.X - 4, rect.Y, rect.Width + 8, rect.Height)
             : new Rect(rect.X, rect.Y - 4, rect.Width, rect.Height + 8);
     }

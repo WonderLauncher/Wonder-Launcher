@@ -15,23 +15,27 @@ public sealed class SurfaceFeedback
     private static readonly TransformOperations Rest = TransformOperations.Identity;
     private static readonly TransformOperations Pressed =
         TransformOperations.Parse(FormattableString.Invariant($"scale({WonderDesignTokens.PressScale})"));
+    private static readonly TransformOperations WidePressed =
+        TransformOperations.Parse(FormattableString.Invariant($"scale({WonderDesignTokens.WidePressScale})"));
     private readonly Border _surface;
+    private readonly bool _animateBrushes;
     private readonly Button? _pressSource;
     private readonly MotionClock _clock;
     private readonly BrushTransition _background = new() { Property = Border.BackgroundProperty };
     private readonly BrushTransition _border = new() { Property = Border.BorderBrushProperty };
     private readonly TransformOperationsTransition _scale = new() { Property = Visual.RenderTransformProperty };
 
-    public static void Attach(Border surface, MotionClock clock, Button? pressSource = null)
+    public static void Attach(Border surface, MotionClock clock, Button? pressSource = null, bool animateBrushes = true)
     {
         ArgumentNullException.ThrowIfNull(surface);
         ArgumentNullException.ThrowIfNull(clock);
-        _ = new SurfaceFeedback(surface, clock, pressSource);
+        _ = new SurfaceFeedback(surface, clock, pressSource, animateBrushes);
     }
 
-    private SurfaceFeedback(Border surface, MotionClock clock, Button? pressSource)
+    private SurfaceFeedback(Border surface, MotionClock clock, Button? pressSource, bool animateBrushes)
     {
         _surface = surface;
+        _animateBrushes = animateBrushes;
         _clock = clock;
         _pressSource = pressSource;
         if (pressSource is not null)
@@ -47,14 +51,14 @@ public sealed class SurfaceFeedback
     private void Activate()
     {
         _clock.Changed += Refresh;
-        if (_pressSource is not null) _pressSource.PropertyChanged += PressChanged;
+        (_pressSource ?? (Control)_surface).PropertyChanged += InteractionChanged;
         Refresh();
     }
 
     private void Deactivate()
     {
         _clock.Changed -= Refresh;
-        if (_pressSource is not null) _pressSource.PropertyChanged -= PressChanged;
+        (_pressSource ?? (Control)_surface).PropertyChanged -= InteractionChanged;
         if (_surface.Transitions is not { } transitions) return;
         transitions.Remove(_background);
         transitions.Remove(_border);
@@ -63,11 +67,15 @@ public sealed class SurfaceFeedback
 
     private void Refresh()
     {
-        var hover = _clock.Policy.Duration(130, decorative: false);
-        SetDuration(_background, Border.BackgroundProperty, hover);
-        SetDuration(_border, Border.BorderBrushProperty, hover);
+        if (_animateBrushes)
+        {
+            var source = _pressSource ?? (Control)_surface;
+            var hover = _clock.Policy.Duration(source.IsPointerOver ? 95 : 120, decorative: false);
+            SetDuration(_background, Border.BackgroundProperty, hover);
+            SetDuration(_border, Border.BorderBrushProperty, source.IsFocused && !source.IsPointerOver ? TimeSpan.Zero : hover);
+        }
         if (_pressSource is null) return;
-        SetDuration(_scale, Visual.RenderTransformProperty, _clock.Policy.Duration(110));
+        SetDuration(_scale, Visual.RenderTransformProperty, _clock.Policy.Duration(_pressSource.IsPressed ? 65 : 110));
         PaintScale();
     }
 
@@ -95,11 +103,15 @@ public sealed class SurfaceFeedback
         if (duration > TimeSpan.Zero) transitions.Add(effect);
     }
 
-    private void PressChanged(object? sender, AvaloniaPropertyChangedEventArgs args)
+    private void InteractionChanged(object? sender, AvaloniaPropertyChangedEventArgs args)
     {
-        if (args.Property == Button.IsPressedProperty) PaintScale();
+        if (args.Property == Button.IsPressedProperty || _animateBrushes &&
+            (args.Property == Control.IsPointerOverProperty || args.Property == Control.IsFocusedProperty)) Refresh();
     }
 
-    private void PaintScale() => _surface.RenderTransform =
-        _pressSource!.IsPressed && _clock.Policy.Mode == MotionMode.Standard ? Pressed : Rest;
+    private void PaintScale()
+    {
+        var pressed = _pressSource!.IsPressed && _clock.Policy.Mode == MotionMode.Standard;
+        _surface.RenderTransform = !pressed ? Rest : _surface.Bounds.Width >= 120 ? WidePressed : Pressed;
+    }
 }

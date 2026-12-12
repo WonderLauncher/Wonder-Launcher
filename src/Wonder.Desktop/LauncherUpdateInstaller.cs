@@ -74,7 +74,7 @@ internal sealed class LauncherUpdateInstaller(LauncherInstallation installation,
             {
                 Replace(staged, backup, sha256, size, originalSize, originalStamp, restart);
                 replaced = true;
-                SaveResult(dataDirectory, TrFormat($"已更新到 {version}。"));
+                SaveResult(dataDirectory, TrFormat($"已更新到 {LauncherBuildInfo.ForDisplay(version)}。"));
             }
             if (restart) Launch();
             DeleteTemporary(backup);

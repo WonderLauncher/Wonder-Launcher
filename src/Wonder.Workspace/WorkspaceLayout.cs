@@ -11,6 +11,7 @@ public sealed class LayoutSnapshot
 {
     public IReadOnlyDictionary<string, LayoutRect> Areas { get; init; } = new Dictionary<string, LayoutRect>();
     public IReadOnlyDictionary<string, LayoutRect> Splits { get; init; } = new Dictionary<string, LayoutRect>();
+    public IReadOnlyDictionary<string, SplitAxis> SplitAxes { get; init; } = new Dictionary<string, SplitAxis>();
 }
 
 public static class WorkspaceLayout
@@ -58,6 +59,7 @@ public static class WorkspaceLayout
         ArgumentNullException.ThrowIfNull(document);
         var areas = new Dictionary<string, LayoutRect>();
         var splits = new Dictionary<string, LayoutRect>();
+        var axes = new Dictionary<string, SplitAxis>();
         var minimums = new Dictionary<LayoutNode, Sizing>();
         gap = NormalizeLength(gap);
         if (document.Root is not null)
@@ -69,7 +71,8 @@ public static class WorkspaceLayout
         return new LayoutSnapshot
         {
             Areas = new ReadOnlyDictionary<string, LayoutRect>(areas),
-            Splits = new ReadOnlyDictionary<string, LayoutRect>(splits)
+            Splits = new ReadOnlyDictionary<string, LayoutRect>(splits),
+            SplitAxes = new ReadOnlyDictionary<string, SplitAxis>(axes)
         };
 
         Sizing Minimum(LayoutNode node)
@@ -180,6 +183,7 @@ public static class WorkspaceLayout
                 }
                 return;
             }
+            axes.Add(node.Id, node.Axis);
             var divider = Math.Min(gap, length);
             var available = Math.Max(0, length - divider);
             var firstMinimum = horizontal ? minimums[node.First!].Width : minimums[node.First!].Height;

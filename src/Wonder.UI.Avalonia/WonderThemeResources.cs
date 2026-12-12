@@ -13,7 +13,8 @@ public sealed class WonderThemeResources
     public const string ElevationKey = "Wonder.Elevation";
     public const string BackgroundKey = "Wonder.Background";
     public const string TextKey = "Wonder.Text", MutedKey = "Wonder.Muted", AccentKey = "Wonder.Accent", ErrorKey = "Wonder.Error";
-    internal static readonly Color DefaultAccent = Color.FromRgb(0x8c, 0xe0, 0xbc);
+    public const string AccentInkKey = "Wonder.AccentInk", FocusKey = "Wonder.Focus", OnErrorKey = "Wonder.OnError";
+    internal static readonly Color DefaultAccent = WonderAccent.Mint.Dark;
     private readonly ConditionalWeakTable<IResourceDictionary, object> _owners = new();
     public bool IsLight { get; private set; }
     public Color LightAccent { get; private set; }
@@ -42,6 +43,11 @@ public sealed class WonderThemeResources
         resources[TextKey] = Text;
         resources[MutedKey] = Muted;
         resources[AccentKey] = Accent;
+        resources[AccentInkKey] = AccentInk;
+        resources[FocusKey] = Focus;
+        resources[OnErrorKey] = OnError;
+        resources["Wonder.AccentHover"] = AccentHover;
+        resources["Wonder.AccentPressed"] = AccentPressed;
         resources["Wonder.Active"] = Active;
         resources["Wonder.Hover"] = Hover;
         resources["Wonder.Pressed"] = Pressed;
@@ -74,6 +80,11 @@ public sealed class WonderThemeResources
     public readonly SolidColorBrush Text = new(Color.Parse("#E9EEF4"));
     public readonly SolidColorBrush Muted = new(Color.Parse("#93A1B1"));
     public readonly SolidColorBrush Accent = new(DefaultAccent);
+    public readonly SolidColorBrush AccentInk = new(DefaultAccent);
+    public readonly SolidColorBrush Focus = new(DefaultAccent);
+    public readonly SolidColorBrush AccentHover = new(DefaultAccent);
+    public readonly SolidColorBrush AccentPressed = new(DefaultAccent);
+    public readonly SolidColorBrush OnError = new(Colors.Black);
     public readonly SolidColorBrush Active = new(Color.Parse("#1A2B27"));
     public readonly SolidColorBrush Hover = new(Color.Parse("#223731"));
     public readonly SolidColorBrush Pressed = new(Color.Parse("#2A453C"));
@@ -131,21 +142,30 @@ public sealed class WonderThemeResources
         Muted.Color = Color.Parse(light ? "#4E606F" : "#93A1B1");
         Error.Color = Color.Parse(light ? "#A84210" : "#FFB48A");
         Accent.Color = accent;
-        Active.Color = Blend(Surface.Color, Accent.Color, light ? .08 : .13);
-        Hover.Color = Blend(Surface.Color, Accent.Color, light ? .15 : .21);
-        Pressed.Color = Blend(Surface.Color, Accent.Color, light ? .23 : .30);
-        AccentSoft.Color = Blend(Surface.Color, Accent.Color, light ? .12 : .11);
-        AccentLine.Color = Blend(Surface.Color, Accent.Color, light ? .34 : .40);
-        Emphasis.Color = Accent.Color;
-        OnAccent.Color = light ? Color.Parse("#FFFFFF") : Darken(Accent.Color, .82);
+        var fill = accent.A == 255 ? accent : Blend(Surface.Color, accent, accent.A / 255d);
+        Active.Color = Blend(Surface.Color, fill, light ? .18 : .13);
+        Hover.Color = Blend(Surface.Color, fill, light ? .25 : .21);
+        Pressed.Color = Blend(Surface.Color, fill, light ? .32 : .30);
+        AccentSoft.Color = Blend(Surface.Color, fill, light ? .12 : .11);
+        AccentLine.Color = Blend(Surface.Color, fill, light ? .52 : .40);
+        var family = light ? WonderAccent.ForLightFill(accent) : null;
+        var neutral = light ? Sunken.Color : Raised.Color;
+        AccentInk.Color = family?.Ink ?? WonderAccent.Readable(fill, neutral, Text.Color, 4.5, Pressed.Color);
+        Focus.Color = family?.Focus ?? WonderAccent.Readable(fill, neutral, Text.Color, 3, Pressed.Color);
+        OnAccent.Color = WonderAccent.Foreground(fill, light ? Text.Color : Darken(fill, .82));
+        OnError.Color = WonderAccent.Foreground(Error.Color, light ? Colors.White : Background.Color);
+        var paleText = OnAccent.Color == Colors.White;
+        Emphasis.Color = accent;
+        AccentHover.Color = Blend(fill, paleText ? Colors.Black : Colors.White, .14);
+        var down = Darken(fill, .09);
+        AccentPressed.Color = WonderAccent.Foreground(down, OnAccent.Color) == OnAccent.Color ? down : fill;
         ShadowColor = light ? Color.Parse("#1F17202A") : Color.Parse("#66050A0E");
-        // The in-app mark follows the accent the way every other accent-coloured surface does.
-        // Only the packaged .ico is fixed (sky blue): an icon file cannot read a runtime theme.
-        MarkTop.Color = Accent.Color;
-        MarkLeft.Color = Blend(Background.Color, Accent.Color, light ? .38 : .72);
-        MarkRight.Color = Blend(Background.Color, Accent.Color, light ? .22 : .46);
-        MarkCore.Color = Blend(Accent.Color, Color.Parse("#FFFFFF"), light ? .34 : .72);
-        MarkTrail.Color = Blend(Accent.Color, Color.Parse("#FFFFFF"), light ? .12 : .42);
+        // The title, daily entrance, previews and runtime icon read these same five brushes.
+        MarkTop.Color = family?.Mark ?? (light ? WonderAccent.Readable(accent, Background.Color, Text.Color, 3) : accent);
+        MarkLeft.Color = light ? Blend(MarkTop.Color, accent, .38) : Blend(Background.Color, accent, .72);
+        MarkRight.Color = light ? accent : Blend(Background.Color, accent, .46);
+        MarkCore.Color = Blend(MarkTop.Color, Colors.White, light ? .62 : .72);
+        MarkTrail.Color = light ? Blend(MarkTop.Color, accent, .59) : Blend(accent, Colors.White, .42);
         Materials.Apply(light, glass);
         // Unlike brushes, a BoxShadows value cannot be recoloured in place.
         if (elevationChanged)

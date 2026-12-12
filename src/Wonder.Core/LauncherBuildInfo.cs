@@ -12,4 +12,10 @@ public static class LauncherBuildInfo
     public static string Version { get; } = typeof(LauncherBuildInfo).Assembly
         .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0]
         ?? throw new InvalidOperationException(Tr("缺少 Wonder 构建版本元数据。"));
+
+    // Keep the full three-part version for update comparisons, filenames and release identifiers.
+    public static string DisplayVersion { get; } = System.Version.TryParse(Version, out var number) ? ForDisplay(number) : Version;
+
+    public static string ForDisplay(System.Version number) =>
+        number is { Build: 0, Revision: -1 } ? number.ToString(2) : number.ToString();
 }

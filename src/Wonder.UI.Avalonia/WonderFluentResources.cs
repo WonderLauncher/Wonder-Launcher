@@ -25,8 +25,8 @@ internal static class WonderFluentResources
         resources["ButtonBorderBrushDisabled"] = theme.Line;
 
         resources["AccentButtonBackground"] = theme.Accent;
-        resources["AccentButtonBackgroundPointerOver"] = theme.Emphasis;
-        resources["AccentButtonBackgroundPressed"] = theme.Accent;
+        resources["AccentButtonBackgroundPointerOver"] = theme.AccentHover;
+        resources["AccentButtonBackgroundPressed"] = theme.AccentPressed;
         resources["AccentButtonBackgroundDisabled"] = theme.Sunken;
         resources["AccentButtonForeground"] = theme.OnAccent;
         resources["AccentButtonForegroundPointerOver"] = theme.OnAccent;
@@ -39,7 +39,12 @@ internal static class WonderFluentResources
 
         foreach (var suffix in new[] { "Checked", "CheckedPointerOver", "CheckedPressed" })
         {
-            resources["ToggleButtonBackground" + suffix] = theme.Accent;
+            resources["ToggleButtonBackground" + suffix] = suffix switch
+            {
+                "CheckedPointerOver" => theme.AccentHover,
+                "CheckedPressed" => theme.AccentPressed,
+                _ => theme.Accent
+            };
             resources["ToggleButtonForeground" + suffix] = theme.OnAccent;
         }
         resources["ToggleButtonBackgroundCheckedDisabled"] = theme.Sunken;
@@ -55,7 +60,7 @@ internal static class WonderFluentResources
         resources["TextControlForegroundDisabled"] = theme.Muted;
         resources["TextControlBorderBrush"] = theme.LineStrong;
         resources["TextControlBorderBrushPointerOver"] = theme.LineStrong;
-        resources["TextControlBorderBrushFocused"] = theme.Accent;
+        resources["TextControlBorderBrushFocused"] = theme.Focus;
         resources["TextControlBorderBrushDisabled"] = theme.Line;
         resources["TextControlPlaceholderForeground"] = theme.Muted;
         resources["TextControlPlaceholderForegroundFocused"] = theme.Muted;
@@ -72,14 +77,14 @@ internal static class WonderFluentResources
         resources["ComboBoxBorderBrushPointerOver"] = theme.LineStrong;
         resources["ComboBoxBorderBrushPressed"] = theme.AccentLine;
         resources["ComboBoxBorderBrushDisabled"] = theme.Line;
-        resources["ComboBoxBackgroundBorderBrushFocused"] = theme.Accent;
+        resources["ComboBoxBackgroundBorderBrushFocused"] = theme.Focus;
         resources["ComboBoxPlaceHolderForeground"] = theme.Muted;
         resources["ComboBoxDropDownBackground"] = theme.Surface;
         resources["ComboBoxDropDownBorderBrush"] = theme.LineStrong;
         resources["ComboBoxDropDownGlyphForeground"] = theme.Muted;
         resources["ComboBoxDropDownGlyphForegroundDisabled"] = theme.Line;
-        resources["ComboBoxDropDownGlyphForegroundFocused"] = theme.Accent;
-        resources["ComboBoxDropDownGlyphForegroundFocusedPressed"] = theme.Accent;
+        resources["ComboBoxDropDownGlyphForegroundFocused"] = theme.AccentInk;
+        resources["ComboBoxDropDownGlyphForegroundFocusedPressed"] = theme.AccentInk;
         resources["ComboBoxItemForeground"] = theme.Text;
         resources["ComboBoxItemForegroundPointerOver"] = theme.Text;
         resources["ComboBoxItemForegroundPressed"] = theme.Text;
@@ -109,23 +114,23 @@ internal static class WonderFluentResources
         resources["CheckBoxCheckBackgroundFillUncheckedPressed"] = theme.Surface;
         resources["CheckBoxCheckBackgroundFillUncheckedDisabled"] = theme.Sunken;
         resources["CheckBoxCheckBackgroundFillChecked"] = theme.Accent;
-        resources["CheckBoxCheckBackgroundFillCheckedPointerOver"] = theme.Emphasis;
-        resources["CheckBoxCheckBackgroundFillCheckedPressed"] = theme.Accent;
+        resources["CheckBoxCheckBackgroundFillCheckedPointerOver"] = theme.AccentHover;
+        resources["CheckBoxCheckBackgroundFillCheckedPressed"] = theme.AccentPressed;
         resources["CheckBoxCheckBackgroundFillCheckedDisabled"] = theme.Sunken;
         resources["CheckBoxCheckBackgroundFillIndeterminate"] = theme.Accent;
-        resources["CheckBoxCheckBackgroundFillIndeterminatePointerOver"] = theme.Emphasis;
-        resources["CheckBoxCheckBackgroundFillIndeterminatePressed"] = theme.Accent;
+        resources["CheckBoxCheckBackgroundFillIndeterminatePointerOver"] = theme.AccentHover;
+        resources["CheckBoxCheckBackgroundFillIndeterminatePressed"] = theme.AccentPressed;
         resources["CheckBoxCheckBackgroundFillIndeterminateDisabled"] = theme.Sunken;
         resources["CheckBoxCheckBackgroundStrokeUnchecked"] = theme.LineStrong;
         resources["CheckBoxCheckBackgroundStrokeUncheckedPointerOver"] = theme.LineStrong;
         resources["CheckBoxCheckBackgroundStrokeUncheckedPressed"] = theme.AccentLine;
         resources["CheckBoxCheckBackgroundStrokeUncheckedDisabled"] = theme.Line;
-        resources["CheckBoxCheckBackgroundStrokeCheckedPointerOver"] = theme.Emphasis;
-        resources["CheckBoxCheckBackgroundStrokeCheckedPressed"] = theme.Accent;
+        resources["CheckBoxCheckBackgroundStrokeCheckedPointerOver"] = theme.AccentHover;
+        resources["CheckBoxCheckBackgroundStrokeCheckedPressed"] = theme.Focus;
         resources["CheckBoxCheckBackgroundStrokeCheckedDisabled"] = theme.Line;
-        resources["CheckBoxCheckBackgroundStrokeIndeterminate"] = theme.Accent;
-        resources["CheckBoxCheckBackgroundStrokeIndeterminatePointerOver"] = theme.Emphasis;
-        resources["CheckBoxCheckBackgroundStrokeIndeterminatePressed"] = theme.Accent;
+        resources["CheckBoxCheckBackgroundStrokeIndeterminate"] = theme.Focus;
+        resources["CheckBoxCheckBackgroundStrokeIndeterminatePointerOver"] = theme.AccentHover;
+        resources["CheckBoxCheckBackgroundStrokeIndeterminatePressed"] = theme.Focus;
         resources["CheckBoxCheckBackgroundStrokeIndeterminateDisabled"] = theme.Line;
         resources["CheckBoxCheckGlyphForegroundUnchecked"] = theme.Sunken;
         resources["CheckBoxCheckGlyphForegroundUncheckedPointerOver"] = theme.Sunken;
@@ -139,8 +144,8 @@ internal static class WonderFluentResources
         resources["CheckBoxCheckGlyphForegroundIndeterminatePointerOver"] = theme.OnAccent;
         resources["CheckBoxCheckGlyphForegroundIndeterminatePressed"] = theme.OnAccent;
         resources["CheckBoxCheckGlyphForegroundIndeterminateDisabled"] = theme.Muted;
-        resources["CheckBoxForegroundChecked"] = theme.Accent;
-        resources["CheckBoxBorderBrushChecked"] = theme.Accent;
+        resources["CheckBoxForegroundChecked"] = theme.AccentInk;
+        resources["CheckBoxBorderBrushChecked"] = theme.Focus;
         resources["CheckBoxBackgroundChecked"] = theme.AccentSoft;
 
         resources["RadioButtonOuterEllipseFill"] = theme.Sunken;
@@ -152,25 +157,25 @@ internal static class WonderFluentResources
         resources["RadioButtonOuterEllipseStrokePressed"] = theme.AccentLine;
         resources["RadioButtonOuterEllipseStrokeDisabled"] = theme.Line;
         resources["RadioButtonOuterEllipseCheckedFill"] = theme.Accent;
-        resources["RadioButtonOuterEllipseCheckedFillPointerOver"] = theme.Emphasis;
-        resources["RadioButtonOuterEllipseCheckedFillPressed"] = theme.Accent;
+        resources["RadioButtonOuterEllipseCheckedFillPointerOver"] = theme.AccentHover;
+        resources["RadioButtonOuterEllipseCheckedFillPressed"] = theme.AccentPressed;
         resources["RadioButtonOuterEllipseCheckedFillDisabled"] = theme.Sunken;
-        resources["RadioButtonOuterEllipseCheckedStroke"] = theme.Accent;
-        resources["RadioButtonOuterEllipseCheckedStrokePointerOver"] = theme.Emphasis;
-        resources["RadioButtonOuterEllipseCheckedStrokePressed"] = theme.Accent;
+        resources["RadioButtonOuterEllipseCheckedStroke"] = theme.Focus;
+        resources["RadioButtonOuterEllipseCheckedStrokePointerOver"] = theme.AccentHover;
+        resources["RadioButtonOuterEllipseCheckedStrokePressed"] = theme.Focus;
         resources["RadioButtonOuterEllipseCheckedStrokeDisabled"] = theme.Line;
         resources["RadioButtonCheckGlyphFill"] = theme.OnAccent;
         resources["RadioButtonCheckGlyphFillPointerOver"] = theme.OnAccent;
         resources["RadioButtonCheckGlyphFillPressed"] = theme.OnAccent;
         resources["RadioButtonCheckGlyphFillDisabled"] = theme.Muted;
 
-        resources["SliderThumbBackground"] = theme.Accent;
-        resources["SliderThumbBackgroundPointerOver"] = theme.Emphasis;
-        resources["SliderThumbBackgroundPressed"] = theme.Accent;
+        resources["SliderThumbBackground"] = theme.Focus;
+        resources["SliderThumbBackgroundPointerOver"] = theme.AccentInk;
+        resources["SliderThumbBackgroundPressed"] = theme.AccentInk;
         resources["SliderThumbBackgroundDisabled"] = theme.Muted;
-        resources["SliderTrackValueFill"] = theme.Accent;
-        resources["SliderTrackValueFillPointerOver"] = theme.Emphasis;
-        resources["SliderTrackValueFillPressed"] = theme.Accent;
+        resources["SliderTrackValueFill"] = theme.Focus;
+        resources["SliderTrackValueFillPointerOver"] = theme.AccentInk;
+        resources["SliderTrackValueFillPressed"] = theme.AccentInk;
         resources["SliderTrackValueFillDisabled"] = theme.Line;
         resources["SliderTrackFill"] = theme.Sunken;
         resources["SliderTrackFillPointerOver"] = theme.Sunken;
@@ -178,8 +183,8 @@ internal static class WonderFluentResources
         resources["SliderTrackFillDisabled"] = theme.Sunken;
 
         resources["ToggleSwitchFillOn"] = theme.Accent;
-        resources["ToggleSwitchFillOnPointerOver"] = theme.Emphasis;
-        resources["ToggleSwitchFillOnPressed"] = theme.Accent;
+        resources["ToggleSwitchFillOnPointerOver"] = theme.AccentHover;
+        resources["ToggleSwitchFillOnPressed"] = theme.AccentPressed;
         resources["ToggleSwitchFillOnDisabled"] = theme.Sunken;
         resources["ToggleSwitchFillOff"] = theme.LineStrong;
         resources["ToggleSwitchFillOffPointerOver"] = theme.LineStrong;
@@ -192,7 +197,7 @@ internal static class WonderFluentResources
         resources["ToggleSwitchKnobFillOffPointerOver"] = theme.Surface;
         resources["ToggleSwitchKnobFillOffPressed"] = theme.Surface;
         resources["ToggleSwitchKnobFillOffDisabled"] = theme.Muted;
-        resources["ToggleSwitchStrokeOn"] = theme.Accent;
+        resources["ToggleSwitchStrokeOn"] = theme.Focus;
         resources["ToggleSwitchStrokeOff"] = theme.LineStrong;
         resources["ToggleSwitchStrokeOnDisabled"] = theme.Line;
         resources["ToggleSwitchStrokeOffDisabled"] = theme.Line;
@@ -215,7 +220,7 @@ internal static class WonderFluentResources
         resources["ToolTipBorderBrush"] = theme.LineStrong;
 
         resources["SystemControlHighlightAccentBrush"] = theme.Accent;
-        resources["SystemControlFocusVisualPrimaryBrush"] = theme.Accent;
+        resources["SystemControlFocusVisualPrimaryBrush"] = theme.Focus;
         resources["SystemControlFocusVisualSecondaryBrush"] = theme.LineStrong;
 
         resources["ControlCornerRadius"] = new CornerRadius(8);

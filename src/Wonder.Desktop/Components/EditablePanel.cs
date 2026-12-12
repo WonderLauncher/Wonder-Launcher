@@ -32,7 +32,7 @@ internal abstract class EditablePanel : Panel
     {
         _handle = new Border
         {
-            Width = 24, Height = 24, CornerRadius = new CornerRadius(6), BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(6), BorderThickness = new Thickness(1),
             BorderBrush = Palette.LineStrong,
             IsVisible = !context.IsPreview, Cursor = context.IsPreview ? null : new Cursor(StandardCursorType.SizeAll),
             Child = new TextBlock { Text = "⠿", Foreground = Palette.Text, FontSize = 15,
@@ -60,6 +60,7 @@ internal abstract class EditablePanel : Panel
         DetachedFromVisualTree += (_, _) => SetEditing(false);
     }
 
+    internal event Action<EditablePanel>? EditingEnded;
     internal bool IsEditing { get; private set; }
     internal Control DragHandle => _handle;
 
@@ -81,7 +82,9 @@ internal abstract class EditablePanel : Panel
     internal void SetEditing(bool editing, int holdMilliseconds = LauncherSettings.DefaultHoldDelayMilliseconds)
     {
         CancelMove();
+        var wasEditing = IsEditing;
         IsEditing = editing && _save is not null;
+        if (wasEditing && !IsEditing) EditingEnded?.Invoke(this);
         _hold.Interval = TimeSpan.FromMilliseconds(holdMilliseconds);
         _outline.IsVisible = IsEditing;
         ToolTip.SetTip(_handle, IsEditing ? Tr("长按移动拖动点") : Tr("长按此处移动整个面板"));
@@ -117,10 +120,15 @@ internal abstract class EditablePanel : Panel
         return bounds;
     }
 
-    protected void ArrangeEditor(Size slot)
+    internal static Rect HandleBounds(Size slot)
     {
         var side = Math.Min(24, Math.Max(0, Math.Min(slot.Width, slot.Height) - 8));
-        ArrangePart(_handle, new Rect(Math.Max(0, slot.Width - side - 4), 4, side, side), slot);
+        return new Rect(Math.Max(0, slot.Width - side - 4), 4, side, side);
+    }
+
+    protected void ArrangeEditor(Size slot)
+    {
+        ArrangePart(_handle, HandleBounds(slot), slot);
         _outline.Arrange(new Rect(slot));
         if (IsEditing) _outline.InvalidateVisual();
     }
@@ -195,7 +203,7 @@ internal abstract class EditablePanel : Panel
         public override void Render(DrawingContext context)
         {
             var theme = WonderThemeResources.Find(panel) ?? Palette.Root;
-            var outline = new Pen(theme.Accent, 1, DashStyle.Dash);
+            var outline = new Pen(theme.Focus, 1, DashStyle.Dash);
             foreach (var part in panel._parts.Keys)
             {
                 var bounds = part.Bounds;

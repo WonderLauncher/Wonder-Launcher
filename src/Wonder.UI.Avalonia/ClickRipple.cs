@@ -12,7 +12,7 @@ namespace Wonder.UI.Avalonia;
 public sealed class ClickRipple : Control
 {
     private const uint GetClientAreaAnimation = 0x1042;
-    private static readonly MotionPreset RippleMotion = new(TimeSpan.FromMilliseconds(350));
+    private static readonly MotionPreset RippleMotion = new(TimeSpan.FromMilliseconds(220));
     private static readonly StyledProperty<IBrush?> AccentProperty =
         AvaloniaProperty.Register<ClickRipple, IBrush?>("RippleAccent");
     private readonly Geometry _clip;

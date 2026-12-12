@@ -27,7 +27,9 @@ public sealed partial class WorkspaceView
             ContextMenu?.Close();
             CancelGesture();
             EndPanelEditing();
-            var package = DefaultHomePreset.Package;
+            var source = Document;
+            var package = await Task.Run(() => DefaultHomePreset.Package);
+            if (!CanConfirm(source, owner)) return;
             await ConfirmPresetAsync(package.Layout, owner, Tr("恢复默认主页"), package);
         }
         finally { _choosingPreset = false; }
@@ -199,7 +201,7 @@ public sealed partial class WorkspaceView
         var dialog = PresetDialog(owner, titleText ?? Tr("导入布局预设"));
         var grid = new Grid { Margin = new Thickness(20), RowDefinitions = new RowDefinitions("Auto,*,Auto"), RowSpacing = 12 };
         var title = new StackPanel { Spacing = 6 };
-        var restoringDefault = package is not null && ReferenceEquals(package, DefaultHomePreset.Package);
+        var restoringDefault = DefaultHomePreset.IsBuiltIn(package);
         title.Children.Add(PageStyles.DialogTitle(restoringDefault ? Tr("默认主页") : package?.Name ?? preset!.Name));
         if (preset is not null)
             title.Children.Add(PageStyles.Hint(TrFormat($"应用后替换当前布局，共 {preset.Areas.Count} 个功能区、{preset.Areas.Sum(a => a.ApplicationReferences.Count)} 个快捷方式。")));
@@ -291,7 +293,8 @@ public sealed partial class WorkspaceView
                 var candidate = preset?.Prepare(source, selected, useLocalAssociations: false);
                 if (restoringDefault && candidate is not null) DefaultHomePreset.LocalizeWorkspace(candidate);
                 if (includeImages && candidate is not null && package is not null)
-                    installed = await package.InstallBackgroundsAsync(candidate, Components.DataDirectory);
+                    installed = await package.InstallBackgroundsAsync(candidate, Components.DataDirectory,
+                        restoringDefault ? DesktopLayoutPackage.Shortcuts(source) : []);
                 if (!dialog.IsVisible || !CanConfirm(source, owner))
                 {
                     applying = false;

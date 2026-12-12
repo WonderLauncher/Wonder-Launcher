@@ -42,6 +42,12 @@ internal sealed class LaunchStatusWindow : ToolWindow, IDisposable
         _cancel.Click += (_, _) => _service.CancelPreparation(); footer.Children.Add(_cancel);
         Grid.SetRow(footer, 2); layout.Children.Add(footer); Content = layout;
         service.Changed += ServiceChanged;
+        service.LogChanged += ServiceChanged;
+        PropertyChanged += (_, args) =>
+        {
+            if ((args.Property == WindowStateProperty || args.Property == IsVisibleProperty) &&
+                IsVisible && WindowState != WindowState.Minimized) Refresh();
+        };
         Closed += (_, _) => Dispose();
         Refresh();
     }
@@ -58,10 +64,10 @@ internal sealed class LaunchStatusWindow : ToolWindow, IDisposable
 
     private void Refresh()
     {
-        if (_disposed) return;
+        if (_disposed || WindowState == WindowState.Minimized) return;
         _status.Text = _service.Error is { } error ? _service.StatusMessage + "\n" + error : _service.StatusMessage;
         _status.IsError = _service.Error is not null;
-        var text = string.Join(Environment.NewLine, _service.LogLines);
+        var text = _service.LogText;
         if (_logs.Text != text) { _logs.Text = text; _logs.CaretIndex = text.Length; }
         _cancel.IsVisible = _service.LaunchPhase == LaunchPhase.Preparing;
         _cancel.IsEnabled = _cancel.IsVisible;
@@ -72,5 +78,6 @@ internal sealed class LaunchStatusWindow : ToolWindow, IDisposable
         if (_disposed) return;
         _disposed = true;
         _service.Changed -= ServiceChanged;
+        _service.LogChanged -= ServiceChanged;
     }
 }

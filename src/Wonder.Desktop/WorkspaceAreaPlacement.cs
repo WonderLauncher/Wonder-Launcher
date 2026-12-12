@@ -12,12 +12,12 @@ public sealed partial class WorkspaceView
 {
     private readonly TextBlock _areaPlacementLabel = new()
     {
-        FontSize = 16, Foreground = Palette.Accent,
+        FontSize = 16, Foreground = Palette.AccentInk,
         HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
     };
     private readonly Border _areaPlacementPreview = new()
     {
-        Name = "AreaPlacementPreview", Background = Palette.Active, BorderBrush = Palette.Accent,
+        Name = "AreaPlacementPreview", Background = Palette.Active, BorderBrush = Palette.Focus,
         BorderThickness = new Thickness(2), CornerRadius = new CornerRadius(12),
         IsHitTestVisible = false, IsVisible = false, ZIndex = 350
     };

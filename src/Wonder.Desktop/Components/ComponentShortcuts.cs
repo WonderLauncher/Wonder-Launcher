@@ -74,7 +74,7 @@ internal static class ComponentShortcuts
         void Describe(string help) { AutomationProperties.SetName(button, label); AutomationProperties.SetHelpText(button, help); ToolTip.SetTip(button, help); }
         void Paint()
         {
-            glyphHost.Foreground = theme.Accent;
+            glyphHost.Foreground = theme.AccentInk;
             badge.Fill = state == ShortcutStatus.Error ? theme.Error : theme.Accent;
             badge.IsVisible = state != ShortcutStatus.None;
             face.Opacity = button.IsEnabled || context.IsPreview ? 1 : .55;
@@ -126,10 +126,10 @@ internal static class ComponentShortcuts
         if (meter.Tag is not double last || Math.Abs(last - value) > .001)
         {
             meter.Tag = value;
-            meter.ColumnDefinitions = new ColumnDefinitions(
-                FormattableString.Invariant($"{value}*,{100 - value}*"));
+            meter.ColumnDefinitions[0].Width = new GridLength(value, GridUnitType.Star);
+            meter.ColumnDefinitions[1].Width = new GridLength(100 - value, GridUnitType.Star);
         }
-        ((Border)meter.Children[0]).Background = theme.AccentLine;
+        ((Border)meter.Children[0]).Background = theme.Focus;
         ((Border)meter.Children[1]).Background = theme.Sunken;
     }
 
@@ -142,7 +142,7 @@ internal static class ComponentShortcuts
             ColumnDefinitions = new ColumnDefinitions("*,Auto") };
         var label = new TextBlock { Text = title, FontSize = 12, FontWeight = FontWeight.SemiBold,
             VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis,
-            Margin = new Thickness(leftInset, 0, 8, 0), Foreground = Palette.Accent };
+            Margin = new Thickness(leftInset, 0, 8, 0), Foreground = Palette.AccentInk };
         row.Children.Add(label);
         if (trailing is not null)
         {
@@ -156,12 +156,21 @@ internal static class ComponentShortcuts
             Background = Palette.Line, Opacity = .55, IsHitTestVisible = false };
         Grid.SetColumnSpan(hairline, 2);
         row.Children.Add(hairline);
+        void PaintDivider()
+        {
+            var theme = WonderThemeResources.Find(row) ?? Palette.Root;
+            hairline.Background = row.IsFocused ? theme.Focus : theme.Line;
+            hairline.Height = row.IsFocused ? 2 : 1;
+            hairline.Opacity = row.IsFocused ? 1 : .55;
+        }
+        row.GotFocus += (_, _) => PaintDivider();
+        row.LostFocus += (_, _) => PaintDivider();
         row.ResourcesChanged += (_, _) =>
         {
             var theme = WonderThemeResources.Find(row) ?? Palette.Root;
-            label.Foreground = theme.Accent;
+            label.Foreground = theme.AccentInk;
             if (trailing is TextBlock text) text.Foreground = theme.Muted;
-            hairline.Background = theme.Line;
+            PaintDivider();
         };
         return row;
     }

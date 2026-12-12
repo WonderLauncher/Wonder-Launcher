@@ -34,12 +34,13 @@ internal static class GameComponents
         }
         var cardSize = ShortcutMetrics.Card;
         var instanceBarSize = ShortcutMetrics.Bar;
+        var choices = new InstanceChoices(service);
         registry.Register(new(ComponentIds.Instances, Tr("实例管理"), Tr("切换当前游戏目录内的实例，管理目录与启动设置。"), cardSize.Width, cardSize.Height),
-            _ => new Runtime(service, openManager, accounts), context => PresentInstances(context, service), new("manage"));
+            _ => new Runtime(service, openManager, accounts), context => PresentInstances(context, service, choices), new("manage"));
         registry.Register(new(ComponentIds.Launch, Tr("启动游戏"), Tr("点击整个组件启动当前选中的实例；长按可移动，启动详情见启动日志组件。"), cardSize.Width, cardSize.Height),
             _ => new Runtime(service, openManager, accounts), context => PresentLaunch(context, accounts is not null), new("manage", Title: Tr("游戏实例")));
         registry.Register(new(ComponentIds.LaunchLog, Tr("启动日志"), Tr("查看实时启动状态和最近 200 行日志，取消启动准备或打开完整状态窗口。"), cardSize.Width, cardSize.Height),
-            _ => new Runtime(service, openManager, accounts, includeLogs: true), context => PresentLog(context, OpenStatus), new(OpenPage: OpenStatus));
+            _ => new Runtime(service, openManager, accounts, includeLogs: true), context => PresentLog(context, OpenStatus, service), new(OpenPage: OpenStatus));
         registry.RegisterVariant(ComponentIds.LaunchLog, ComponentVariant.Bar, new Size(300, ShortcutMetrics.Bar.Height), context =>
             ComponentContent.FeatureBar(context, Tr("查看启动状态"), ShortcutGlyph.Log, values => values.GetValueOrDefault("phase") switch
             {
@@ -84,7 +85,7 @@ internal static class GameComponents
         registry.RegisterVariant(ComponentIds.Instances, ComponentVariant.Bar, instanceBarSize, InstancesBar);
         registry.RegisterVariant(ComponentIds.Instances, ComponentVariant.Panel, ShortcutMetrics.Panel, context =>
         {
-            var panel = new InstanceCornerPanel(context, service, new Size(cardSize.Width, instanceBarSize.Height), browseResources);
+            var panel = new InstanceCornerPanel(context, service, choices, new Size(cardSize.Width, instanceBarSize.Height), browseResources);
             return ComponentContent.PanelFrame(panel, panel.Refresh, panel.Dispose, panel.Quick.Selector);
         });
     }
@@ -158,11 +159,11 @@ internal static class GameComponents
             var failed = phase == "Failed";
             ShortcutBackground.Set(glyphTile, active ? m.ActiveGlassRim : m.GlassFace);
             glyphTile.BorderBrush = active ? theme.AccentLine  : m.GlassRim;
-            glyphHost.Foreground  = theme.Accent;
+            glyphHost.Foreground = theme.AccentInk;
             name.Foreground    = theme.Text;
             subline.Foreground = theme.Muted;
-            ShortcutBackground.Set(capsule, theme.Surface);
-            capsule.BorderBrush = failed ? theme.Error : active ? theme.Accent : m.GlassRim;
+            capsule.Background = theme.Surface;
+            capsule.BorderBrush = failed ? theme.Error : active ? theme.Focus : m.GlassRim;
             capsuleWord.Foreground = theme.Text;
         }
         row.ResourcesChanged += (_, _) =>
@@ -261,12 +262,10 @@ internal static class GameComponents
             var failed = phase == "Failed";
             ShortcutBackground.Set(glyphTile, active ? m.ActiveGlassRim : m.GlassFace);
             glyphTile.BorderBrush = active ? theme.AccentLine  : m.GlassRim;
-            glyphHost.Foreground  = theme.Accent;
+            glyphHost.Foreground = theme.AccentInk;
             name.Foreground    = theme.Text;
             detail.Foreground  = theme.Muted;
-            ShortcutBackground.Set(phaseChip, failed ? theme.Error : active ? theme.Accent : m.GlassFace);
-            phaseChip.BorderBrush = failed || active ? null : m.GlassRim;
-            phaseWord.Foreground  = failed || active ? theme.OnAccent : theme.Accent;
+            PaintPhase(phaseChip, phaseWord, theme, active, failed);
         }
         body.ResourcesChanged += (_, _) => { theme = WonderThemeResources.Find(body) ?? Palette.Root; Paint(lastPhase); };
         void Refresh()
@@ -292,7 +291,7 @@ internal static class GameComponents
             new Thickness(14, 12));
     }
 
-    private static ComponentContent PresentLog(ComponentPresentationContext context, Action<Window?> openStatus)
+    private static ComponentContent PresentLog(ComponentPresentationContext context, Action<Window?> openStatus, InstanceService service)
     {
         const double normalHeaderHeight = 32;
         var layout = new Grid { RowDefinitions = new RowDefinitions("32,Auto,*,Auto") };
@@ -328,11 +327,7 @@ internal static class GameComponents
         var theme = Palette.Root;
         void PaintPill(string phase, bool failed)
         {
-            var m = theme.Materials;
-            var active = phase is "Preparing" or "Running";
-            ShortcutBackground.Set(phasePill, failed ? theme.Error : active ? m.ActiveGlassRim : m.GlassFace);
-            phasePill.BorderBrush = failed ? theme.Error : active ? theme.AccentLine : m.GlassRim;
-            phasePillWord.Foreground = failed ? theme.OnAccent : theme.Accent;
+            PaintPhase(phasePill, phasePillWord, theme, phase is "Preparing" or "Running", failed);
         }
         layout.ResourcesChanged += (_, _) => { theme = WonderThemeResources.Find(layout) ?? Palette.Root; var shown = context.Get("phase"); PaintPill(shown, shown == "Failed"); };
         void Refresh()
@@ -345,7 +340,7 @@ internal static class GameComponents
             phasePill.IsVisible = word.Length > 0;
             phasePillWord.Text = word;
             PaintPill(phase, phase == "Failed");
-            var text = context.Get("logs");
+            var text = context.IsPreview ? context.Get("logs") : service.LogText;
             if (logs.Text != text) { logs.Text = text; logs.CaretIndex = text.Length; }
             cancel.IsVisible = phase == "Preparing";
             cancel.IsEnabled = !context.IsPreview && cancel.IsVisible;
@@ -354,7 +349,7 @@ internal static class GameComponents
         return ComponentContent.Card(layout, Refresh, point => point.Y < normalHeaderHeight, focusTarget: expand);
     }
 
-    private static ComponentContent PresentInstances(ComponentPresentationContext context, InstanceService service)
+    private static ComponentContent PresentInstances(ComponentPresentationContext context, InstanceService service, InstanceChoices projection)
     {
         var layout = new Grid { RowDefinitions = new RowDefinitions("32,*,Auto") };
         var count = new TextBlock { FontSize = 10 };
@@ -382,21 +377,19 @@ internal static class GameComponents
         Grid.SetRow(primary, 2); layout.Children.Add(primary);
         void Refresh()
         {
-            var catalog = service.Catalog;
-            var directory = service.SelectedGameDirectory;
-            var available = catalog.Instances.Where(item => WonderPath.Comparer.Equals(item.GameDirectoryGroup, directory)).ToArray();
+            var (available, directory, selected) = projection.Read();
             count.Text = directory is null ? "" : TrFormat($"{available.Length} 个实例");
             ToolTip.SetTip(count, directory);
             choices.PlaceholderText = directory is null ? Tr("尚未选择游戏目录") : available.Length == 0 ? Tr("此目录没有实例") : Tr("选择此目录中的实例");
             refreshing = true;
             try
             {
-                if (!current.Select(ChoiceKey).SequenceEqual(available.Select(ChoiceKey)))
+                if (!ReferenceEquals(current, available) && !current.Select(ChoiceKey).SequenceEqual(available.Select(ChoiceKey)))
                 {
                     current = available;
                     choices.ItemsSource = current;
                 }
-                choices.SelectedIndex = Array.FindIndex(current, item => item.Id == catalog.SelectedInstanceId);
+                choices.SelectedIndex = Array.FindIndex(current, item => item.Id == selected);
                 ToolTip.SetTip(choices, choices.SelectedItem is GameInstance item ? item.Name + " · " + item.VersionLabel : choices.PlaceholderText);
                 choices.IsEnabled = !context.IsPreview && !service.IsBusy && !service.IsReadBlocked && current.Length > 0;
             }
@@ -408,6 +401,15 @@ internal static class GameComponents
     internal static (string Id, string Name, string Version, string Root, string? Icon) ChoiceKey(GameInstance item) =>
         (item.Id, item.Name, item.VersionLabel, item.RootDirectory, item.PresetIconPath);
 
+    // Status words are functional content. Their foreground and opaque backing must stay a readable pair
+    // even at zero shortcut background opacity or on a photograph.
+    private static void PaintPhase(Border chip, TextBlock word, WonderThemeResources theme, bool active, bool failed)
+    {
+        chip.Background = failed ? theme.Error : active ? theme.Accent : theme.Surface;
+        chip.BorderBrush = failed || active ? null : theme.Materials.GlassRim;
+        word.Foreground = failed ? theme.OnError : active ? theme.OnAccent : theme.AccentInk;
+    }
+
     internal static Control InstanceChoice(GameInstance? item)
     {
         if (item is null) return new TextBlock();
@@ -416,16 +418,21 @@ internal static class GameComponents
         icon.VerticalAlignment = VerticalAlignment.Center;
         var row = new Grid { ColumnDefinitions = new ColumnDefinitions("23,8,*") };
         row.Children.Add(icon);
+        var version = new HoverScrollTextBlock { Text = item.VersionLabel, FontSize = 11, LineHeight = 14 };
+        version.Bind(TextBlock.ForegroundProperty, version.GetResourceObservable(WonderThemeResources.MutedKey));
         var caption = new StackPanel
         {
             VerticalAlignment = VerticalAlignment.Center,
             Children =
             {
                 new HoverScrollTextBlock { Text = item.Name, FontSize = 12, LineHeight = 16 },
-                new HoverScrollTextBlock { Text = item.VersionLabel, FontSize = 11, LineHeight = 14, Foreground = Palette.Muted }
+                version
             }
         };
         Grid.SetColumn(caption, 2); row.Children.Add(caption);
+        var description = ShortcutText.Join(item.Name, item.VersionLabel);
+        ToolTip.SetTip(row, description);
+        AutomationProperties.SetName(row, description);
         return row;
     }
     private static TextBlock Label() => new() { FontSize = 11, Foreground = Palette.Muted, TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.CharacterEllipsis };
@@ -439,16 +446,21 @@ internal static class GameComponents
         {
             get
             {
-                var catalog = service.Catalog; var selected = catalog.Instances.FirstOrDefault(x => x.Id == catalog.SelectedInstanceId);
+                if (includeLogs)
+                    return new Dictionary<string, string>
+                    {
+                        ["phase"] = service.LaunchPhase.ToString(), ["status"] = service.StatusMessage,
+                        ["error"] = service.Error ?? "", ["logs"] = service.RecentLogText(LaunchLogPanel.TailLines)
+                    };
+                var selected = service.SelectedInstance;
                 return new Dictionary<string, string>
                 {
-                    ["name"] = selected?.Name ?? Tr("尚未选择实例"), ["version"] = selected?.VersionLabel ?? Tr("选择已有游戏目录"), ["count"] = catalog.Instances.Count.ToString(),
+                    ["name"] = selected?.Name ?? Tr("尚未选择实例"), ["version"] = selected?.VersionLabel ?? Tr("选择已有游戏目录"), ["count"] = (service.AvailableInstanceCount ?? 0).ToString(),
                     ["icon-path"] = selected is null ? "" : InstanceIcons.FindPreset(selected) ?? "",
                     ["icon-key"] = selected is null ? "minecraft" : InstanceIcon.DefaultKey(selected),
-                    ["username"] = accounts is null ? catalog.OfflineUsername : accounts.SelectedAccount?.Username ?? Tr("请先添加账户"),
+                    ["username"] = accounts is null ? service.OfflineUsername : accounts.SelectedAccount?.Username ?? Tr("请先添加账户"),
                     ["account-kind"] = accounts is null ? Tr("离线模式") : accounts.SelectedAccount is { } account ? AccountService.KindLabel(account.Kind) : Tr("未选择账户"),
                     ["status"] = service.StatusMessage, ["error"] = service.Error ?? "",
-                    ["logs"] = includeLogs ? string.Join(Environment.NewLine, service.LogLines) : "",
                     ["phase"] = service.LaunchPhase.ToString(), ["can-launch"] = (!service.IsBusy && selected is not null && (accounts is null || !accounts.IsBusy && !accounts.IsReadBlocked && accounts.SelectedAccount is not null)).ToString().ToLowerInvariant()
                 };
             }
@@ -462,8 +474,24 @@ internal static class GameComponents
                 if (_subscribed) Changed?.Invoke(this, EventArgs.Empty);
             });
         }
-        public void Resume() { if (!_subscribed) { service.Changed += OnChanged; if (accounts is not null) accounts.Changed += OnChanged; _subscribed = true; OnChanged(this, EventArgs.Empty); } }
-        public void Suspend() { if (_subscribed) { service.Changed -= OnChanged; if (accounts is not null) accounts.Changed -= OnChanged; _subscribed = false; } }
+        public void Resume()
+        {
+            if (_subscribed) return;
+            _subscribed = true;
+            service.Changed += OnChanged;
+            if (includeLogs) service.LogChanged += OnChanged;
+            else if (accounts is not null) accounts.Changed += OnChanged;
+        }
+
+        public void Suspend()
+        {
+            if (!_subscribed) return;
+            _subscribed = false;
+            service.Changed -= OnChanged;
+            if (includeLogs) service.LogChanged -= OnChanged;
+            else if (accounts is not null) accounts.Changed -= OnChanged;
+        }
+
         public void Invoke(string actionId, string? value)
         {
             if (actionId == "manage") openManager();

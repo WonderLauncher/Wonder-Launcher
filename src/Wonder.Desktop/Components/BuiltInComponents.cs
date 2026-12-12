@@ -101,9 +101,9 @@ internal static class BuiltInComponents
         var stack = new StackPanel { Spacing = 5, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         var settingsGlyph = new ContentControl { Content = ComponentGlyphs.Create(ShortcutGlyph.Settings, 28),
             HorizontalAlignment = HorizontalAlignment.Center, HorizontalContentAlignment = HorizontalAlignment.Center,
-            VerticalContentAlignment = VerticalAlignment.Center, Foreground = Palette.Accent };
+            VerticalContentAlignment = VerticalAlignment.Center, Foreground = Palette.AccentInk };
         settingsGlyph.ResourcesChanged += (_, _) =>
-            settingsGlyph.Foreground = (WonderThemeResources.Find(settingsGlyph) ?? Palette.Root).Accent;
+            settingsGlyph.Foreground = (WonderThemeResources.Find(settingsGlyph) ?? Palette.Root).AccentInk;
         stack.Children.Add(settingsGlyph);
         stack.Children.Add(new TextBlock { Text = Tr("设置"), FontSize = 12, FontWeight = FontWeight.SemiBold, Foreground = Palette.Text, HorizontalAlignment = HorizontalAlignment.Center });
         stack.Children.Add(new TextBlock { Text = Tr("外观与交互"), FontSize = 10, Foreground = Palette.Muted, HorizontalAlignment = HorizontalAlignment.Center });
@@ -139,6 +139,12 @@ internal static class BuiltInComponents
         var inset = backdrop is { Button.IsVisible: true } ? PanelBackground.Inset + PanelBackground.Size + 8 : 16;
         var heading = ComponentShortcuts.PanelHeader(Tr("便笺"),
             panel ? null : new TextBlock { Text = Tr("长按标题移动"), FontSize = 10 }, inset);
+        // Shift+F10 on the title targets the shortcut. Keep the editor's text menu and IME handling intact.
+        if (!context.IsPreview)
+        {
+            heading.Focusable = true;
+            AutomationProperties.SetName(heading, Tr("便笺"));
+        }
         var input = new TextBox
         {
             Text = context.Get("text"), AcceptsReturn = true, TextWrapping = TextWrapping.Wrap,

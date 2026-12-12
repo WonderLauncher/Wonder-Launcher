@@ -10,7 +10,7 @@ namespace Wonder.Desktop;
 
 public sealed partial class WorkspaceView
 {
-    internal TimeSpan SidebarTransitionDuration { get; set; } = TimeSpan.FromMilliseconds(190);
+    internal TimeSpan? SidebarTransitionDuration { get; set; }
     private readonly MotionChannel _sidebarTransition = WonderMotion.CreateChannel();
     private LayoutSnapshot? _sidebarPresented;
     private Size _sidebarAnimationSize;
@@ -27,13 +27,14 @@ public sealed partial class WorkspaceView
         var target = MeasureWorkspaceTarget(Bounds.Size);
         var opacity = sourceOpacity ?? CaptureSidebarOpacity();
         FinishSidebarAnimation();
-        if (!WonderMotion.DecorationsEnabled || SidebarTransitionDuration <= TimeSpan.Zero || VisualRoot == null || Bounds.Width <= 0 || Bounds.Height <= 0 ||
+        var duration = SidebarTransitionDuration ?? TimeSpan.FromMilliseconds(_expandedSidebarId is null ? 145 : 180);
+        if (!WonderMotion.DecorationsEnabled || duration <= TimeSpan.Zero || VisualRoot == null || Bounds.Width <= 0 || Bounds.Height <= 0 ||
             from.Areas.Count != target.Areas.Count || target.Areas.Any(pair => !from.Areas.ContainsKey(pair.Key))) return;
         _sidebarPresented = from;
         _sidebarAnimationSize = Bounds.Size;
         _sidebarStartOpacity = opacity;
         _sidebarAnimationProgress = 0;
-        _sidebarTransition.Play(new MotionPreset(SidebarTransitionDuration, MotionEasing.CubicOut), progress =>
+        _sidebarTransition.Play(new MotionPreset(duration, MotionEasing.CubicOut), progress =>
         {
             _sidebarAnimationProgress = progress;
             if (progress < 1) _sidebarPresented = InterpolateLayout(from, target, progress);
@@ -78,6 +79,7 @@ public sealed partial class WorkspaceView
         return new LayoutSnapshot
         {
             Areas = to.Areas.ToDictionary(pair => pair.Key, pair => Blend(from.Areas[pair.Key], pair.Value)),
+            SplitAxes = to.SplitAxes,
             Splits = to.Splits.ToDictionary(pair => pair.Key, pair => from.Splits.TryGetValue(pair.Key, out var old) ? Blend(old, pair.Value) : pair.Value)
         };
     }

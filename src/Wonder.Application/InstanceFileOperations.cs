@@ -96,7 +96,7 @@ public sealed partial class InstanceService
         {
             await _files!.RecycleDirectoryAsync(plan.Path, plan.Identity); recycled = true;
             _store.Save(Copy(next), Copy(catalog));
-            lock (_gate) { _catalog = next; Error = null; StatusMessage = Tr("已移入系统回收站。"); }
+            lock (_gate) { _catalog = next; _catalogRevision++; Error = null; StatusMessage = Tr("已移入系统回收站。"); }
             return true;
         }
         catch (Exception ex)
@@ -136,7 +136,7 @@ public sealed partial class InstanceService
             _store.Save(Copy(next), Copy(catalog));
             lock (_gate)
             {
-                _catalog = next;
+                _catalog = next; _catalogRevision++;
                 if (_browseDirectory is not null) _browseDirectory = MapPath(_browseDirectory, source, target);
                 Error = null; StatusMessage = Tr("游戏目录已修改：") + target;
             }

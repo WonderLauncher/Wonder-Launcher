@@ -89,7 +89,14 @@ internal sealed class LaunchPanel : EditablePanel, IDisposable
         return ComponentContent.PanelFrame(panel, panel.Refresh, panel.Dispose, panel.LaunchButton);
     }
 
-    private double Scale => Math.Clamp(_context.Scale, .5, 3);
+    private double _homeHeader, _textScale;
+
+    internal void ReserveHeader(double height)
+    {
+        if (_homeHeader == height) return;
+        _homeHeader = height;
+        InvalidateMeasure();
+    }
     private void ScaleChanged() => InvalidateMeasure();
 
     internal void Refresh()
@@ -103,12 +110,15 @@ internal sealed class LaunchPanel : EditablePanel, IDisposable
         _name.Text = name.Length > 0 ? name : Tr("尚未选择实例");
         _detail.Text = ShortcutText.Join(_context.Get("version"), _context.Get("username"));
         _detail.IsVisible = _detail.Text.Length > 0;
+        ToolTip.SetTip(_name, _name.Text);
+        ToolTip.SetTip(_detail, _detail.Text);
         _phase.Text = _hasError ? error : _phaseKey == "Preparing" ? _context.Get("status", Tr("正在准备启动")) : _phaseKey switch
         {
             "Running" => Tr("游戏运行中"), "Exited" => Tr("游戏已退出"), "Failed" => Tr("启动失败"), _ => _canLaunch ? Tr("准备就绪") : ""
         };
         _phase.IsVisible = _phase.Text.Length > 0;
         ToolTip.SetTip(_phase, _phase.Text.Length > 0 ? _phase.Text : null);
+        AutomationProperties.SetHelpText(_launch, ShortcutText.Join(_name.Text, _detail.Text, _phase.Text));
         _launchLabel.Text = _phaseKey switch
         {
             "Preparing" => Tr("正在准备…"), "Running" => Tr("游戏运行中"), "Failed" when _canLaunch => Tr("重试"), _ => Tr("启动游戏")
@@ -116,14 +126,14 @@ internal sealed class LaunchPanel : EditablePanel, IDisposable
         _launch.IsEnabled = !_context.IsPreview && _canLaunch;
         // The launch key carries the panel's accent while it can act.
         _launch.SetSelected(_canLaunch && !_context.IsPreview);
-        ToolTip.SetTip(_launch, _canLaunch ? Tr("启动当前选中的实例") : name.Length == 0 ? Tr("请先在实例管理中选择实例") : _launchLabel.Text);
+        ToolTip.SetTip(_launch, _canLaunch ? Tr("启动当前选中的实例") :
+            ShortcutText.Join(_name.Text, _detail.Text, _phase.Text));
         _icon.SetIcon(_context.Get("icon-path"), _context.Get("icon-key", "minecraft"));
         _backdrop.Refresh();
         Paint();
         InvalidateMeasure();
     }
 
-    /// <summary>Points in the open space start a drag; the launch key, the background button and the well keep their input.</summary>
     private void Paint()
     {
         var theme = WonderThemeResources.Find(this) ?? Palette.Root;
@@ -135,7 +145,7 @@ internal sealed class LaunchPanel : EditablePanel, IDisposable
         _eyebrow.Foreground = theme.Muted;
         _name.Foreground = theme.Text;
         _detail.Foreground = theme.Muted;
-        _phase.Foreground = _hasError || failed ? theme.Error : active ? theme.Accent : theme.Muted;
+        _phase.Foreground = _hasError || failed ? theme.Error : active ? theme.AccentInk : theme.Muted;
     }
 
     private StackPlan PlanFor(Size size)
@@ -147,7 +157,7 @@ internal sealed class LaunchPanel : EditablePanel, IDisposable
 
     private void Apply()
     {
-        var s = Scale;
+        var s = _textScale;
         _well.IsVisible = _plan.ShowWell;
         _iconBox.Width = _iconBox.Height = 36 * s;
         _iconBox.Margin = new Thickness(0, 2 * s, 10 * s, 0);
@@ -162,11 +172,45 @@ internal sealed class LaunchPanel : EditablePanel, IDisposable
     protected override Size MeasureOverride(Size availableSize)
     {
         var size = PanelStackLayout.Finite(availableSize);
+        _textScale = Math.Clamp(_context.Scale, .5, 3);
         _wellFit = 0;
         _plan = PlanFor(size);
-        Apply();
-        _well.Measure(new Size(_plan.Well.Width, double.PositiveInfinity));
-        _wellFit = Math.Ceiling(_well.DesiredSize.Height);
+        var room = Math.Floor(_plan.Row.Top - Math.Clamp(size.Height * .03, 2, 10) - _homeHeader);
+        // Prefer the selected instance and the latest status to the repeated launch heading. Keep full
+        // strings in help text and tips, and measure again after wrapping changes the number of lines.
+        var compact = _homeHeader > 0 && _phase.IsVisible && room < 125 * _textScale;
+        _eyebrow.IsVisible = !compact;
+        _detail.MaxLines = compact ? 1 : 2;
+        _phase.MaxLines = 2;
+        MeasureWell();
+        if (_homeHeader > 0 && room > 0 && _wellFit > room)
+        {
+            var minimum = Math.Min(_textScale, .95);
+            _textScale = Math.Max(minimum, _textScale * (room - 4) / _wellFit);
+            MeasureWell();
+            if (_wellFit > room)
+            {
+                _eyebrow.IsVisible = false;
+                _detail.MaxLines = _phase.MaxLines = 1;
+                _textScale = Math.Max(minimum, _textScale * (room - 4) / _wellFit);
+                MeasureWell();
+            }
+        }
+
+        void MeasureWell()
+        {
+            Apply();
+            if (_wellFit > 0)
+            {
+                // Avalonia normally propagates the changed text metrics on the next layout pass.
+                // The fit calculation needs the new natural height in this same pass.
+                _text.InvalidateMeasure();
+                _body.InvalidateMeasure();
+                _well.InvalidateMeasure();
+            }
+            _well.Measure(new Size(_plan.Row.Width, double.PositiveInfinity));
+            _wellFit = Math.Ceiling(_well.DesiredSize.Height);
+        }
         _plan = PlanFor(size);
         Apply();
         _backdrop.Layer.Measure(size);

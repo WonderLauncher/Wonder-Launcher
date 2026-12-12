@@ -33,6 +33,7 @@ public sealed partial class WorkspaceView
         if (!enable) return;
         _areas[area.Id].SelectPanel(item);
         _editingPanel = panel;
+        panel.EditingEnded += PanelEditingEnded;
         panel.SetEditing(true, _settings.HoldDelayMilliseconds);
         InvalidateArrange();
         Focus();
@@ -40,8 +41,13 @@ public sealed partial class WorkspaceView
 
     private void EndPanelEditing()
     {
-        if (_editingPanel is null) return;
-        _editingPanel.SetEditing(false);
+        _editingPanel?.SetEditing(false);
+    }
+
+    private void PanelEditingEnded(EditablePanel panel)
+    {
+        panel.EditingEnded -= PanelEditingEnded;
+        if (!ReferenceEquals(_editingPanel, panel)) return;
         _editingPanel = null;
         InvalidateArrange();
     }

@@ -5,6 +5,7 @@ using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Styling;
+using Avalonia.Threading;
 using Avalonia.Themes.Fluent;
 using Wonder.Core;
 using Wonder.Workspace;
@@ -22,6 +23,7 @@ public sealed partial class MainWindow
     private string? _settingsError;
     private bool _settingsLoadFailed;
     private LauncherSettings? _appliedSettings;
+    private readonly DispatcherTimer _rangeSaveTimer = new() { Interval = TimeSpan.FromMilliseconds(220) };
 
     private bool ReadStartupSettings(LauncherStartupPreferences? startup)
     {
@@ -48,6 +50,7 @@ public sealed partial class MainWindow
         if (missing && startup is not null)
             _settings = _settings with { Theme = startup.ReadSystemTheme() ?? LauncherTheme.Dark };
 
+        _rangeSaveTimer.Tick += (_, _) => CommitRange();
         ActualThemeVariantChanged += (_, _) => ApplyPalette();
         ApplySettings();
         if (!_settingsLoadFailed && ((missing && (newDefaultHome || startup is not null)) || _settings.Language != _lastStoredSettings.Language))
@@ -71,6 +74,7 @@ public sealed partial class MainWindow
         catch (Exception ex) when (IsSettingsStorageError(ex))
         {
             Wonder.Core.LauncherDiagnostics.Warn("ReadSettings", ex);
+            _rangeSaveTimer.Stop();
             _settingsLoadFailed = true;
             _settingsError = TrFormat($"设置读取失败，原文件已保留。\n{ex.Message}\n可修复文件后重试，或确认恢复默认设置。");
             return null;
@@ -94,8 +98,28 @@ public sealed partial class MainWindow
         };
         _settingsWindow.FeedbackRequested += (_, _) => OpenTelemetryFeedback(_settingsWindow);
         _settingsWindow.UpdateStatus(_settingsError, _settingsLoadFailed);
-        _settingsWindow.Closed += (_, _) => _settingsWindow = null;
+        _settingsWindow.RangePreviewed += PreviewRange;
+        _settingsWindow.RangeCommitted += CommitRange;
+        _settingsWindow.Closed += (_, _) => { _settingsWindow = null; CommitRange(); };
         _settingsWindow.Show(this);
+    }
+
+    private void PreviewRange(LauncherSettings settings)
+    {
+        if (_settingsLoadFailed || _workspaceStorageClosed) return;
+        _settings = settings;
+        ApplySettings();
+        // The slider and its label already hold the new value. Do not rebind the
+        // entire dialog or synchronously replace the file at every intermediate tick.
+        _rangeSaveTimer.Stop();
+        if (_settings != _lastStoredSettings || _settingsError is not null) _rangeSaveTimer.Start();
+    }
+
+    private void CommitRange()
+    {
+        if (!_rangeSaveTimer.IsEnabled) return;
+        _rangeSaveTimer.Stop();
+        if (!_settingsLoadFailed && !_workspaceStorageClosed) SaveSettings();
     }
 
     private void ChangeSettings(LauncherSettings settings)
@@ -178,7 +202,8 @@ public sealed partial class MainWindow
 
     private void ApplyPalette()
     {
-        Palette.Apply(ActualThemeVariant == ThemeVariant.Light, _settings.Accent, _settings.InterfaceStyle);
+        Palette.Apply(ActualThemeVariant == ThemeVariant.Light, _settings.Accent, _settings.InterfaceStyle,
+            batchIcons: IsVisible && WonderMotion.DecorationsEnabled);
         if (Avalonia.Application.Current is not { } application) return;
         foreach (var theme in application.Styles.OfType<FluentTheme>())
             foreach (var variant in new[] { ThemeVariant.Light, ThemeVariant.Dark })
@@ -191,6 +216,7 @@ public sealed partial class MainWindow
 
     private bool SaveSettings(LauncherSettings? candidate = null)
     {
+        _rangeSaveTimer.Stop();
         try
         {
             var settings = candidate ?? _settings;

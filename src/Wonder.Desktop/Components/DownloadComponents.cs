@@ -12,6 +12,7 @@ using Avalonia.Threading;
 using Wonder.Application;
 using Wonder.Core;
 using Wonder.UI;
+using Wonder.UI.Avalonia;
 using Wonder.Workspace;
 using static Wonder.Core.LauncherText;
 
@@ -98,7 +99,7 @@ internal static class DownloadComponents
             var m = theme.Materials;
             tile.Background = active ? m.ActiveGlassRim : m.GlassFace;
             tile.BorderBrush = active ? theme.AccentLine : m.GlassRim;
-            glyph.Foreground = theme.Accent;
+            glyph.Foreground = theme.AccentInk;
             title.Foreground = theme.Text;
             status.Foreground = metrics.Foreground = source.Foreground = theme.Muted;
         }
@@ -154,33 +155,63 @@ internal static class DownloadComponents
         "Running" => Tr("下载中"), "Queued" => Tr("排队中"), "Paused" => Tr("已暂停"), "Completed" => Tr("已完成"), "Failed" => Tr("失败"), "Cancelled" => Tr("已取消"), _ => state
     };
 
-    private static TextBlock TaskLine(string text, bool error, int maxLines = 1)
-    {
-        var line = error ? PageStyles.Error(text) : Label(maxLines);
-        line.Text = text; line.LineHeight = 16; line.MaxLines = maxLines;
-        line.TextWrapping = TextWrapping.Wrap; line.TextTrimming = TextTrimming.CharacterEllipsis;
-        return line;
-    }
+    internal static TaskRowControl TaskRowView(TaskRow row) => new(row);
 
-    internal static StackPanel TaskRowView(TaskRow row)
+    internal sealed class TaskRowControl : StackPanel
     {
-        var failed = row.State == "Failed";
-        var head = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 8 };
-        var title = Label(maxLines: 2);
-        title.Text = row.Title;
-        title.Foreground = Palette.Text;
-        head.Children.Add(title);
-        var tail = TaskLine(StateWord(row.State) + ((row.Percent >= 0 && row.State is "Running" or "Paused") ? $" · {row.Percent}%" : ""), failed);
-        Grid.SetColumn(tail, 1); head.Children.Add(tail);
-        var panel = new StackPanel { Spacing = 2, Children = { head, TaskLine(row.Status, failed, maxLines: 2) } };
-        if (row.State is "Running" or "Queued")
+        private readonly StatusTextBlock _title = new() { Tone = TextTone.Primary, MaxLines = 2 };
+        private readonly StatusTextBlock _state = new() { MaxLines = 1 };
+        private readonly StatusTextBlock _status = new() { MaxLines = 2 };
+        private ProgressBar? _progress;
+        internal TaskRow Value { get; private set; } = null!;
+
+        internal TaskRowControl(TaskRow row)
         {
-            var bar = PageStyles.ProgressBar(Tr("任务下载进度·") + row.Title, row.State == "Running" && row.Percent < 0);
-            bar.Value = Math.Max(0, row.Percent);
-            panel.Children.Add(bar);
+            Spacing = 2;
+            var head = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 8 };
+            Grid.SetColumn(_state, 1);
+            head.Children.Add(_title);
+            head.Children.Add(_state);
+            Children.Add(head);
+            Children.Add(_status);
+            foreach (var text in new[] { _title, _state, _status })
+            {
+                text.LineHeight = 16;
+                text.TextTrimming = TextTrimming.CharacterEllipsis;
+            }
+            Update(row);
         }
-        ToolTip.SetTip(panel, ShortcutText.Join(row.Title, row.Status));
-        return panel;
+
+        internal void Update(TaskRow row)
+        {
+            if (Value == row) return;
+            if (Value is null || Value.Title != row.Title || Value.Status != row.Status)
+            {
+                _title.Text = row.Title;
+                _status.Text = row.Status;
+                ToolTip.SetTip(this, ShortcutText.Join(row.Title, row.Status));
+            }
+            _state.Text = StateWord(row.State) + (row.Percent >= 0 && row.State is "Running" or "Paused" ? $" · {row.Percent}%" : "");
+            _state.IsError = _status.IsError = row.State == "Failed";
+            if (row.State is "Running" or "Queued")
+            {
+                if (_progress is null)
+                {
+                    _progress = PageStyles.ProgressBar(Tr("任务下载进度·") + row.Title);
+                    Children.Add(_progress);
+                }
+                else if (Value?.Title != row.Title) AutomationProperties.SetName(_progress, Tr("任务下载进度·") + row.Title);
+                _progress.IsIndeterminate = row.State == "Running" && row.Percent < 0;
+                _progress.Value = Math.Max(0, row.Percent);
+            }
+            else if (_progress is not null)
+            {
+                _progress.IsIndeterminate = false;
+                Children.Remove(_progress);
+                _progress = null;
+            }
+            Value = row;
+        }
     }
 
     private sealed class Runtime(DownloadService service, Action openCenter) : IComponentRuntime

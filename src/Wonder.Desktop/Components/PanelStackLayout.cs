@@ -39,6 +39,8 @@ internal static class PanelStackLayout
         var left = alignRight ? area.Width - side - width : side;
         // The column only has to clear the background button when it reaches under it.
         var top = left < background.Right + ToolGap ? background.Bottom + ToolGap : EdgeMargin;
+        var handle = EditablePanel.HandleBounds(area);
+        if (left + width > handle.Left - ToolGap) top = Math.Max(top, handle.Bottom + ToolGap);
         var bottom = area.Height * (1 - BottomInsetRatio);
         var gap = Math.Clamp(area.Height * GapRatio, 2, 10);
         var rowHeight = Math.Min(entry.Height, bottom - top);
@@ -65,7 +67,9 @@ internal static class PanelStackLayout
         var side = Math.Min(24, height);
         var y = area.Height - inset - height;
         var background = new Rect(inset, y + (height - side) / 2, side, side);
-        var row = new Rect(background.Right + ToolGap, y, Math.Max(0, area.Width - 2 * inset - side - ToolGap), height);
+        var handle = EditablePanel.HandleBounds(area);
+        var right = y < handle.Bottom + ToolGap ? handle.Left - ToolGap : area.Width - inset;
+        var row = new Rect(background.Right + ToolGap, y, Math.Max(0, right - background.Right - ToolGap), height);
         return new StackPlan(background, default, default, row, true);
     }
 }

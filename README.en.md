@@ -6,19 +6,21 @@ Wonder is an independent desktop launcher for Minecraft Java Edition. Put your f
 
 Right-click a desktop component and choose **Shortcut style** to change that shortcut. Every built-in component supports icon and bar styles. Notes, Instance Management, Launch Game, Launch Log, and Downloads can also fill an area as panels. Collapsing an area into a sidebar gives each component a compact entry with its current status. Built-in cards use consistent dimensions, and the instance panel's quick picker and Manage instances button line up with cards at the same scale. The panel's action menu opens directory tools, launch settings, or resource management in their own windows. Select the account avatar to switch accounts. Panels can each use a local background image, and the Component Library shows how many shortcuts each app has on the desktop. Panels tile within an area and use multiple pages when space runs out. [Component styles and shared state (Chinese)](Guides/16-component-system.md)
 
-The latest build is **0.9.3 Preview · main**, with the launcher and its built-in components. It adds an English interface alongside Simplified Chinese, reads the system theme at first launch, and improves text layout on download and launch cards. [Downloads and release notes](https://github.com/WonderLauncher/Wonder-Launcher/releases/tag/v0.9.3-main) · [First launch guide (Chinese)](Wonder.md) · [Help topics (Chinese)](Guides/README.md)
+The **0.10 preview (main)** includes the launcher and its built-in components. The default home keeps the launch button clear in smaller windows. All four light accents update the title mark and window icon together. Hidden panels pause their updates. [Downloads and release notes](https://github.com/WonderLauncher/Wonder-Launcher/releases/tag/v0.10.0-main) · [First launch guide (Chinese)](Wonder.md) · [Help topics (Chinese)](Guides/README.md)
 
 ## Download Wonder
 
+The interface displays **0.10**. Release filenames and update checks use the full version number `0.10.0`.
+
 | Platform | Portable, with .NET included | Standard lightweight, with .NET on demand |
 | --- | --- | --- |
-| Windows x64 | Run `Wonder-0.9.3-win-x64.exe` | Run `Wonder-0.9.3-win-x64-lightweight.exe` |
-| Linux x64 | Make `Wonder-0.9.3-linux-x64` executable, then run it | Make `Wonder-0.9.3-linux-x64-lightweight` executable, then run it |
+| Windows x64 | Run `Wonder-0.10.0-win-x64.exe` | Run `Wonder-0.10.0-win-x64-lightweight.exe` |
+| Linux x64 | Make `Wonder-0.10.0-linux-x64` executable, then run it | Make `Wonder-0.10.0-linux-x64-lightweight` executable, then run it |
 | macOS Intel / Apple Silicon | Build the matching `.app` from source and sign it locally on a Mac | — |
 
 The portable edition includes .NET. The standard lightweight edition uses an installed .NET 10 x64 runtime when available. Otherwise, it downloads the runtime from Microsoft, checks its SHA-512 hash, and installs it for the current user. Linux requires a desktop session and an unlocked system keyring to save accounts. [Native builds](Guides/32-native-cross-platform.md) · [Linux help](Guides/31-linux-trial.md) · [Lightweight edition](Guides/37-lightweight-distribution.md) (Chinese)
 
-On first launch, the default home shows your launch panel and shortcuts for instances, accounts, downloads, and settings. Use **WONDER → Component Library** to open other tools. Install Minecraft in **Downloads** or add an existing game folder in **Instance Management**. Choose a profile in **Account Management**, then select **Launch game**. [First launch guide (Chinese)](Wonder.md)
+On first launch, the default home shows your launch panel and shortcuts for instances, accounts, downloads, and settings. With the original layout, resizing the window or scaling up components keeps the launch controls clear. In tight spaces the four shortcuts temporarily appear as a row of icons. Use **WONDER → Component Library** to open other tools. Install Minecraft in **Downloads** or add an existing game folder in **Instance Management**. Choose a profile in **Account Management**, then select **Launch game**. [First launch guide (Chinese)](Wonder.md)
 
 Wonder reads the system display language and appearance on first launch. It uses Simplified Chinese and a dark theme when the corresponding setting is unavailable. Change the interface language under **Settings → Launcher settings → Interface language**, then restart Wonder. Change the theme under **Personalization**. [Launcher settings (Chinese)](Guides/14-settings-component.md)
 
@@ -62,7 +64,7 @@ To build portable and lightweight editions from the same source snapshot, instal
 & ./packaging/Wonder.Publish.ps1 -Runtime @('win-x64','linux-x64') -IncludeLightweight
 ```
 
-The 0.9.3 release includes `Wonder-0.9.3-source.tar.gz` and `Wonder-0.9.3-SHA256SUMS`. With a source archive, you can rebuild the lightweight edition separately using `packaging/Wonder.PublishLightweight.ps1`. [Build and verification guide (Chinese)](Guides/37-lightweight-distribution.md)
+The 0.10 build produces `Wonder-0.10.0-source.tar.gz` and `Wonder-0.10.0-SHA256SUMS`. With a source archive, you can rebuild the lightweight edition separately using `packaging/Wonder.PublishLightweight.ps1`. [Build and verification guide (Chinese)](Guides/37-lightweight-distribution.md)
 
 ## License and contact
 

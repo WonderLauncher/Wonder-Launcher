@@ -96,7 +96,7 @@ internal sealed class StartupLogoPreviewWindow : ToolWindow
             var selected = index == (int)animation;
             _useButtons[index].Content = selected ? Tr("当前使用") : Tr("使用此动画");
             _useButtons[index].IsEnabled = !selected;
-            _cards[index].BorderBrush = selected ? Palette.Accent : Palette.Line;
+            _cards[index].BorderBrush = selected ? Palette.Focus : Palette.Line;
         }
         _selectionStatus.Text = Tr("当前选择：") + Label(animation);
     }

@@ -8,6 +8,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform.Storage;
+using Avalonia.Threading;
 using Wonder.UI.Avalonia;
 using static Wonder.Core.LauncherText;
 
@@ -26,7 +27,12 @@ internal sealed class PanelBackground : IDisposable
     private readonly ComponentPresentationContext _context;
     private readonly Image _image = new() { Stretch = Stretch.UniformToFill, IsHitTestVisible = false, IsVisible = false };
     private Bitmap? _bitmap;
-    private bool _disposed;
+    private TopLevel? _top;
+    private CancellationTokenSource? _loading, _saving;
+    private PixelSize _loadedSize, _requestedSize;
+    private DispatcherTimer? _release;
+    private int _selection;
+    private bool _stored, _disposed;
 
     internal PanelBackground(ComponentPresentationContext context, double cornerRadius = 12)
     {
@@ -38,7 +44,21 @@ internal sealed class PanelBackground : IDisposable
             HorizontalContentAlignment = HorizontalAlignment.Center, Content = PanelGlyphs.Picture(15) };
         AutomationProperties.SetName(Button, Tr("设置面板背景图"));
         Button.Click += (_, _) => Clicked();
-        Load();
+        _stored = ShortcutAppearance.HasBackground(context.DataDirectory, context.ShortcutId);
+        context.VisibilityChanged += UpdateImage;
+        Layer.AttachedToVisualTree += (_, _) =>
+        {
+            if (_disposed) return;
+            _top = TopLevel.GetTopLevel(Layer);
+            if (_top is not null) _top.ScalingChanged += OnScalingChanged;
+            UpdateImage();
+        };
+        Layer.DetachedFromVisualTree += (_, _) => Detach();
+        Layer.SizeChanged += (_, _) => UpdateImage();
+        Layer.PropertyChanged += (_, args) =>
+        {
+            if (args.Property == ShortcutBackground.OpacityProperty) UpdateImage();
+        };
         Refresh();
     }
 
@@ -54,22 +74,85 @@ internal sealed class PanelBackground : IDisposable
         var available = _context.ShortcutId is not null && _context.DataDirectory is not null;
         Button.IsVisible = _context.ShortcutId is not null;
         Button.IsEnabled = !_context.IsPreview && available;
-        ToolTip.SetTip(Button, _bitmap is null ? Tr("选择本地图片作为面板背景") : Tr("更换或清除面板背景图"));
+        ToolTip.SetTip(Button, !_stored ? Tr("选择本地图片作为面板背景") : Tr("更换或清除面板背景图"));
     }
 
-    private void Load()
+    private void OnScalingChanged(object? sender, EventArgs e) => UpdateImage();
+
+    private void Detach()
     {
-        var next = ShortcutAppearance.LoadBackground(_context.DataDirectory, _context.ShortcutId);
+        if (_top is not null) _top.ScalingChanged -= OnScalingChanged;
+        _top = null;
+        _loading?.Cancel();
+        _release?.Stop();
+        ShowImage(null, default);
+    }
+
+    private void UpdateImage()
+    {
+        if (_disposed || !_stored || _top is null) return;
+        if (!_context.IsVisible || Layer.GetValue(ShortcutBackground.OpacityProperty) <= 0)
+        {
+            _loading?.Cancel();
+            if (_bitmap is not null && _release?.IsEnabled != true)
+            {
+                // A brief switch or drag should not force a new decode.
+                _release ??= new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+                _release.Tick -= ReleaseHidden;
+                _release.Tick += ReleaseHidden;
+                _release.Start();
+            }
+            return;
+        }
+        _release?.Stop();
+        if (Layer.Bounds.Width <= 0 || Layer.Bounds.Height <= 0) return;
+        // Use physical pixels and coarse steps. Repeated resizing keeps the current image during the drag.
+        var scale = _top.RenderScaling;
+        int Bucket(double dip) => (int)Math.Clamp(Math.Ceiling(dip * scale / 96) * 96, 96, ShortcutAppearance.MaximumStoredEdge);
+        var target = new PixelSize(Bucket(Layer.Bounds.Width), Bucket(Layer.Bounds.Height));
+        if (_loading is { IsCancellationRequested: false } && target == _requestedSize) return;
+        var defer = _loading is not null || _bitmap is not null;
+        _loading?.Cancel();
+        if (target == _loadedSize) return;
+        _requestedSize = target;
+        UiOperation.Start(() => LoadAsync(target, defer), () => _disposed);
+    }
+
+    private void ReleaseHidden(object? sender, EventArgs e)
+    {
+        _release?.Stop();
+        if (!_context.IsVisible || Layer.GetValue(ShortcutBackground.OpacityProperty) <= 0) ShowImage(null, default);
+    }
+
+    private async Task LoadAsync(PixelSize target, bool defer)
+    {
+        using var request = new CancellationTokenSource();
+        _loading = request;
+        try
+        {
+            if (defer) await Task.Delay(125, request.Token);
+            var next = await Task.Run(() => ShortcutAppearance.LoadBackground(_context.DataDirectory, _context.ShortcutId, target), request.Token);
+            if (_disposed || request.IsCancellationRequested) next?.Dispose();
+            else ShowImage(next, target);
+        }
+        finally { if (_loading == request) _loading = null; }
+    }
+
+    private void ShowImage(Bitmap? next, PixelSize size)
+    {
+        _loadedSize = size;
+        if (next is null && _bitmap is null) return;
         _image.Source = next;
         _bitmap?.Dispose();
         _bitmap = next;
         _image.IsVisible = next is not null;
+        if (!_disposed) Changed?.Invoke();
     }
 
     private void Clicked()
     {
         if (_context.IsPreview || _disposed) return;
-        if (_bitmap is null) { UiOperation.Start(PickAsync, () => _disposed); return; }
+        if (!_stored) { UiOperation.Start(PickAsync, () => _disposed); return; }
         BuildMenu().ShowAt(Button);
     }
 
@@ -91,13 +174,15 @@ internal sealed class PanelBackground : IDisposable
     private async Task PickAsync()
     {
         if (TopLevel.GetTopLevel(Button)?.StorageProvider is not { CanOpen: true } storage) return;
+        var selection = BeginSelection();
         var files = await storage.OpenFilePickerAsync(new FilePickerOpenOptions
         {
             Title = Tr("选择面板背景图"), AllowMultiple = false,
             FileTypeFilter = [new FilePickerFileType(Tr("图片")) { Patterns = ["*.png", "*.jpg", "*.jpeg", "*.webp", "*.bmp", "*.gif"],
                 MimeTypes = ["image/png", "image/jpeg", "image/webp", "image/bmp", "image/gif"] }]
         });
-        if (_disposed || files.FirstOrDefault() is not { } file) return;
+        if (_disposed || selection != _selection || files.FirstOrDefault() is not { } file) return;
+        using var chosen = file;
         using var memory = new MemoryStream();
         await using (var stream = await file.OpenReadAsync())
         {
@@ -105,43 +190,66 @@ internal sealed class PanelBackground : IDisposable
             int read;
             while ((read = await stream.ReadAsync(buffer)) != 0)
             {
+                if (_disposed || selection != _selection) return;
                 if (memory.Length + read > ShortcutAppearance.MaximumSourceBytes) { ToolTip.SetTip(Button, Tr("图片过大，请选择 24 MiB 以内的图片")); return; }
                 memory.Write(buffer, 0, read);
             }
         }
-        if (_disposed) return;
-        Apply(memory.ToArray());
+        if (!_disposed && selection == _selection) await ApplyAsync(memory.ToArray(), selection);
     }
 
-    /// <summary>Stores and shows an image; false leaves the previous background in place.</summary>
-    internal bool Apply(byte[] image)
+    private int BeginSelection()
     {
-        if (_disposed || !ShortcutAppearance.SaveBackground(_context.DataDirectory, _context.ShortcutId, image))
+        _saving?.Cancel();
+        return ++_selection;
+    }
+
+    internal Task<bool> ApplyAsync(byte[] image) => ApplyAsync(image, BeginSelection());
+
+    private async Task<bool> ApplyAsync(byte[] image, int selection)
+    {
+        if (_disposed || _context.IsPreview) return false;
+        using var save = new CancellationTokenSource();
+        _saving = save;
+        try
         {
-            ToolTip.SetTip(Button, Tr("无法使用这张图片，请选择常见格式且边长不超过 8192 像素的图片"));
-            return false;
+            using var staged = await Task.Run(() => ShortcutAppearance.PrepareBackground(
+                _context.DataDirectory, _context.ShortcutId, image, save.Token));
+            if (_disposed || selection != _selection || save.IsCancellationRequested) return false;
+            if (staged?.Commit(overwrite: true) != true)
+            {
+                ToolTip.SetTip(Button, Tr("无法使用这张图片，请选择常见格式且边长不超过 8192 像素的图片"));
+                return false;
+            }
+            _stored = true;
+            _loading?.Cancel();
+            _loadedSize = default;
+            Refresh();
+            UpdateImage();
+            return true;
         }
-        Load();
-        Refresh();
-        Changed?.Invoke();
-        return true;
+        finally { if (_saving == save) _saving = null; }
     }
 
     internal void Clear()
     {
-        if (_disposed || !ShortcutAppearance.ClearBackground(_context.DataDirectory, _context.ShortcutId)) return;
-        Load();
+        if (_disposed || _context.IsPreview) return;
+        BeginSelection();
+        if (!ShortcutAppearance.ClearBackground(_context.DataDirectory, _context.ShortcutId)) return;
+        _stored = false;
+        _loading?.Cancel();
+        _release?.Stop();
+        ShowImage(null, default);
         Refresh();
-        Changed?.Invoke();
     }
 
     public void Dispose()
     {
         if (_disposed) return;
         _disposed = true;
-        _image.Source = null;
-        _bitmap?.Dispose();
-        _bitmap = null;
+        BeginSelection();
+        _context.VisibilityChanged -= UpdateImage;
+        Detach();
         Changed = null;
     }
 }

@@ -68,8 +68,15 @@ public sealed partial class WorkspaceView
         _expandedSidebarId = null;
         _sidebarCloseTimer.Stop();
         Rebuild();
+        SeedRestoredPositions(area);
         StartSidebarAnimation(from, opacity);
         NotifyChanged();
+    }
+
+    private void SeedRestoredPositions(Area area)
+    {
+        if (area.SidebarEdge == SidebarEdge.None && _settings.ComponentPositionMode == ComponentPositionMode.BorderProportional)
+            _areas[area.Id].SeedBorderPositions(ToRect(MeasureWorkspaceTarget(Bounds.Size).Areas[area.Id]).Size);
     }
 
     private void InitializeSidebars()
@@ -77,7 +84,7 @@ public sealed partial class WorkspaceView
         InitializeSidebarAnimation();
         AutomationProperties.SetName(_sidebarResize, Tr("调整侧边栏大小"));
         ToolTip.SetTip(_sidebarResize, Tr("拖大后恢复为普通功能区"));
-        _sidebarResize.PointerEntered += (_, _) => ((Border)_sidebarResize.Child!).Background = Palette.Accent;
+        _sidebarResize.PointerEntered += (_, _) => ((Border)_sidebarResize.Child!).Background = Palette.Focus;
         _sidebarResize.PointerExited += (_, _) => ((Border)_sidebarResize.Child!).Background = Palette.Line;
         _sidebarCloseTimer.Tick += (_, _) =>
         {
@@ -334,6 +341,7 @@ public sealed partial class WorkspaceView
         var changedArea = gesture.SidebarArea ?? gesture.CollapseArea!;
         EndGesture();
         Rebuild();
+        SeedRestoredPositions(changedArea);
         StartSidebarAnimation(from, sourceOpacity);
         NotifyChanged();
         return true;

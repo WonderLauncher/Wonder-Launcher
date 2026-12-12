@@ -20,14 +20,17 @@ public sealed partial class MainWindow
         Closed += (_, _) => updates.Close(install: !_forceClose, restart: _restartForUpdate);
     }
 
+    private bool CanRestartForUpdate() => _launcherUpdates?.Ready == true &&
+        _instances.LaunchPhase is not (LaunchPhase.Preparing or LaunchPhase.Running);
+
     private string? RestartToInstallLauncherUpdate()
     {
-        if (_launcherUpdates?.Ready != true || _waitingToClose || _workspaceStorageClosed)
+        if (_launcherUpdates?.Ready != true || _waitingToClose || _workspaceStorageClosed || _exitSavedRevision.HasValue)
             return Tr("当前无法重启，请稍后重试。");
-        if (_instances.LaunchPhase is LaunchPhase.Preparing or LaunchPhase.Running)
+        if (!CanRestartForUpdate())
             return Tr("请先结束当前的游戏启动或关闭游戏。");
         _restartForUpdate = true;
-        Close();
+        RequestClose();
         return null;
     }
 }

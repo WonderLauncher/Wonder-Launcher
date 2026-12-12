@@ -527,7 +527,7 @@ internal sealed partial class DownloadCenterWindow
     {
         var (symbol, channel) = ReleaseChannel(version.ReleaseType);
         var button = new Button { HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch, Padding = new Thickness(12, 8) };
-        var label = new TextBlock { Text = $"{symbol}  {channel}", Foreground = version.ReleaseType is "beta" or "alpha" ? Palette.Accent : Palette.Muted };
+        var label = new TextBlock { Text = $"{symbol}  {channel}", Foreground = version.ReleaseType is "beta" or "alpha" ? Palette.AccentInk : Palette.Muted };
         var name = PageStyles.SectionTitle(version.Name == version.VersionNumber ? version.Name : version.Name + " · " + version.VersionNumber);
         var date = version.PublishedAt?.ToLocalTime().ToString("yyyy-MM-dd") ?? "";
         var details = new Grid { ColumnDefinitions = new ColumnDefinitions("110,*,Auto"), Children = { label, name } };
@@ -537,7 +537,7 @@ internal sealed partial class DownloadCenterWindow
         button.Classes.Set("resource-release", true);
         var selected = _selectedResourceVersion?.Id == version.Id;
         button.Background = selected ? Palette.Active : Palette.Surface;
-        button.BorderBrush = selected ? Palette.Accent : Palette.Line;
+        button.BorderBrush = selected ? Palette.Focus : Palette.Line;
         button.BorderThickness = new Thickness(selected ? 2 : 1);
         AutomationProperties.SetName(button, Tr("资源发布包·") + version.Id);
         button.Click += (_, _) =>
@@ -547,7 +547,7 @@ internal sealed partial class DownloadCenterWindow
             {
                 var isSelected = AutomationProperties.GetName(release) == Tr("资源发布包·") + version.Id;
                 release.Background = isSelected ? Palette.Active : Palette.Surface;
-                release.BorderBrush = isSelected ? Palette.Accent : Palette.Line;
+                release.BorderBrush = isSelected ? Palette.Focus : Palette.Line;
                 release.BorderThickness = new Thickness(isSelected ? 2 : 1);
             }
             UpdateResourceInstall();

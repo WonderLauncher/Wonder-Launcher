@@ -29,6 +29,8 @@ internal static class PanelCornerLayout
         var background = new Rect(EdgeMargin, EdgeMargin, ToolSize, ToolSize);
         var actions = background.WithX(background.Right + ToolGap);
         var top = left < actions.Right + ToolGap ? actions.Bottom + ToolGap : EdgeMargin;
+        var handle = EditablePanel.HandleBounds(area);
+        if (right > handle.Left - ToolGap) top = Math.Max(top, handle.Bottom + ToolGap);
         var room = bottom - top;
         var gap = Math.Min(area.Height * GapRatio, Math.Max(2, room - 2 * entry.Height));
         var height = Math.Min(entry.Height, (room - gap) / 2);
@@ -44,16 +46,18 @@ internal static class PanelCornerLayout
     private static CornerPlan Compact(Size area)
     {
         var inset = Math.Min(EdgeMargin, Math.Min(area.Width, area.Height) * .05);
-        var rowWidth = area.Width - 2 * inset;
         var height = Math.Min(36, area.Height - 2 * inset);
-        var gap = Math.Min(ToolGap, rowWidth / 12);
-        // Three square buttons leave at least two fifths of the space after spacing to the selector.
-        var side = Math.Min(24, Math.Min(height, (rowWidth - 3 * gap) / 5));
         var y = area.Height - inset - height;
+        var handle = EditablePanel.HandleBounds(area);
+        var right = y < handle.Bottom + ToolGap ? handle.Left - ToolGap : area.Width - inset;
+        var rowWidth = Math.Max(0, right - inset);
+        var gap = Math.Min(ToolGap, rowWidth / 12);
+        // Three square buttons and a selector share the space left of the drag handle.
+        var side = Math.Min(24, Math.Min(height, (rowWidth - 3 * gap) / 5));
         var toolY = y + (height - side) / 2;
         var background = new Rect(inset, toolY, side, side);
         var actions = background.WithX(background.Right + gap);
-        var manage = background.WithX(area.Width - inset - side);
+        var manage = background.WithX(inset + rowWidth - side);
         var selector = new Rect(actions.Right + gap, y, rowWidth - 3 * (side + gap), height);
         return new CornerPlan(background, actions, default, selector, manage, true);
     }

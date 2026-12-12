@@ -32,6 +32,7 @@ public sealed class ShapeButton : Button, ICustomHitTest
         Height = size.Height;
         Padding = new Thickness(0);
         FocusAdorner = null;
+        RenderTransform = new MatrixTransform(Matrix.Identity);
         _geometry = geometry;
 
         Template = new FuncControlTemplate<ShapeButton>((_, _) =>
@@ -47,7 +48,9 @@ public sealed class ShapeButton : Button, ICustomHitTest
                 [!ContentPresenter.ContentProperty] = new TemplateBinding(ContentProperty)
             };
             UpdateHighlight();
-            return new Grid { IsHitTestVisible = false, Children = { _surface, reflection, _ripple, presenter } };
+            var face = new Border { IsHitTestVisible = false, Child = new Grid { Children = { _surface, reflection, _ripple, presenter } } };
+            SurfaceFeedback.Attach(face, clock, this, animateBrushes: false);
+            return face;
         });
         ResourcesChanged += (_, _) => UpdateHighlight();
     }
@@ -96,7 +99,7 @@ public sealed class ShapeButton : Button, ICustomHitTest
         if (_surface is null || WonderThemeResources.Find(this) is not { } theme) return;
         var emphasized = _selected || IsPressed || IsFocused;
         ShortcutBackground.Set(_surface, IsPressed || _selected ? theme.Pressed : IsPointerOver || IsFocused ? theme.Hover : theme.Materials.GlassFace);
-        _surface.Stroke = emphasized ? theme.Materials.ActiveGlassRim : IsPointerOver ? theme.Materials.HoverRim : theme.Materials.GlassRim;
+        _surface.Stroke = IsFocused ? theme.Focus : emphasized ? theme.Materials.ActiveGlassRim : IsPointerOver ? theme.Materials.HoverRim : theme.Materials.GlassRim;
         _surface.StrokeThickness = emphasized ? 2.6 : IsPointerOver ? 1.8 : 1.2;
     }
 }

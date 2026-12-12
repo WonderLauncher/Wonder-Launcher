@@ -22,7 +22,7 @@ internal sealed class ResourceIconView : Border
     private static readonly Dictionary<string, byte[]> Cache = new(StringComparer.Ordinal);
     private static int _cacheBytes;
     private readonly Image _image = new() { Stretch = Stretch.Uniform };
-    private readonly TextBlock _fallback = new() { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Foreground = Palette.Accent };
+    private readonly TextBlock _fallback = new() { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Foreground = Palette.AccentInk };
     private string? _url;
     private ResourceProvider _provider;
     private Bitmap? _bitmap;

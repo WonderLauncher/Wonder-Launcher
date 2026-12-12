@@ -50,6 +50,7 @@ internal sealed partial class SettingsWindow : ToolWindow
     private readonly List<NavigationCardButton> _categoryButtons = [];
     private readonly StackPanel _personalizationPage;
     private readonly StackPanel _launcherPage;
+    private readonly StackPanel _launcherPreferences = new() { Spacing = 18 };
     private readonly Control _gamePage;
     private readonly Border _footer;
     private readonly Control _gameFooter;
@@ -58,6 +59,8 @@ internal sealed partial class SettingsWindow : ToolWindow
     private readonly TextBlock _pageTitle, _pageDescription;
     private string? _storageError;
     internal event EventHandler? FeedbackRequested;
+    internal event Action<LauncherSettings>? RangePreviewed;
+    internal event Action? RangeCommitted;
 
     public SettingsWindow(LauncherSettings settings, string path, Action<LauncherSettings> change, Action reset, Action retry, InstanceService? instances = null,
         Func<string?, bool>? setCurseForgeKey = null, bool hasCurseForgeKey = false, bool showCurseForge = DownloadCenterWindow.ShowCurseForgeByDefault,
@@ -182,7 +185,7 @@ internal sealed partial class SettingsWindow : ToolWindow
         };
         workspace.Children.Add(ChoiceRow(Tr("组件布局方式"), _componentPositionMode));
         workspace.Children.Add(PageStyles.Hint(Tr("按中心点距离保留组件与中心点的间距。按边框比例时，缩放功能区会等比例改变组件到边框的距离。")));
-        _componentScale = Range(workspace, Tr("组件整体大小"), Tr("统一缩放桌面与侧边栏中的组件内容，100% 为原始大小"), 50, 200, 10, "%", value => _settings with { ComponentScalePercent = value });
+        _componentScale = Range(workspace, Tr("组件整体大小"), Tr("100% 为原始大小。默认主页空间不足时，快捷方式会临时显示为图标。"), 50, 200, 10, "%", value => _settings with { ComponentScalePercent = value });
         _componentOpacity = Range(workspace, Tr("组件整体背景不透明度"), Tr("与每处快捷方式的背景不透明度相乘，文字和边框保持清晰。"), 0, 100, 1, "%", value => _settings with { ComponentOpacityPercent = value });
         _padding = Range(workspace, Tr("工作区留白"), Tr("功能区与窗口边缘之间的距离"), 0, 40, 2, "DIP", value => _settings with { WorkspacePadding = value });
         _personalizationPage.Children.Add(PageStyles.Card(workspace));
@@ -206,7 +209,8 @@ internal sealed partial class SettingsWindow : ToolWindow
         };
         _language.HorizontalAlignment = HorizontalAlignment.Left;
         language.Children.Add(_language);
-        _launcherPage.Children.Add(PageStyles.Card(language));
+        _launcherPage.Children.Add(_launcherPreferences);
+        _launcherPreferences.Children.Add(PageStyles.Card(language));
 
         var downloads = Section(Tr("下载与网络"), Tr("新下载和列表刷新使用当前策略；进行中的任务保留开始时的设置。"));
         _downloadSource = Choice(Tr("下载源"), [Tr("自动（镜像优先）"), Tr("官方源"), Tr("BMCLAPI 镜像")]);
@@ -226,7 +230,7 @@ internal sealed partial class SettingsWindow : ToolWindow
         _downloadFiles = Range(downloads, Tr("并发文件数"), Tr("同时传输的游戏依赖与资源文件数量"), 1, 32, 1, Tr("个"), value => _settings with { ConcurrentDownloads = value });
         _downloadConnections = Range(downloads, Tr("单文件连接数"), Tr("大文件支持分段时使用多个连接；服务器不支持时自动降级"), 1, 16, 1, Tr("个"), value => _settings with { DownloadConnections = value });
         _downloadRetries = Range(downloads, Tr("失败重试次数"), Tr("连接或校验失败后自动重试的次数"), 0, 8, 1, Tr("次"), value => _settings with { DownloadRetries = value });
-        _launcherPage.Children.Add(PageStyles.Card(downloads));
+        _launcherPreferences.Children.Add(PageStyles.Card(downloads));
         if (launcherUpdates is not null) _launcherPage.Children.Add(CreateUpdateSection(launcherUpdates, restartToInstall));
         if (telemetry is not null) _launcherPage.Children.Add(CreateTelemetrySection(telemetry));
 
@@ -322,7 +326,8 @@ internal sealed partial class SettingsWindow : ToolWindow
         _storageError = error;
         _errorBanner.IsVisible = error != null && !_gamePage.IsVisible;
         _error.Text = error;
-        _editor.IsEnabled = !readBlocked;
+        // Consent and manual feedback have their own store and remain available for recovery.
+        _personalizationPage.IsEnabled = _launcherPreferences.IsEnabled = !readBlocked;
         _status.Text = error == null ? Tr("已应用 · 更改自动保存在此设备") : readBlocked ? Tr("读取失败 · 原文件已保留") : Tr("已应用到当前会话 · 尚未保存");
         _status.IsError = error is not null;
         _resetDescription.Text = readBlocked
@@ -423,13 +428,17 @@ internal sealed partial class SettingsWindow : ToolWindow
         _scroll.Offset = default;
     }
 
-    private void Change(LauncherSettings settings)
+    private void Change(LauncherSettings settings, bool range = false)
     {
         if (_updating || settings == _settings) return;
         settings.Validate();
         _settings = settings;
-        _startupLogoPreview?.SetSelected(settings.StartupLogoAnimation);
-        _change(settings);
+        if (range && RangePreviewed is { } preview) preview(settings);
+        else
+        {
+            _startupLogoPreview?.SetSelected(settings.StartupLogoAnimation);
+            _change(settings);
+        }
     }
 
     private Slider Range(StackPanel section, string title, string description, int minimum, int maximum, int step, string unit, Func<int, LauncherSettings> update)
@@ -438,7 +447,7 @@ internal sealed partial class SettingsWindow : ToolWindow
         var label = PageStyles.Label(title);
         label.VerticalAlignment = VerticalAlignment.Center;
         row.Children.Add(label);
-        var valueLabel = new TextBlock { Foreground = Palette.Accent, FontSize = 13, FontFamily = PageStyles.MonoFamily, VerticalAlignment = VerticalAlignment.Center };
+        var valueLabel = new TextBlock { Foreground = Palette.AccentInk, FontSize = 13, FontFamily = PageStyles.MonoFamily, VerticalAlignment = VerticalAlignment.Center };
         Grid.SetColumn(valueLabel, 1);
         row.Children.Add(valueLabel);
         section.Children.Add(row);
@@ -448,8 +457,11 @@ internal sealed partial class SettingsWindow : ToolWindow
         {
             var value = (int)Math.Round(slider.Value);
             valueLabel.Text = $"{value} {unit}";
-            Change(update(value));
+            Change(update(value), range: true);
         };
+        slider.AddHandler(PointerReleasedEvent, (_, _) => RangeCommitted?.Invoke(), handledEventsToo: true);
+        slider.AddHandler(KeyUpEvent, (_, _) => RangeCommitted?.Invoke(), handledEventsToo: true);
+        slider.LostFocus += (_, _) => RangeCommitted?.Invoke();
         valueLabel.Text = $"{minimum} {unit}";
         section.Children.Add(slider);
         var hint = PageStyles.Hint(description);

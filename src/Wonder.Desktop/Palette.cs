@@ -17,6 +17,8 @@ internal static class Palette
     public static SolidColorBrush Text => Root.Text;
     public static SolidColorBrush Muted => Root.Muted;
     public static SolidColorBrush Accent => Root.Accent;
+    public static SolidColorBrush AccentInk => Root.AccentInk;
+    public static SolidColorBrush Focus => Root.Focus;
     public static SolidColorBrush Active => Root.Active;
     public static SolidColorBrush Hover => Root.Hover;
     public static SolidColorBrush Pressed => Root.Pressed;
@@ -35,18 +37,25 @@ internal static class Palette
     public static SolidColorBrush MarkTrail => Root.MarkTrail;
     public static Color ShadowColor => Root.ShadowColor;
     public static BoxShadows Elevation => Root.Elevation;
-    public static Color AccentFor(AccentColor accent, bool light) => Color.Parse((accent, light) switch
+    public static Color AccentFor(AccentColor accent, bool light)
     {
-        (AccentColor.Blue, false) => "#A5CEFF", (AccentColor.Blue, true) => "#2667BC",
-        (AccentColor.Amber, false) => "#F5CF8C", (AccentColor.Amber, true) => "#8C590A",
-        (AccentColor.Rose, false) => "#F3B8CB", (AccentColor.Rose, true) => "#B03D6C",
-        (_, true) => "#1A7758", _ => "#8CE0BC"
-    });
+        var family = accent switch
+        {
+            AccentColor.Blue => WonderAccent.Blue,
+            AccentColor.Amber => WonderAccent.Amber,
+            AccentColor.Rose => WonderAccent.Rose,
+            _ => WonderAccent.Mint
+        };
+        return light ? family.Light : family.Dark;
+    }
 
-    public static void Apply(bool light, AccentColor accent, InterfaceStyle style = InterfaceStyle.FrostedGlass)
+    public static void Apply(bool light, AccentColor accent, InterfaceStyle style = InterfaceStyle.FrostedGlass,
+        bool batchIcons = false)
     {
+        var mark = Root.MarkTop.Color;
         Root.Apply(light, AccentFor(accent, true), AccentFor(accent, false), style == InterfaceStyle.FrostedGlass);
-        WonderMark.RefreshWindowIcons();
+        if (!batchIcons) WonderMark.RefreshWindowIcons();
+        else if (mark != Root.MarkTop.Color) WonderMark.QueueWindowIcons();
     }
 
     internal static Color Blend(Color background, Color foreground, double amount) => WonderThemeResources.Blend(background, foreground, amount);
