@@ -93,9 +93,9 @@ internal sealed class LauncherUpdates
         ShowStatus(Release switch
         {
             null => Tr("当前已是最新版本。"),
-            _ when IsSourceBuild => TrFormat($"发现新版本 {Release.Version}。可从发行页获取源码。"),
-            { Asset: null } => TrFormat($"发现 {Release.Version}。当前发行类型暂无匹配的可校验下载文件。"),
-            _ => TrFormat($"发现新版本 {Release.Version}。")
+            _ when IsSourceBuild => TrFormat($"发现新版本 {Release.DisplayVersion}。可从发行页获取源码。"),
+            { Asset: null } => TrFormat($"发现 {Release.DisplayVersion}。当前发行类型暂无匹配的可校验下载文件。"),
+            _ => TrFormat($"发现新版本 {Release.DisplayVersion}。")
         });
         if (automatic && Release?.Asset is not null) await DownloadCoreAsync(Release, operation, stop);
     });
@@ -109,7 +109,7 @@ internal sealed class LauncherUpdates
         var installer = _installer!;
         var staged = installer.Prepare(release);
         Progress = 0;
-        ShowStatus(TrFormat($"正在下载 {release.Version}，下载完成后会校验 SHA-256。"));
+        ShowStatus(TrFormat($"正在下载 {release.DisplayVersion}，下载完成后会校验 SHA-256。"));
         var progress = new Progress<int>(value =>
         {
             if (_closed || _operation != operation) return;
@@ -122,7 +122,7 @@ internal sealed class LauncherUpdates
             stop.ThrowIfCancellationRequested();
             _staged = staged;
             _stagedAutomatically = _automaticOperation;
-            ShowStatus(TrFormat($"已下载并校验 {release.Version}。退出后安装，也可现在重启更新。"));
+            ShowStatus(TrFormat($"已下载并校验 {release.DisplayVersion}。退出后安装，也可现在重启更新。"));
         }
         finally
         {

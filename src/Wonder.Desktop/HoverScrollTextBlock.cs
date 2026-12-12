@@ -24,6 +24,7 @@ internal sealed class HoverScrollTextBlock : TextBlock
     private double _overflow, _offset;
 
     internal InputElement? HoverTarget { get; set; }
+    private bool IsFocusedMenuRow => HoverTarget is null && _hoverTarget is Button { IsFocused: true };
 
     public HoverScrollTextBlock()
     {
@@ -37,10 +38,12 @@ internal sealed class HoverScrollTextBlock : TextBlock
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
-        _hoverTarget = HoverTarget ?? this.FindAncestorOfType<ComboBoxItem>();
+        _hoverTarget = HoverTarget ?? (InputElement?)this.FindAncestorOfType<ComboBoxItem>() ?? this.FindAncestorOfType<Button>();
         if (_hoverTarget is null) return;
         _hoverTarget.PointerEntered += OnPointerEntered;
         _hoverTarget.PointerExited += OnPointerExited;
+        _hoverTarget.GotFocus += OnTargetFocused;
+        _hoverTarget.LostFocus += OnTargetBlurred;
         StartScroll(Bounds.Width);
     }
 
@@ -50,6 +53,8 @@ internal sealed class HoverScrollTextBlock : TextBlock
         {
             _hoverTarget.PointerEntered -= OnPointerEntered;
             _hoverTarget.PointerExited -= OnPointerExited;
+            _hoverTarget.GotFocus -= OnTargetFocused;
+            _hoverTarget.LostFocus -= OnTargetBlurred;
             _hoverTarget = null;
         }
         ResetScroll();
@@ -85,11 +90,25 @@ internal sealed class HoverScrollTextBlock : TextBlock
 
     private void OnPointerEntered(object? sender, PointerEventArgs e) => StartScroll(Bounds.Width);
 
-    private void OnPointerExited(object? sender, PointerEventArgs e) => ResetScroll();
+    private void OnPointerExited(object? sender, PointerEventArgs e)
+    {
+        if (!IsFocusedMenuRow) ResetScroll();
+    }
+
+    private void OnTargetFocused(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        if (IsFocusedMenuRow) StartScroll(Bounds.Width);
+    }
+
+    private void OnTargetBlurred(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        if (_hoverTarget?.IsPointerOver != true) ResetScroll();
+    }
 
     private void StartScroll(double viewportWidth)
     {
-        if (_fullText is not null || _hoverTarget?.IsPointerOver != true || !IsEffectivelyVisible || string.IsNullOrEmpty(Text)) return;
+        if (_fullText is not null || _hoverTarget?.IsPointerOver != true && !IsFocusedMenuRow ||
+            !IsEffectivelyVisible || string.IsNullOrEmpty(Text)) return;
         var width = viewportWidth - Padding.Left - Padding.Right;
         if (width <= 0) return;
 

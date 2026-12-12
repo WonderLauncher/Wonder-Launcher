@@ -36,7 +36,9 @@ internal static class PluginComponents
 
     private static ComponentContent PresentBar(ComponentPresentationContext context) =>
         ComponentContent.FeatureBar(context, Tr("打开插件管理"), ShortcutGlyph.Plugin,
-            values => HasError(values) ? Tr("插件管理出错 · 点击查看") : Summary(values),
+            // When the status pill is present, leave the rest of the bar for the installed count.
+            values => HasError(values) ? Tr("插件管理出错 · 点击查看") :
+                EnabledCount(values) > 0 ? ShortcutText.Value(values, "total") : Summary(values),
             _ => context.Invoke("open"),
             description: Help,
             state: values => HasError(values) ? ShortcutStatus.Error : EnabledCount(values) > 0 ? ShortcutStatus.Active : ShortcutStatus.None,
@@ -91,7 +93,7 @@ internal static class PluginComponents
             var m = theme.Materials;
             tile.Background = active ? m.ActiveGlassRim : m.GlassFace;
             tile.BorderBrush = active ? theme.AccentLine : m.GlassRim;
-            glyph.Foreground = theme.Accent;
+            glyph.Foreground = theme.AccentInk;
             eyebrow.Foreground = theme.Muted;
             total.Foreground = theme.Text;
             hairline.Background = theme.AccentLine;
@@ -120,15 +122,23 @@ internal static class PluginComponents
         private bool _subscribed;
         private int _refreshPending;
         public event EventHandler? Changed;
-        public IReadOnlyDictionary<string, string> Values => new Dictionary<string, string>
+        public IReadOnlyDictionary<string, string> Values
         {
-            ["count"] = TrFormat($"{manager.Plugins.Count} 个本地插件 · {manager.Plugins.Count(plugin => plugin.Enabled)} 个已启用"),
-            ["total"] = TrFormat($"{manager.Plugins.Count} 个本地插件"),
-            ["enabled"] = TrFormat($"{manager.Plugins.Count(plugin => plugin.Enabled)} 个已启用"),
-            ["enabled-count"] = manager.Plugins.Count(plugin => plugin.Enabled).ToString(System.Globalization.CultureInfo.InvariantCulture),
-            ["status"] = manager.Error ?? Tr("本地管理与在线仓库"),
-            ["error"] = manager.Error ?? ""
-        };
+            get
+            {
+                var plugins = manager.Plugins;
+                var enabled = plugins.Count(plugin => plugin.Enabled);
+                return new Dictionary<string, string>
+                {
+                    ["count"] = TrFormat($"{plugins.Count} 个本地插件 · {enabled} 个已启用"),
+                    ["total"] = TrFormat($"{plugins.Count} 个本地插件"),
+                    ["enabled"] = TrFormat($"{enabled} 个已启用"),
+                    ["enabled-count"] = enabled.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                    ["status"] = manager.Error ?? Tr("本地管理与在线仓库"),
+                    ["error"] = manager.Error ?? ""
+                };
+            }
+        }
         public void Resume()
         {
             if (_subscribed) return;

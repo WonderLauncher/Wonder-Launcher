@@ -26,7 +26,7 @@ internal sealed class InstanceQuickSelect : IDisposable
     private readonly ContentControl _chevron = new() { Content = PanelGlyphs.ChevronUp(12), VerticalAlignment = VerticalAlignment.Center,
         Margin = new Thickness(4, 0, 0, 0), IsHitTestVisible = false };
     private readonly Border _rim = new() { CornerRadius = new CornerRadius(9), BorderThickness = new Thickness(1), IsHitTestVisible = false };
-    private (string Id, string Name, string Version, string Root, string? Icon)[] _shown = [];
+    private IReadOnlyList<GameInstance> _available = [];
     private string? _shownSelection;
 
     internal Grid Frame { get; }
@@ -47,10 +47,25 @@ internal sealed class InstanceQuickSelect : IDisposable
         Selector.Click += (_, _) => Menu.Open(Selector);
         Frame.AttachedToVisualTree += (_, _) => Paint();
         Frame.ResourcesChanged += (_, _) => Paint();
-        Menu.Chosen += id => { if (id != _shownSelection) Selected?.Invoke(id); };
+        Menu.Opening += BuildRows;
+        Menu.Closed += () => Menu.SetItems([]);
+        Menu.Chosen += id => { if (Selector.IsEnabled && id != _shownSelection) Selected?.Invoke(id); };
     }
 
-    /// <summary>Shows the current instance and rebuilds the menu rows only when the list or the selection changed.</summary>
+    private void BuildRows()
+    {
+        var selected = -1;
+        for (var i = 0; i < _available.Count; i++)
+            if (_available[i].Id == _shownSelection) { selected = i; break; }
+        Menu.SetItems(_available.Count, selected, 42, index =>
+        {
+            var item = _available[index];
+            return new DropUpItem(item.Id, GameComponents.InstanceChoice(item), item.Id == _shownSelection,
+                ShortcutText.Join(item.Name, item.VersionLabel));
+        });
+    }
+
+    /// <summary>The closed control and previews only need the selected image and caption.</summary>
     internal void Update(IReadOnlyList<GameInstance> available, string? selectedId, string placeholder, bool enabled)
     {
         var current = available.FirstOrDefault(item => item.Id == selectedId);
@@ -60,13 +75,11 @@ internal sealed class InstanceQuickSelect : IDisposable
         ToolTip.SetTip(Selector, tip);
         ToolTip.SetTip(Frame, tip);
         AutomationProperties.SetHelpText(Selector, tip);
-        var keys = available.Select(GameComponents.ChoiceKey).ToArray();
-        if (!keys.SequenceEqual(_shown) || _shownSelection != current?.Id)
+        if (!ReferenceEquals(_available, available) || _shownSelection != current?.Id)
         {
-            _shown = keys;
+            _available = available;
             _shownSelection = current?.Id;
-            Menu.SetItems(available.Select(item =>
-                new DropUpItem(item.Id, GameComponents.InstanceChoice(item), item.Id == current?.Id, item.Name)).ToArray());
+            if (Menu.IsOpen) BuildRows();
         }
         Selector.IsEnabled = enabled && available.Count > 0;
     }
@@ -75,7 +88,7 @@ internal sealed class InstanceQuickSelect : IDisposable
     {
         var theme = WonderThemeResources.Find(Frame) ?? Palette.Root;
         _rim.BorderBrush = theme.Materials.GlassRim;
-        _chevron.Foreground = theme.Accent;
+        _chevron.Foreground = theme.AccentInk;
     }
 
     public void Dispose() => Menu.Close();

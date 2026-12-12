@@ -277,7 +277,7 @@ internal sealed class InstanceContentPage : UserControl, IDisposable
         if (item.Kind != InstanceContentKind.Screenshot)
         {
             var state = SingleLine(StateText(item), row);
-            state.Foreground = item.Enabled ? Palette.Accent : Palette.Muted;
+            state.Foreground = item.Enabled ? Palette.AccentInk : Palette.Muted;
             state.VerticalAlignment = VerticalAlignment.Center;
             Grid.SetColumn(state, 4);
             row.Children.Add(state);
@@ -303,7 +303,7 @@ internal sealed class InstanceContentPage : UserControl, IDisposable
             if (!screenshot)
             {
                 var state = PageStyles.Hint(CategoryName(item.Kind) + " · " + StateText(item));
-                state.Foreground = item.Enabled ? Palette.Accent : Palette.Muted;
+                state.Foreground = item.Enabled ? Palette.AccentInk : Palette.Muted;
                 title.Children.Add(state);
                 Grid.SetColumn(title, 2);
             }

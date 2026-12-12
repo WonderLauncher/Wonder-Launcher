@@ -72,10 +72,10 @@ public sealed class NavigationCardButton : Button
         if (WonderThemeResources.Find(this) is { } theme)
         {
             _title.Foreground = theme.Text;
-            _caption.Foreground = theme.Accent;
+            _caption.Foreground = theme.AccentInk;
             _surface.Background = IsPressed ? theme.Pressed : IsPointerOver ? theme.Materials.HoverFace :
                 _selected ? theme.Materials.GlassFace : theme.Materials.FrostedCard;
-            _surface.BorderBrush = IsFocused || _selected ? theme.Materials.ActiveGlassRim :
+            _surface.BorderBrush = IsFocused ? theme.Focus : _selected ? theme.Materials.ActiveGlassRim :
                 IsPointerOver ? theme.Materials.HoverRim : theme.Materials.GlassRim;
         }
         _surface.BorderThickness = new Thickness(IsFocused || _selected ? 2 : 1);

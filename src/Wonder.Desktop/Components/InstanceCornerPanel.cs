@@ -23,11 +23,12 @@ internal sealed class InstanceCornerPanel : EditablePanel, IDisposable
 {
     private readonly ComponentPresentationContext _context;
     private readonly InstanceService _service;
+    private readonly InstanceChoices _choices;
     private readonly Action<string, InstanceContentKind>? _browseResources;
     private readonly Size _entrySize;
     private readonly PanelBackground _backdrop;
-    private readonly GlassButton _manage = new(9, new Thickness(12, 0));
-    private readonly TextBlock _manageLabel = new() { FontSize = 12, FontWeight = FontWeight.SemiBold, MaxLines = 1,
+    private readonly GlassButton _manage = new(9, new Thickness(0));
+    private readonly TextBlock _manageLabel = new() { Margin = new Thickness(8, 0), FontSize = 12, FontWeight = FontWeight.SemiBold, MaxLines = 1,
         TextTrimming = TextTrimming.CharacterEllipsis, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
     private readonly Control _manageGlyph = PanelGlyphs.Manage();
     private readonly InstanceQuickSelect _quick = new();
@@ -35,11 +36,12 @@ internal sealed class InstanceCornerPanel : EditablePanel, IDisposable
     private CornerPlan _plan;
     private bool _disposed;
 
-    internal InstanceCornerPanel(ComponentPresentationContext context, InstanceService service, Size entrySize,
+    internal InstanceCornerPanel(ComponentPresentationContext context, InstanceService service, InstanceChoices choices, Size entrySize,
         Action<string, InstanceContentKind>? browseResources = null) : base(context)
     {
         _context = context;
         _service = service;
+        _choices = choices;
         _browseResources = browseResources;
         _entrySize = entrySize;
         Background = null;
@@ -90,11 +92,9 @@ internal sealed class InstanceCornerPanel : EditablePanel, IDisposable
     internal void Refresh()
     {
         if (_disposed) return;
-        var catalog = _service.Catalog;
-        var directory = _service.SelectedGameDirectory;
-        var available = catalog.Instances.Where(item => WonderPath.Comparer.Equals(item.GameDirectoryGroup, directory)).ToArray();
+        var (available, directory, selected) = _choices.Read();
         var placeholder = directory is null ? Tr("尚未选择游戏目录") : available.Length == 0 ? Tr("此目录没有实例") : Tr("选择此目录中的实例");
-        _quick.Update(available, catalog.SelectedInstanceId, placeholder,
+        _quick.Update(available, selected, placeholder,
             !_context.IsPreview && !_service.IsBusy && !_service.IsReadBlocked);
         _manage.IsEnabled = !_context.IsPreview;
         _actions.IsEnabled = !_context.IsPreview;

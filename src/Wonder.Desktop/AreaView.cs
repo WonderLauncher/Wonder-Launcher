@@ -34,6 +34,7 @@ internal sealed class AreaView : Border, IDisposable
     private ComponentItem[] _panels = [];
     private string? _activePanelId;
     private double _scale = 1;
+    private DefaultHomeLayout? _homeLayout;
     private int _componentOpacityPercent = 100;
     internal ComponentPositionMode PositionMode { get; set; }
 
@@ -58,8 +59,15 @@ internal sealed class AreaView : Border, IDisposable
         _panelSwitch.Click += (_, _) =>
         {
             var next = (ActivePanelIndex + 1) % Math.Max(1, PanelCount);
-            _activePanelId = BoardView is not null && next == 0 ? null : _panels[next - BoardSlots].Id;
+            var id = _activePanelId = BoardView is not null && next == 0 ? null : _panels[next - BoardSlots].Id;
             (Parent as WorkspaceView)?.InvalidateArrange();
+            // Only an explicit page turn gets a fade. Resizing, restoring a workspace and drag selection stay direct.
+            if (id is not null && WonderMotion.DecorationsEnabled)
+                Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+                {
+                    if (_activePanelId == id && _panelSwitch.IsVisible && Components.TryGetValue(id, out var view))
+                        view.ShowPage();
+                }, Avalonia.Threading.DispatcherPriority.Loaded);
         };
         header.Children.Add(_number);
         header.Children.Add(_title);
@@ -243,8 +251,19 @@ internal sealed class AreaView : Border, IDisposable
     public Rect ComponentRect(ComponentView view, Size areaSize)
     {
         var panel = PanelBounds(view.Item, areaSize);
-        view.SetAreaPresentation(Area.SidebarEdge != SidebarEdge.None, areaSize.Width, panel?.Size);
-        if (panel.HasValue) return panel.Value;
+        var home = _homeLayout;
+        var isTool = home.HasValue && !panel.HasValue;
+        var scale = isTool ? home!.Value.Scale : _scale;
+        if (view.PresentationScale != scale) view.SetScale(scale);
+        view.SetAreaPresentation(Area.SidebarEdge != SidebarEdge.None, areaSize.Width, panel?.Size,
+            isTool && home!.Value.Icons ? ComponentVariant.Icon : null);
+        if (panel.HasValue)
+        {
+            if (view.PanelEditor is LaunchPanel launch) launch.ReserveHeader(home?.LaunchTop ?? 0);
+            return panel.Value;
+        }
+        if (isTool)
+            return home!.Value.BoundsFor(view.Item.DefinitionId).Translate(new Vector(Inset + 1, HeaderHeight + 1));
         var margin = ShortcutMargin(view.EffectiveVariant, _host.GetDefinition(view.Item).Desktop);
         var footprint = view.Footprint;
         var centerRect = ComponentRect(areaSize, footprint, view.Item.X + Area.CenterX, view.Item.Y + Area.CenterY, margin);
@@ -308,7 +327,28 @@ internal sealed class AreaView : Border, IDisposable
         return changed;
     }
 
-    public bool PositionComponents(Size size)
+    // Only committed area sizes can turn a legacy centre offset into a saved proportion.
+    // In particular, a closing rail still presents its compact width on the first frame.
+    internal bool SeedBorderPositions(Size size)
+    {
+        if (PositionMode != ComponentPositionMode.BorderProportional || Area.SidebarEdge != SidebarEdge.None ||
+            size.Width <= 2 * (Inset + 1) || size.Height <= HeaderHeight + Inset + 2) return false;
+        var changed = false;
+        foreach (var view in Components.Values)
+        {
+            var item = view.Item;
+            if (item.BorderPosition is not null || item.LayoutMode != ComponentLayoutMode.Free) continue;
+            var variant = _host.Registry.ResolveVariant(item.DefinitionId, item.RequestedVariant, sidebar: false).Variant;
+            var margin = ShortcutMargin(variant, _host.GetDefinition(item).Desktop);
+            var footprint = ComponentView.GetFootprint(_host, item, size.Width, _scale, sidebar: false);
+            var rect = ComponentRect(size, footprint, item.X + Area.CenterX, item.Y + Area.CenterY, margin);
+            item.BorderPosition = MakeBorderPosition(size, rect, margin);
+            changed = true;
+        }
+        return changed;
+    }
+
+    public void PositionComponents(Size size)
     {
         _gridOverlay.Origin = PositionMode == ComponentPositionMode.BorderProportional && Area.SidebarEdge == SidebarEdge.None
             ? new Point() : new Point(size.Width / 2 + Area.CenterX - Inset - 1, size.Height / 2 + Area.CenterY - HeaderHeight - 1);
@@ -318,6 +358,15 @@ internal sealed class AreaView : Border, IDisposable
         var hasPanels = _panels.Length > 0 && Area.SidebarEdge == SidebarEdge.None;
         var layout = PanelLayout(size, Math.Max(1, PanelCount));
         var paged = hasPanels && layout.IsPaged;
+        _homeLayout = null;
+        if (hasPanels && PanelCount == 1 && PositionMode == ComponentPositionMode.BorderProportional &&
+            Parent is WorkspaceView workspace && ReferenceEquals(workspace.Document.Root?.Area, Area) &&
+            DefaultHomePreset.HasOriginalPositions(Area))
+        {
+            var slot = layout.Slot(0);
+            if (slot.Width >= 360 && slot.Height >= 200)
+                _homeLayout = DefaultHomeLayout.Arrange(new Size(slot.Width, slot.Height), _scale);
+        }
         var active = ActivePanelIndex;
         _panelSwitch.IsVisible = paged;
         if (paged)
@@ -332,7 +381,6 @@ internal sealed class AreaView : Border, IDisposable
             board.Margin = hasPanels ? new Thickness(slot.X - 1, 0, Math.Max(0, size.Width - 1 - slot.X - slot.Width),
                 Math.Max(0, size.Height - 1 - slot.Y - slot.Height)) : default;
         }
-        var seededPositions = false;
         foreach (var view in Components.Values)
         {
             var index = hasPanels ? Array.IndexOf(_panels, view.Item) : -1;
@@ -343,18 +391,10 @@ internal sealed class AreaView : Border, IDisposable
             else if (view.ZIndex is -1 or EditingPanelZIndex) view.ZIndex = 0;
             view.IsVisible = visible;
             var rect = ComponentRect(view, size);
-            if (UsesBorderPosition(view.Item) && view.Item.BorderPosition is null &&
-                size.Width > 2 * (Inset + 1) && size.Height > HeaderHeight + Inset + 2)
-            {
-                var margin = ShortcutMargin(view.EffectiveVariant, _host.GetDefinition(view.Item).Desktop);
-                view.Item.BorderPosition = MakeBorderPosition(size, rect, margin);
-                seededPositions = true;
-            }
             view.Width = rect.Width;
             view.Height = rect.Height;
             Canvas.SetLeft(view, rect.X - Inset - 1);
             Canvas.SetTop(view, rect.Y - HeaderHeight - 1);
         }
-        return seededPositions;
     }
 }

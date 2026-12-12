@@ -19,6 +19,14 @@ internal sealed class ComponentPresentationContext(ComponentDefinition definitio
 {
     public ComponentDefinition Definition { get; } = definition;
     public bool IsPreview { get; } = preview;
+    public bool IsVisible { get; private set; } = true;
+    public event Action? VisibilityChanged;
+    internal void SetVisible(bool visible)
+    {
+        if (IsVisible == visible) return;
+        IsVisible = visible;
+        VisibilityChanged?.Invoke();
+    }
     /// <summary>Id of the shortcut this presentation is mounted for; null in previews and standalone hosts.</summary>
     public string? ShortcutId { get; } = shortcutId;
     /// <summary>The launcher data directory, or null when the host has none (tests, previews).</summary>
@@ -123,11 +131,11 @@ internal sealed class ComponentContent(Control control, Action? refresh = null, 
             ShortcutBackground.Set(glyphTile, dotStatus == ShortcutStatus.Active ? m.ActiveGlassRim : m.GlassFace);
             glyphTile.BorderBrush  = dotStatus == ShortcutStatus.Active ? theme.AccentLine  : m.GlassRim;
             glyphTile.BorderThickness = new Thickness(1);
-            glyphHost.Foreground   = theme.Accent;
+            glyphHost.Foreground   = theme.AccentInk;
             eyebrow.Foreground     = theme.Muted;
             summaryText.Foreground = theme.Text;
             pillDot.Fill    = dotStatus == ShortcutStatus.Error ? theme.Error : theme.Accent;
-            pillWord.Foreground = dotStatus == ShortcutStatus.Error ? theme.Error : theme.Accent;
+            pillWord.Foreground = dotStatus == ShortcutStatus.Error ? theme.Error : theme.AccentInk;
             pill.BorderBrush    = dotStatus == ShortcutStatus.Error ? theme.Error : theme.AccentLine;
             if (meterBar is not null) ComponentShortcuts.PaintMeter(meterBar, theme, progress);
         }
@@ -178,7 +186,7 @@ internal sealed class ComponentContent(Control control, Action? refresh = null, 
         void Paint()
         {
             ShortcutBackground.Set(surface, button.IsPressed ? theme.Pressed : button.IsPointerOver ? theme.Hover : theme.Materials.GlassFace);
-            surface.BorderBrush = selected || button.IsFocused ? theme.Materials.ActiveGlassRim : button.IsPointerOver ? theme.Materials.HoverRim : theme.Materials.GlassRim;
+            surface.BorderBrush = button.IsFocused ? theme.Focus : selected ? theme.Materials.ActiveGlassRim : button.IsPointerOver ? theme.Materials.HoverRim : theme.Materials.GlassRim;
             surface.BorderThickness = new Thickness(selected || button.IsFocused ? 2 : 1);
             body.Opacity = button.IsEnabled || context.IsPreview || !dimWhenDisabled ? 1 : .55;
         }

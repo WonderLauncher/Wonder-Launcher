@@ -22,7 +22,7 @@ namespace Wonder.Desktop.Components;
 internal sealed class LaunchLogPanel : EditablePanel, IDisposable
 {
     private const double WellHeight = 136, TailThreshold = 120;
-    private const int TailLines = 6;
+    internal const int TailLines = 6;
     private readonly ComponentPresentationContext _context;
     private readonly Action<Window?> _openStatus;
     private readonly PanelBackground _backdrop;
@@ -119,12 +119,6 @@ internal sealed class LaunchLogPanel : EditablePanel, IDisposable
     private static TextBlock Label() => new() { FontWeight = FontWeight.SemiBold, MaxLines = 1, TextTrimming = TextTrimming.CharacterEllipsis,
         HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
 
-    private static string Tail(string logs)
-    {
-        var lines = logs.Split('\n').Select(line => line.TrimEnd('\r')).Where(line => line.Trim().Length > 0).ToArray();
-        return string.Join(Environment.NewLine, lines.Skip(Math.Max(0, lines.Length - TailLines)));
-    }
-
     internal void Refresh()
     {
         if (_disposed) return;
@@ -137,7 +131,7 @@ internal sealed class LaunchLogPanel : EditablePanel, IDisposable
         _latest.Text = _hasError ? error : status.Length > 0 ? status : Tr("启动游戏后，这里显示当前进展");
         var detail = string.Join("\n", new[] { status, error }.Where(text => text.Length > 0));
         ToolTip.SetTip(_latest, detail.Length > 0 ? detail : null);
-        var tail = Tail(_context.Get("logs"));
+        var tail = _context.Get("logs");
         if (_tail.Text != tail) { _tail.Text = tail; _tail.CaretIndex = tail.Length; }
         var preparing = _phaseKey == "Preparing";
         _cancel.IsVisible = preparing;
@@ -168,9 +162,9 @@ internal sealed class LaunchLogPanel : EditablePanel, IDisposable
         _well.BorderBrush = failed ? theme.Error : active ? theme.AccentLine : m.GlassRim;
         ShortcutBackground.Set(_tile, active ? m.ActiveGlassRim : m.GlassFace);
         _tile.BorderBrush = failed ? theme.Error : active ? theme.AccentLine : m.GlassRim;
-        _glyph.Foreground = failed ? theme.Error : theme.Accent;
+        _glyph.Foreground = failed ? theme.Error : theme.AccentInk;
         _eyebrow.Foreground = theme.Muted;
-        _phase.Foreground = failed ? theme.Error : active ? theme.Accent : theme.Text;
+        _phase.Foreground = failed ? theme.Error : active ? theme.AccentInk : theme.Text;
         _latest.Foreground = _hasError ? theme.Error : theme.Text;
         _tail.Foreground = theme.Muted;
     }

@@ -60,14 +60,57 @@ internal sealed class TextureConnectionPolicy(
         if (addresses.Length == 0) throw new HttpRequestException(Tr("纹理来源未解析到可用地址。"));
         // Reject a mixed answer as a whole, before trying any address or falling back.
         if (addresses.Any(address => !IsAllowedAddress(address, allowPrivateNetwork))) throw Blocked();
+        // Keep the resolver's preferred family, but do not let a stalled route spend
+        // the whole connection timeout before the other family gets a chance.
+        var preferred = addresses[0].AddressFamily;
+        if (addresses.All(address => address.AddressFamily == preferred))
+            return await ConnectFamilyAsync(addresses, endpoint.Port, ct).ConfigureAwait(false);
+
+        using var attempts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        var first = ConnectFamilyAsync(addresses.Where(a => a.AddressFamily == preferred), endpoint.Port, attempts.Token);
+        if (!first.IsCompleted)
+            await Task.WhenAny(first, Task.Delay(250, attempts.Token)).ConfigureAwait(false);
+        if (first.IsCompletedSuccessfully)
+        {
+            attempts.Cancel();
+            return await first.ConfigureAwait(false);
+        }
+
+        var second = ConnectFamilyAsync(addresses.Where(a => a.AddressFamily != preferred), endpoint.Port, attempts.Token);
+        var finished = await Task.WhenAny(first, second).ConfigureAwait(false);
+        var pending = finished == first ? second : first;
+        var usePending = false;
+        try { return await finished.ConfigureAwait(false); }
+        catch (HttpRequestException)
+        {
+            usePending = true;
+            return await pending.ConfigureAwait(false);
+        }
+        finally
+        {
+            attempts.Cancel();
+            if (!usePending) _ = CloseUnusedConnectionAsync(pending);
+        }
+    }
+
+    private async Task<Stream> ConnectFamilyAsync(IEnumerable<IPAddress> addresses, int port, CancellationToken ct)
+    {
         SocketException? lastError = null;
         foreach (var address in addresses.Distinct())
         {
             ct.ThrowIfCancellationRequested();
-            try { return await (connect ?? ConnectSocketAsync)(address, endpoint.Port, ct).ConfigureAwait(false); }
+            try { return await (connect ?? ConnectSocketAsync)(address, port, ct).ConfigureAwait(false); }
             catch (SocketException error) { lastError = error; }
         }
+        ct.ThrowIfCancellationRequested();
         throw new HttpRequestException(Tr("无法连接纹理来源。"), lastError);
+    }
+
+    private static async Task CloseUnusedConnectionAsync(Task<Stream> connection)
+    {
+        // Both sockets may have connected by the time cancellation is observed.
+        try { (await connection.ConfigureAwait(false)).Dispose(); }
+        catch (Exception error) when (error is OperationCanceledException or HttpRequestException or IOException) { }
     }
 
     private static Task<IPAddress[]> ResolveAsync(string host, CancellationToken ct) => Dns.GetHostAddressesAsync(host, ct);

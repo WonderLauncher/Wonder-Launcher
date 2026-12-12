@@ -94,7 +94,7 @@ public sealed partial class InstanceService
             next.SelectedInstanceId = result.Id;
             next.Validate();
             _store.Save(Copy(next), Copy(catalog));
-            lock (_gate) { _catalog = next; _browseDirectory = result.GameDirectoryGroup; StatusMessage = Tr("已还原并登记 ") + result.Name; }
+            lock (_gate) { _catalog = next; _catalogRevision++; _browseDirectory = result.GameDirectoryGroup; StatusMessage = Tr("已还原并登记 ") + result.Name; }
         }, ct);
 
     private static string? LocalJava(GameInstance source)

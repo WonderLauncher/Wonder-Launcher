@@ -25,6 +25,7 @@ public sealed partial class InstanceService
     private readonly Func<LaunchCrashReport, Task>? _offerCrashReport;
     private InstanceCatalog _catalog = new();
     private readonly List<string> _logs = [];
+    private string? _logText;
     private bool _loadFailed, _operation, _pendingLoad;
     private int _pendingSaves;
     private string? _launchId;
@@ -32,6 +33,11 @@ public sealed partial class InstanceService
     private string? _browseDirectory;
     private CancellationTokenSource? _preparation;
     public event EventHandler? Changed;
+    /// <summary>Redacted output appended to the bounded launch log, independent of selection and launch state.</summary>
+    public event EventHandler? LogChanged;
+    private long _catalogRevision;
+    public long CatalogRevision { get { lock (_gate) return _catalogRevision; } }
+    public string OfflineUsername { get { lock (_gate) return _catalog.OfflineUsername; } }
     public string? Error { get; private set; }
     public string StatusMessage { get; private set; } = Tr("选择已有实例开始。");
     public LaunchPhase LaunchPhase { get; private set; }
@@ -62,6 +68,8 @@ public sealed partial class InstanceService
         }
     }
     public IReadOnlyList<string> LogLines { get { lock (_gate) return _logs.ToArray(); } }
+    /// <summary>Joined on demand and shared by the full log views until the next line arrives.</summary>
+    public string LogText { get { lock (_gate) return _logText ??= string.Join(Environment.NewLine, _logs); } }
 
     public InstanceService(IInstanceStore store, IInstanceDiscovery discovery, IGameLauncher launcher, string cacheDirectory,
         IInstanceFileOperations? fileOperations = null, ILaunchAccountProvider? accounts = null, Func<LaunchCrashReport, Task>? offerCrashReport = null,
@@ -105,7 +113,7 @@ public sealed partial class InstanceService
         try
         {
             var loaded = _store.Load(); loaded.Validate();
-            lock (_gate) { _catalog = Copy(loaded); _loadFailed = false; Error = null; }
+            lock (_gate) { _catalog = Copy(loaded); _catalogRevision++; _loadFailed = false; Error = null; }
         }
         catch (Exception ex)
         {
@@ -271,6 +279,7 @@ public sealed partial class InstanceService
         {
             if (_browseDirectory is not null && Same(_browseDirectory, path) || !_catalog.GameDirectories.Any(root => Same(root, path))) return;
             _browseDirectory = Full(path);
+            _catalogRevision++;
         }
         Notify();
     }
@@ -356,7 +365,7 @@ public sealed partial class InstanceService
                     return Error = null;
             }
             _store.Save(Copy(next), Copy(previous));
-            lock (_gate) { _catalog = next; return Error = null; }
+            lock (_gate) { _catalog = next; _catalogRevision++; return Error = null; }
         }
         catch (Exception ex)
         {
@@ -392,7 +401,7 @@ public sealed partial class InstanceService
             }
             request = new(instance, _catalog.OfflineUsername, _cacheDirectory);
             preparation = _preparation = new(); _launchId = instance.Id;
-            _logs.Clear(); Error = null; LaunchPhase = LaunchPhase.Preparing;
+            _logs.Clear(); _logText = null; Error = null; LaunchPhase = LaunchPhase.Preparing;
             StatusMessage = verifier is null ? Tr("正在准备 ") + instance.Name + "…" : Tr("正在校验游戏完整性 · ") + instance.Name;
         }
         var startedAt = DateTimeOffset.UtcNow;
@@ -546,14 +555,43 @@ public sealed partial class InstanceService
     {
         lock (_gate)
         {
+            _logText = null;
             _logs.Add(line.Length > 2048 ? line[..2048] : line);
             if (_logs.Count > 200) _logs.RemoveAt(0);
         }
-        Notify();
+        NotifyHandlers(LogChanged);
     }
-    private void Notify()
+
+    /// <summary>Read only the last nonblank lines, including embedded newlines, without joining the entire transcript.</summary>
+    public string RecentLogText(int count)
     {
-        if (Changed is not { } handlers) return;
+        if (count <= 0) return string.Empty;
+        lock (_gate)
+        {
+            if (_logs.Count == 0) return string.Empty;
+            var lines = new List<string>(Math.Min(count, _logs.Count));
+            for (var i = _logs.Count - 1; i >= 0 && lines.Count < count; i--)
+            {
+                var text = _logs[i];
+                var end = text.Length;
+                while (end > 0 && lines.Count < count)
+                {
+                    var start = text.LastIndexOf('\n', end - 1) + 1;
+                    var line = text.AsSpan(start, end - start).TrimEnd('\r');
+                    if (!line.IsWhiteSpace()) lines.Add(line.Length == text.Length ? text : line.ToString());
+                    end = start - 1;
+                }
+            }
+            lines.Reverse();
+            return string.Join(Environment.NewLine, lines);
+        }
+    }
+
+    private void Notify() => NotifyHandlers(Changed);
+
+    private void NotifyHandlers(EventHandler? handlers)
+    {
+        if (handlers is null) return;
         foreach (EventHandler handler in handlers.GetInvocationList())
             try { handler(this, EventArgs.Empty); }
             catch (Exception ex) { LauncherDiagnostics.Warn("NotifyInstancesChanged", ex); }

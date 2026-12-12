@@ -57,7 +57,8 @@ internal sealed class AccountSkinPreview : Control, IDisposable
         if (HeadOnly) { _avatarPng = png; _loadedAvatarRevision = _revision; _loadingAvatar = false; }
         Description = Tr("待上传皮肤 · 仅本地预览"); InvalidateVisual();
     }
-    public async Task LoadAsync(AccountProfile profile, bool retainAvatar = false)
+    public async Task LoadAsync(AccountProfile profile, bool retainAvatar = false,
+        AccountAvatarLoader.JoinRead<byte[]>? join = null)
     {
         if (_disposed) return;
         var revision = ++_revision;
@@ -86,9 +87,11 @@ internal sealed class AccountSkinPreview : Control, IDisposable
             if (url is null || (cape ? HeadOnly : CapeOnly)) return;
             try
             {
-                var bytes = await (_download is not null ? _download(url, _lifetime.Token)
-                    : profile.Kind == AccountKind.Yggdrasil ? _textures.DownloadThirdPartyProfileTextureAsync(url, _lifetime.Token)
-                    : _textures.DownloadAsync(url, _lifetime.Token));
+                Task<byte[]> Download(CancellationToken ct) => _download is not null ? _download(url, ct)
+                    : profile.Kind == AccountKind.Yggdrasil ? _textures.DownloadThirdPartyProfileTextureAsync(url, ct)
+                    : _textures.DownloadAsync(url, ct);
+                var bytes = await (join is not null && HeadOnly && !cape
+                    ? join(Download, _lifetime.Token) : Download(_lifetime.Token));
                 if (_disposed || (cape ? capeRevision != _capeRevision : revision != _revision)) return;
                 var bitmap = Decode(bytes, cape, allowHighDefinition: profile.Kind == AccountKind.Yggdrasil);
                 if (cape) { _cape?.Dispose(); _cape = bitmap; }
@@ -109,7 +112,7 @@ internal sealed class AccountSkinPreview : Control, IDisposable
     }
     public async Task LoadDefaultAsync(GameInstance? instance, string textureName, string variant, bool legacy,
         IReadOnlyList<GameInstance>? alternatives = null, Func<string, string, CancellationToken, Task<byte[]?>>? readOfficial = null,
-        bool retainAvatar = false)
+        bool retainAvatar = false, AccountAvatarLoader.JoinRead<(byte[]? Bytes, bool? Selected)>? join = null)
     {
         if (_disposed) return;
         _defaultLoad?.Cancel();
@@ -122,29 +125,30 @@ internal sealed class AccountSkinPreview : Control, IDisposable
         Description = textureName + Tr(" · 正在读取默认纹理…"); InvalidateVisual(); LoadedTexture?.Invoke();
         try
         {
-            var local = await Task.Run(() => DefaultSkinTextureReader.TryRead(instance, alternatives ?? [], textureName, variant, legacy, load.Token), load.Token);
+            Task<(byte[]? Bytes, bool? Selected)> Read(CancellationToken ct) => Task.Run<(byte[]?, bool?)>(() =>
+            {
+                var local = DefaultSkinTextureReader.TryRead(instance, alternatives ?? [], textureName, variant, legacy, ct);
+                if (local is { } match) return (match.Bytes, match.SelectedInstance);
+                ct.ThrowIfCancellationRequested();
+                return (DefaultSkinTextureReader.TryReadCachedOfficial(textureName, variant), null);
+            }, ct);
+            var (png, selected) = await (join is null ? Read(load.Token) : join(Read, load.Token));
             if (_disposed || revision != _revision) return;
-            if (local is { } match)
+            if (png is null && readOfficial is not null) png = await readOfficial(textureName, variant, load.Token);
+            if (_disposed || revision != _revision) return;
+            if (png is not null)
             {
-                var bitmap = Decode(match.Bytes, cape: false);
+                var bitmap = Decode(png, cape: false);
                 _skin?.Dispose(); _skin = bitmap;
-                if (HeadOnly) { _avatarPng = match.Bytes; _loadedAvatarRevision = revision; }
-                Description = textureName + (match.SelectedInstance ? Tr(" · 来自所选实例") : Tr(" · 来自其他已登记实例"));
-            }
-            else
-            {
-                var png = DefaultSkinTextureReader.TryReadCachedOfficial(textureName, variant);
-                if (png is null && readOfficial is not null) png = await readOfficial(textureName, variant, load.Token);
-                if (_disposed || revision != _revision) return;
-                if (png is not null)
+                if (HeadOnly) { _avatarPng = png; _loadedAvatarRevision = revision; }
+                Description = textureName + (selected switch
                 {
-                    var bitmap = Decode(png, cape: false);
-                    _skin?.Dispose(); _skin = bitmap;
-                    if (HeadOnly) { _avatarPng = png; _loadedAvatarRevision = revision; }
-                    Description = textureName + (legacy ? Tr(" · Minecraft 26.3 同名纹理参考") : Tr(" · 来自 Minecraft 官方默认纹理"));
-                }
-                else Description = textureName + (HeadOnly && _skin is not null ? Tr(" · 纹理未安装，保留上次头像") : Tr(" · 纹理未安装，显示模型示意"));
+                    true => Tr(" · 来自所选实例"),
+                    false => Tr(" · 来自其他已登记实例"),
+                    null => legacy ? Tr(" · Minecraft 26.3 同名纹理参考") : Tr(" · 来自 Minecraft 官方默认纹理")
+                });
             }
+            else Description = textureName + (HeadOnly && _skin is not null ? Tr(" · 纹理未安装，保留上次头像") : Tr(" · 纹理未安装，显示模型示意"));
         }
         catch (OperationCanceledException) when (load.IsCancellationRequested) { }
         catch (Exception error)

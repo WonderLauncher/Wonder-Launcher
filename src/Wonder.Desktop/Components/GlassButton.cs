@@ -82,10 +82,10 @@ internal sealed class GlassButton : Button
         ShortcutBackground.Set(_surface, IsPressed ? theme.Pressed : IsPointerOver ? theme.Hover : _selected ? theme.Active
             : _quiet && !IsFocused ? Brushes.Transparent : theme.Materials.GlassFace);
         // A quiet button keeps its face clear so the panel shows through, but its rim stays, so it still reads as a control.
-        _surface.BorderBrush = emphasized ? theme.Materials.ActiveGlassRim : IsPointerOver ? theme.Materials.HoverRim
+        _surface.BorderBrush = IsFocused ? theme.Focus : _selected ? theme.Materials.ActiveGlassRim : IsPointerOver ? theme.Materials.HoverRim
             : theme.Materials.GlassRim;
         _surface.BorderThickness = new Thickness(emphasized ? 2 : 1);
-        _surface.Opacity = IsEnabled ? 1 : .55;
-        Foreground = _quiet && !(IsPointerOver || emphasized) ? theme.Muted : theme.Text;
+        _surface.Opacity = IsEnabled ? 1 : .83;
+        Foreground = !IsEnabled || _quiet && !(IsPointerOver || emphasized) ? theme.Muted : theme.Text;
     }
 }

@@ -65,7 +65,7 @@ internal sealed partial class AccountManagerWindow
         _devicePanel = new StackPanel { Spacing = 12, IsVisible = false };
         _devicePanel.Children.Add(PageStyles.Hint(Tr("在微软官方网页输入以下设备码。只授权你主动发起的登录，不要向他人透露设备码。")));
         _deviceCode = PageStyles.Code("", selectable: true);
-        _deviceCode.FontSize = 32; _deviceCode.FontWeight = FontWeight.SemiBold; _deviceCode.Foreground = Palette.Accent;
+        _deviceCode.FontSize = 32; _deviceCode.FontWeight = FontWeight.SemiBold; _deviceCode.Foreground = Palette.AccentInk;
         AutomationProperties.SetName(_deviceCode, Tr("微软登录设备码")); _devicePanel.Children.Add(_deviceCode);
         _deviceExpiry = PageStyles.Hint(""); _devicePanel.Children.Add(_deviceExpiry);
         var actions = new WrapPanel();

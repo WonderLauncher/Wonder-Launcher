@@ -31,7 +31,9 @@ internal sealed partial class DownloadCenterWindow : ToolWindow
     private readonly TextBlock _title, _subtitle, _source;
     private readonly StatusTextBlock _status;
     private readonly ScrollViewer _scroll;
-    private int _page, _refreshPending;
+    private int _page, _refreshPending, _instancesPending;
+    private bool _deferredDownloads;
+    private long _catalogRevision = -1;
     private bool _closed;
 
     public DownloadCenterWindow(DownloadService downloads, InstanceService instances, Action openSettings,
@@ -70,7 +72,13 @@ internal sealed partial class DownloadCenterWindow : ToolWindow
         _status.Margin = new Thickness(0, 15, 0, 0); AutomationProperties.SetName(_status, Tr("下载中心状态"));
         Grid.SetRow(_status, 2); layout.Children.Add(_status); Content = layout;
         downloads.Changed += OnDownloadsChanged; instances.Changed += OnInstancesChanged;
-        Opened += (_, _) => UiOperation.Start(() => { RefreshInstances(); return LoadGameVersionsAsync(); }, () => _closed);
+        Opened += (_, _) => UiOperation.Start(() => { RefreshCatalog(); return LoadGameVersionsAsync(); }, () => _closed);
+        PropertyChanged += (_, args) =>
+        {
+            if (args.Property != WindowStateProperty && args.Property != IsVisibleProperty || !CanRefresh) return;
+            RefreshCatalog();
+            if (_deferredDownloads) RefreshDownloads();
+        };
         Closed += (_, _) =>
         {
             _closed = true; downloads.Changed -= OnDownloadsChanged; instances.Changed -= OnInstancesChanged;
@@ -116,19 +124,41 @@ internal sealed partial class DownloadCenterWindow : ToolWindow
         if (page == TasksPage) RefreshTasks();
     }
 
+    private bool CanRefresh => !_closed && IsVisible && WindowState != WindowState.Minimized;
+
     private void OnDownloadsChanged(object? sender, EventArgs e)
     {
         if (Interlocked.Exchange(ref _refreshPending, 1) != 0) return;
-        Dispatcher.UIThread.Post(() => { Interlocked.Exchange(ref _refreshPending, 0); if (!_closed) RefreshDownloads(); });
+        Dispatcher.UIThread.Post(() =>
+        {
+            Interlocked.Exchange(ref _refreshPending, 0);
+            if (CanRefresh) RefreshDownloads();
+            else _deferredDownloads = true;
+        });
     }
-    private void OnInstancesChanged(object? sender, EventArgs e) => Dispatcher.UIThread.Post(() =>
+
+    private void OnInstancesChanged(object? sender, EventArgs e)
     {
-        if (_closed) return;
+        if (Interlocked.Exchange(ref _instancesPending, 1) != 0) return;
+        Dispatcher.UIThread.Post(() =>
+        {
+            Interlocked.Exchange(ref _instancesPending, 0);
+            if (CanRefresh) RefreshCatalog();
+        });
+    }
+
+    private void RefreshCatalog()
+    {
+        var revision = _instances.CatalogRevision;
+        if (_catalogRevision == revision) return;
+        _catalogRevision = revision;
         RefreshInstances();
         RefreshGameInstallDirectory();
-    });
+    }
+
     private void RefreshDownloads()
     {
+        _deferredDownloads = false;
         _source.Text = Tr("下载源：") + SourceLabel(_downloads.Options.Source) + TrFormat($" · {_downloads.Options.ConcurrentFiles} 文件并发 · {_downloads.Options.ConnectionsPerFile} 连接/文件");
         if (_page == TasksPage) RefreshTasks();
         if (_downloads.StorageError is { } error) ShowStatus(error, true);

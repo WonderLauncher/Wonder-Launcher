@@ -43,7 +43,8 @@ internal sealed class DownloadCornerPanel : EditablePanel, IDisposable
     private readonly Border _listWell = new() { CornerRadius = new CornerRadius(12), BorderThickness = new Thickness(1), ClipToBounds = true };
     private readonly StackPanel _list = new() { Spacing = 8, Margin = new Thickness(10, 8, 12, 8) };
     private readonly ScrollViewer _scroll;
-    private (string Key, string State, int Percent, string Status)[] _shown = [];
+    private DownloadComponents.TaskRow[] _rows = [];
+    private bool _rowsDirty;
     private StackPlan _plan;
     private double _wellFit;
     private bool _hasList, _active, _failed, _noteError, _disposed;
@@ -161,13 +162,11 @@ internal sealed class DownloadCornerPanel : EditablePanel, IDisposable
 
         // The list is only worth its space when there is more than the current task, or a failure to look at.
         _hasList = rows.Length >= 2 || failed > 0;
-        var next = rows.Select(row => (row.Key, row.State, row.Percent, row.Status)).ToArray();
-        // Rows are rebuilt only when what they show changes, so a scrolled list keeps its position.
-        if (!next.SequenceEqual(_shown))
+        if (!_hasList) rows = [];
+        if (!_rows.AsSpan().SequenceEqual(rows))
         {
-            _shown = next;
-            _list.Children.Clear();
-            foreach (var row in rows) _list.Children.Add(DownloadComponents.TaskRowView(row));
+            _rows = rows;
+            _rowsDirty = true;
         }
         _open.IsEnabled = !_context.IsPreview;
         _backdrop.Refresh();
@@ -185,7 +184,7 @@ internal sealed class DownloadCornerPanel : EditablePanel, IDisposable
         ShortcutBackground.Set(_listWell, m.GlassFace);
         _listWell.BorderBrush = m.GlassRim;
         _source.Foreground = theme.Muted;
-        _percent.Foreground = theme.Accent;
+        _percent.Foreground = theme.AccentInk;
         _title.Foreground = _failed ? theme.Error : theme.Text;
         _status.Foreground = theme.Muted;
         _note.Foreground = _noteError ? theme.Error : theme.Muted;
@@ -199,11 +198,33 @@ internal sealed class DownloadCornerPanel : EditablePanel, IDisposable
             scale: s, wellMinimum: _wellFit);
     }
 
+    private void UpdateRows()
+    {
+        if (!_rowsDirty) return;
+        _rowsDirty = false;
+        var children = _list.Children;
+        for (var i = 0; i < _rows.Length; i++)
+        {
+            var model = _rows[i];
+            var index = i;
+            while (index < children.Count && ((DownloadComponents.TaskRowControl)children[index]).Value.Key != model.Key)
+                index++;
+            if (index == children.Count) children.Insert(i, DownloadComponents.TaskRowView(model));
+            else
+            {
+                if (index != i) children.Move(index, i);
+                ((DownloadComponents.TaskRowControl)children[i]).Update(model);
+            }
+        }
+        while (children.Count > _rows.Length) children.RemoveAt(children.Count - 1);
+    }
+
     private void Apply()
     {
         var s = Scale;
         _well.IsVisible = _plan.ShowWell;
         _listWell.IsVisible = _scroll.IsVisible = _plan.ShowExtra;
+        if (_plan.ShowExtra || !_hasList) UpdateRows();
         _percent.FontSize = 22 * s;
         _title.FontSize = 14 * s;
         _source.FontSize = _status.FontSize = _note.FontSize = WonderDesignTokens.BodySize * s;

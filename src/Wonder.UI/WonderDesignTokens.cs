@@ -9,7 +9,7 @@ public static class WonderDesignTokens
     public const double BodyLineHeight = 19, CardRadius = 12, Hairline = 1;
     public const double ButtonHeight = 34, IconSize = 20, FieldSpacing = 6, ProgressHeight = 6;
     public const double CardPaddingX = 20, CardPaddingY = 16;
-    public const double PressScale = .982;
+    public const double PressScale = .982, WidePressScale = .988;
     public const string MonoFamily = "Cascadia Mono,Consolas,monospace";
 }
 

@@ -98,16 +98,37 @@ public sealed partial class MainWindow
         if (args.Cancel)
         {
             if (_exitSavedRevision.HasValue) { _desktopMotion?.Stop(); _exitSavedRevision = null; }
-            if (!_waitingToClose) _downloads.CancelShutdown();
+            if (!_waitingToClose)
+            {
+                _restartForUpdate = false;
+                _downloads.CancelShutdown();
+            }
+            return;
+        }
+        if (_restartForUpdate && !CanRestartForUpdate())
+        {
+            _restartForUpdate = false;
+            args.Cancel = true;
+            _downloads.CancelShutdown();
             return;
         }
         _instances.CancelPreparation();
-        if (_forceClose) return;
+        if (_forceClose) { _restartForUpdate = false; return; }
         if (_waitingToClose) { args.Cancel = true; return; }
 
         _closeError = null;
         try
         {
+            // An earlier release, debounce or dialog close can already have tried and
+            // failed to persist the current value. Retry on every ordinary close.
+            var pendingSettings = _rangeSaveTimer.IsEnabled || _settingsError is not null && _settings != _lastStoredSettings;
+            if (!_settingsLoadFailed && pendingSettings && !SaveSettings())
+            {
+                args.Cancel = true;
+                _downloads.CancelShutdown();
+                SetCloseError(_settingsError!);
+                return;
+            }
             var accounts = _accounts.WaitForIdleAsync();
             var instances = WaitForDownloadsAndInstancesAsync(_downloads.PrepareForShutdownAsync());
             if (!accounts.IsCompletedSuccessfully || !instances.IsCompletedSuccessfully)
@@ -169,12 +190,28 @@ public sealed partial class MainWindow
         }
         if (_workspaceStorageClosed) return;
         _skipDesktopExit = skipExit;
-        try { Close(); }
+        try { RequestClose(); }
         finally { _skipDesktopExit = false; }
+    }
+
+    private void RequestClose()
+    {
+        try { Close(); }
+        finally
+        {
+            // An owned window can veto before OnClosing, including the second close
+            // after a storage wait or the desktop exit animation.
+            if (!_workspaceStorageClosed && !_waitingToClose && (!_exitSavedRevision.HasValue || _completingDesktopExit))
+            {
+                _restartForUpdate = false;
+                _downloads.CancelShutdown();
+            }
+        }
     }
 
     private void SetCloseError(string message)
     {
+        _restartForUpdate = false;
         _closeError = message + Tr(" 可以重试关闭，或强制退出。未完成保存的更改可能丢失。");
         UpdateStorageStatus();
     }
@@ -205,6 +242,7 @@ public sealed partial class MainWindow
     private void DisposeWorkspaceStorage()
     {
         _workspaceStorageClosed = true;
+        _rangeSaveTimer.Stop();
         _workspaceSaveTimer.Stop();
         _workspaceSaveTimer.Tick -= SaveWorkspaceAfterDelay;
         _workspace.Changed -= WorkspaceChanged;

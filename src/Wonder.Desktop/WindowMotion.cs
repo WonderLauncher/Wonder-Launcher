@@ -15,7 +15,7 @@ namespace Wonder.Desktop;
 internal sealed class WindowMotion
 {
     private static readonly MotionPreset Entrance = new(TimeSpan.FromMilliseconds(160), MotionEasing.CubicOut);
-    private static readonly MotionPreset Exit = new(TimeSpan.FromMilliseconds(160), MotionEasing.QuadraticIn);
+    private static readonly MotionPreset Exit = new(TimeSpan.FromMilliseconds(120), MotionEasing.QuadraticIn);
     private readonly MotionChannel _channel = WonderMotion.CreateChannel();
     private readonly ScaleTransform _scale = new();
     private readonly Control _surface;
@@ -156,7 +156,7 @@ public sealed partial class MainWindow
         _desktopMotion.Close(() =>
         {
             _completingDesktopExit = true;
-            try { Close(); }
+            try { RequestClose(); }
             finally { _completingDesktopExit = false; _exitSavedRevision = null; }
         });
     }

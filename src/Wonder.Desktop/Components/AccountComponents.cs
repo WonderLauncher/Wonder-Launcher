@@ -96,9 +96,9 @@ internal static class AccountComponents
             ToolTip.SetTip(button, help + Tr("\n点击切换账户"));
             badge.IsVisible = ShortcutText.Value(values, "alert") == "true";
             Paint();
-            button.IsEnabled = !context.IsPreview && ShortcutText.Value(values, "busy") != "true";
+            button.IsEnabled = !context.IsPreview && !service.IsBusy;
             avatar.Refresh();
-            var choices = ShortcutText.Value(values, "choices");
+            var choices = service.IsReadBlocked ? "" : ShortcutText.Value(values, "choices");
             var selected = ShortcutText.Value(values, "selected");
             if (choices + "|" + selected != shownChoices)
             {
@@ -180,7 +180,7 @@ internal static class AccountComponents
         {
             var profile = service.SelectedAccount;
             if (profile?.Id != context.Get("selected")) profile = null;
-            var instance = profile is null ? null : instances?.SelectedInstance;
+            var instance = profile?.Kind == AccountKind.Offline ? instances?.SelectedInstance : null;
             var alternatives = profile?.Kind == AccountKind.Offline ? instances?.Catalog.Instances : null;
             var key = AccountAvatarLoader.Key(profile, instance, alternatives);
             if (key == skinKey) return;
@@ -201,7 +201,12 @@ internal static class AccountComponents
             else
             {
                 next.LoadedTexture += () => ToolTip.SetTip(next, next.Description);
-                UiOperation.Start(() => AccountAvatarLoader.LoadAsync(next, profile, instance, alternatives, cache));
+                if (context.IsPreview && cache.Get(key) is { } cached)
+                {
+                    next.RestoreAvatar(cached);
+                    ToolTip.SetTip(next, cached.Description);
+                }
+                else UiOperation.Start(() => AccountAvatarLoader.LoadAsync(next, profile, instance, alternatives, cache));
             }
         }
         return new ComponentContent(holder, Refresh, dispose: () => avatar?.Dispose());
@@ -235,7 +240,7 @@ internal static class AccountComponents
             if (Dispatcher.UIThread.CheckAccess()) Changed?.Invoke(this, EventArgs.Empty);
             else Dispatcher.UIThread.Post(() => { if (_subscribed) Changed?.Invoke(this, EventArgs.Empty); });
         }
-        public void Invoke(string actionId, string? value) { if (actionId == "manage") openManager(); else if (actionId == "select" && value is not null) UiOperation.Start(() => service.SelectAsync(value)); }
+        public void Invoke(string actionId, string? value) { if (actionId == "manage") openManager(); else if (actionId == "select" && value is not null && !service.IsReadBlocked && !service.IsBusy) UiOperation.Start(() => service.SelectAsync(value)); }
         public void Dispose() { Suspend(); Changed = null; }
     }
 }

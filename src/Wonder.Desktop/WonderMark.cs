@@ -6,6 +6,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Shapes;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
+using Avalonia.Threading;
 using ShapePath = Avalonia.Controls.Shapes.Path;
 using Wonder.Core;
 
@@ -30,6 +31,7 @@ internal static class WonderMark
     private static readonly List<WeakReference<Window>> Windows = [];
     private static WindowIcon? _windowIcon;
     private static MarkColors? _iconColors;
+    private static bool _refreshQueued;
 
     /// <summary>
     /// One rendered icon for the current mark colours, shared by all running windows.
@@ -69,9 +71,21 @@ internal static class WonderMark
         if (WindowIcon is { } icon) window.Icon = icon;
     }
 
-    /// <summary>Called once after the complete palette update, never for individual brush changes.</summary>
+    // Palette brushes update immediately. Coalesce repeated changes before the next render into one native icon
+    // assignment per window. A newly created window still reads WindowIcon directly and never receives stale colours.
+    internal static void QueueWindowIcons()
+    {
+        if (_refreshQueued || Windows.Count == 0) return;
+        _refreshQueued = true;
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (_refreshQueued) RefreshWindowIcons();
+        }, DispatcherPriority.Render);
+    }
+
     public static void RefreshWindowIcons()
     {
+        _refreshQueued = false;
         RemoveWindows(null);
         if (Windows.Count == 0 || WindowIcon is not { } icon) return;
         foreach (var reference in Windows)

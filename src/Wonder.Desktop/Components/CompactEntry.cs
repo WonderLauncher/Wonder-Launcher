@@ -45,7 +45,7 @@ internal static class CompactEntry
         void Paint()
         {
             var theme = WonderThemeResources.Find(button) ?? Palette.Root;
-            glyphHost.Foreground = status == ShortcutStatus.Error ? theme.Error : theme.Accent;
+            glyphHost.Foreground = status == ShortcutStatus.Error ? theme.Error : theme.AccentInk;
             dot.Fill = status == ShortcutStatus.Error ? theme.Error : theme.Accent;
             dot.IsVisible = status != ShortcutStatus.None;
         }

@@ -20,8 +20,8 @@ public sealed partial class WorkspaceView
     // Outside stroke stays visible when a native floating preview covers the exact footprint.
     private sealed class LandingOutline : Control
     {
-        private readonly Pen _edge = new(Palette.Accent, 1.5);
-        private static readonly MotionPreset SettleMotion = new(TimeSpan.FromMilliseconds(150), MotionEasing.QuadraticOut);
+        private readonly Pen _edge = new(Palette.Focus, 1.5);
+        private static readonly MotionPreset SettleMotion = new(TimeSpan.FromMilliseconds(130), MotionEasing.QuadraticOut);
         private readonly MotionChannel _settle = WonderMotion.CreateChannel();
         private double _outset = 1.5;
         private Geometry? _sourceOutline;
@@ -127,7 +127,7 @@ public sealed partial class WorkspaceView
             if (gesture.CapturedLibrary != null)
             {
                 _landingOutline.Hide();
-                _dragText.Foreground = Palette.Accent;
+                _dragText.Foreground = Palette.AccentInk;
                 _dragText.Text = Tr("松开移除此快捷方式 · Esc 取消");
                 return;
             }
@@ -167,7 +167,7 @@ public sealed partial class WorkspaceView
 
     private void SetComponentDropHint(Area? source, Area? target, bool allowed)
     {
-        _dragText.Foreground = allowed ? Palette.Accent : Palette.Error;
+        _dragText.Foreground = allowed ? Palette.AccentInk : Palette.Error;
         _dragText.Text = (allowed, source, target) switch
         {
             (false, _, { Components.Count: >= 24 }) when source != target => Tr("功能区已满 · 松开取消"),

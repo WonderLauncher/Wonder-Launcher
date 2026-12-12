@@ -141,21 +141,36 @@ internal sealed class DesktopLayoutPackage
             throw new InvalidDataException(Tr("桌面布局包中的面板背景图不完整或已损坏。"));
     }
 
-    internal Task<string[]> InstallBackgroundsAsync(WorkspaceDocument candidate, string? dataDirectory) =>
-        Task.Run(() => InstallBackgrounds(candidate, dataDirectory));
+    internal Task<string[]> InstallBackgroundsAsync(WorkspaceDocument candidate, string? dataDirectory, ComponentItem[] previous) =>
+        Task.Run(() => InstallBackgrounds(candidate, dataDirectory, previous));
 
-    internal string[] InstallBackgrounds(WorkspaceDocument candidate, string? dataDirectory)
+    internal string[] InstallBackgrounds(WorkspaceDocument candidate, string? dataDirectory, ComponentItem[]? previous = null)
     {
         if (Backgrounds.Count == 0) return [];
         if (dataDirectory is null) throw new InvalidOperationException(Tr("当前工作区没有可写的背景图目录。"));
         var items = Shortcuts(candidate);
+        var builtIn = DefaultHomePreset.IsBuiltIn(this);
+        var used = new HashSet<string>(items.Select(item => item.Id), StringComparer.Ordinal);
         List<string> installed = [];
         try
         {
             foreach (var (index, bytes) in Backgrounds)
             {
-                var id = items[index].Id;
-                if (!ShortcutAppearance.SaveBackground(dataDirectory, id, bytes))
+                var target = items[index];
+                // A restore may keep the current launch shortcut if its local file is already identical.
+                // Never overwrite a previous layout's image or put a reused id in the rollback list.
+                if (builtIn && previous?.FirstOrDefault(old => old.DefinitionId == target.DefinitionId &&
+                    old.ApplicationId == target.ApplicationId && !used.Contains(old.Id) &&
+                    ShortcutAppearance.Matches(dataDirectory, old.Id, bytes)) is { } reusable)
+                {
+                    target.Id = reusable.Id;
+                    used.Add(target.Id);
+                    continue;
+                }
+                var id = target.Id;
+                var stored = builtIn ? ShortcutAppearance.InstallBuiltIn(dataDirectory, id, bytes)
+                    : ShortcutAppearance.SaveBackground(dataDirectory, id, bytes, overwrite: false);
+                if (!stored)
                     throw new IOException(Tr("无法保存桌面布局包中的背景图。"));
                 installed.Add(id);
             }

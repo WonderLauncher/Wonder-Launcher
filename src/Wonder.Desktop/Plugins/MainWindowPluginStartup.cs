@@ -48,7 +48,7 @@ public sealed partial class MainWindow
         }
         var host = new PluginStartupSequence
         {
-            Steps = [new("Wonder Launcher " + LauncherBuildInfo.Version),
+            Steps = [new("Wonder Launcher " + LauncherBuildInfo.DisplayVersion),
                 new(Tr("工作区已读取。")), new(Tr("插件已载入。"))]
         };
         _startupPlayback = new PluginStartupPlayback(new[] { host }.Concat(_startupContributions));

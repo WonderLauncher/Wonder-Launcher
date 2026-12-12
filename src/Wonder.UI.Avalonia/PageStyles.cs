@@ -63,7 +63,7 @@ public static class PageStyles
     {
         TextTone.Primary => WonderThemeResources.TextKey,
         TextTone.Muted => WonderThemeResources.MutedKey,
-        TextTone.Accent => WonderThemeResources.AccentKey,
+        TextTone.Accent => WonderThemeResources.AccentInkKey,
         TextTone.Error => WonderThemeResources.ErrorKey,
         _ => throw new ArgumentOutOfRangeException(nameof(tone))
     };
@@ -92,7 +92,7 @@ public static class PageStyles
         {
             Text = "›", FontSize = 22, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center
         };
-        BindBrush(arrow, TextBlock.ForegroundProperty, WonderThemeResources.AccentKey);
+        BindBrush(arrow, TextBlock.ForegroundProperty, WonderThemeResources.AccentInkKey);
         return arrow;
     }
 
@@ -114,6 +114,8 @@ public static class PageStyles
     public static ProgressBar ProgressBar(string automationName, bool indeterminate = false)
     {
         var bar = new ProgressBar { Minimum = 0, Maximum = 100, Height = WonderDesignTokens.ProgressHeight, IsIndeterminate = indeterminate };
+        BindBrush(bar, global::Avalonia.Controls.ProgressBar.ForegroundProperty, WonderThemeResources.FocusKey);
+        BindBrush(bar, global::Avalonia.Controls.ProgressBar.BackgroundProperty, "Wonder.Sunken");
         AutomationProperties.SetName(bar, automationName);
         return bar;
     }

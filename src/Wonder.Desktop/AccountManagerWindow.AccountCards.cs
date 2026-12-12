@@ -91,7 +91,7 @@ internal sealed partial class AccountManagerWindow
             _server.Text = serverName; _server.IsVisible = serverName is not null;
             AutomationProperties.SetName(Button, Tr("查看账户 ") + account.Username);
             _surface.Background = viewed ? Palette.Active : Palette.Surface;
-            _surface.BorderBrush = viewed ? Palette.Accent : Palette.Line;
+            _surface.BorderBrush = viewed ? Palette.Focus : Palette.Line;
             _surface.BorderThickness = new Thickness(viewed ? 2 : 1);
             var key = AccountAvatarLoader.Key(account, instance, alternatives);
             if (_avatarKey == key) return;

@@ -12,7 +12,10 @@ using static Wonder.Core.LauncherText;
 
 namespace Wonder.Desktop;
 
-internal sealed record LauncherRelease(Version Version, Uri Notes, LauncherReleaseAsset? Asset);
+internal sealed record LauncherRelease(Version Version, Uri Notes, LauncherReleaseAsset? Asset)
+{
+    public string DisplayVersion => LauncherBuildInfo.ForDisplay(Version);
+}
 internal sealed record LauncherReleaseAsset(Uri Url, long Size, string Sha256);
 
 internal sealed class LauncherReleaseClient(HttpClient http, string tagSuffix = "")

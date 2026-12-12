@@ -103,7 +103,7 @@ internal sealed class InstanceManagerWindow : ToolWindow
         var identity = new StackPanel { Spacing = 4 };
         _detailTitle.FontSize = 20; _detailTitle.Foreground = Palette.Text; _detailTitle.FontWeight = FontWeight.SemiBold;
         _detailTitle.TextTrimming = TextTrimming.CharacterEllipsis; _detailTitle.TextWrapping = TextWrapping.NoWrap;
-        _detailVersion.Foreground = Palette.Accent;
+        _detailVersion.Foreground = Palette.AccentInk;
         identity.Children.Add(_detailTitle); identity.Children.Add(_detailVersion);
         var detailIdentity = new Grid { ColumnDefinitions = new ColumnDefinitions("48,12,*") };
         detailIdentity.Children.Add(_detailIcon); Grid.SetColumn(identity, 2); detailIdentity.Children.Add(identity);

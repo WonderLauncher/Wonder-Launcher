@@ -57,7 +57,6 @@ public sealed partial class MainWindow : Window
         FontFamily = new FontFamily(OperatingSystem.IsLinux()
             ? "Noto Sans CJK SC,Noto Sans CJK TC,WenQuanYi Micro Hei,DejaVu Sans,sans-serif"
             : "Microsoft YaHei UI,Microsoft YaHei,Segoe UI,sans-serif");
-        WonderMark.ApplyIcon(this);
         try
         {
             System.IO.Directory.CreateDirectory(dataDirectory);
@@ -184,6 +183,7 @@ public sealed partial class MainWindow : Window
         layout.Children.Add(_workspace);
         Content = new Border { BorderBrush = Palette.Line, BorderThickness = new Thickness(1), Child = layout };
         InitializeSettings(newDefaultHome, settingsMissing, startup);
+        WonderMark.ApplyIcon(this);
         if (newDefaultHome) WorkspaceChanged(_workspace, EventArgs.Empty);
         UpdateStorageStatus();
         Opened += PlayDesktopEntrance;
@@ -325,7 +325,7 @@ public sealed partial class MainWindow : Window
         _saveStatus.Content = _waitingToClose ? Tr("等待本地操作完成…") :
             _closeError != null ? _error != null ? Tr("工作区未保存 · 点击查看") : Tr("关闭未完成 · 点击查看") :
             _settingsError != null ? Tr("设置存储异常 · 点击查看") :
-            _error != null ? Tr("工作区未保存 · 点击查看") : "WONDER  /  " + LauncherBuildInfo.Version;
+            _error != null ? Tr("工作区未保存 · 点击查看") : "WONDER  /  " + LauncherBuildInfo.DisplayVersion;
         _saveStatus.Foreground = _error == null && _settingsError == null && _closeError == null ? Palette.Muted : Palette.Error;
     }
 
@@ -341,7 +341,7 @@ public sealed partial class MainWindow : Window
             Tr("恢复：展开后拖动朝向工作区的边向内放大，松开恢复普通功能区。\n") +
             Tr("组件：短按按钮操作，长按后可在本区或跨功能区移动。\n") +
             Tr("定位：右键“拖动工作区中心”，拖动画布平移原点与组件；十字轴显示原点，离屏箭头提示方向。Esc 退出，右键可重置中心或整理组件。\n") +
-            Tr("组件大小：个性化设置统一缩放桌面组件（50%–200%），组件中心位置不变。\n") +
+            Tr("可在个性化设置中将组件缩放至 50%–200%。保留默认主页排布时，空间不足会临时显示一行图标。\n") +
             Tr("网格：个性化设置开启组件网格对齐，以功能区原点划分 20 DIP 方格，拖放对齐边缘；特殊自由移动插件可不吸附。\n") +
             Tr("取消：按 Esc 或切换窗口；移动组件/换区时在工作区外松开也会取消。\n\n") +
             Tr("提示：鼠标按住或跨窗口拖放时，悬浮提示暂停显示；操作提示继续保留。\n\n") +

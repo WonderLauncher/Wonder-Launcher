@@ -13,7 +13,7 @@ internal sealed partial class SettingsWindow
 {
     private Control CreateUpdateSection(LauncherUpdates updates, Func<string?>? restartToInstall)
     {
-        var section = Section(Tr("启动器更新"), TrFormat($"当前版本 {LauncherBuildInfo.Version} · {updates.Edition}"));
+        var section = Section(Tr("启动器更新"), TrFormat($"当前版本 {LauncherBuildInfo.DisplayVersion} · {updates.Edition}"));
         var automatic = new ToggleSwitch { OffContent = Tr("关闭"), OnContent = Tr("开启"), IsChecked = updates.Automatic };
         var synchronizing = false;
         if (updates.CanInstall)

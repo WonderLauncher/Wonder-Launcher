@@ -20,16 +20,16 @@ internal sealed class WorkspaceCenterOverlay(Area area) : Control
         var height = Bounds.Height;
         if (width < 24 || height < 24) return;
         using var clip = context.PushClip(new Rect(Bounds.Size));
-        var pen = new Pen(Palette.Accent, 1, DashStyle.Dash);
+        var pen = new Pen(Palette.Focus, 1, DashStyle.Dash);
         if (Origin.Y >= 0 && Origin.Y <= height)
             context.DrawLine(pen, new Point(0, Origin.Y), new Point(width, Origin.Y));
         if (Origin.X >= 0 && Origin.X <= width)
             context.DrawLine(pen, new Point(Origin.X, 0), new Point(Origin.X, height));
         if (!OriginOutside)
         {
-            context.DrawEllipse(Palette.Background, new Pen(Palette.Accent, 2), Origin, 7, 7);
-            context.DrawLine(new Pen(Palette.Accent, 2), Origin - new Vector(12, 0), Origin + new Vector(12, 0));
-            context.DrawLine(new Pen(Palette.Accent, 2), Origin - new Vector(0, 12), Origin + new Vector(0, 12));
+            context.DrawEllipse(Palette.Background, new Pen(Palette.Focus, 2), Origin, 7, 7);
+            context.DrawLine(new Pen(Palette.Focus, 2), Origin - new Vector(12, 0), Origin + new Vector(12, 0));
+            context.DrawLine(new Pen(Palette.Focus, 2), Origin - new Vector(0, 12), Origin + new Vector(0, 12));
         }
         else
         {
@@ -49,10 +49,10 @@ internal sealed class WorkspaceCenterOverlay(Area area) : Control
                 drawing.LineTo(tip - unit * 17 - normal * 8);
                 drawing.EndFigure(true);
             }
-            context.DrawGeometry(Palette.Accent, null, geometry);
+            context.DrawGeometry(Palette.Focus, null, geometry);
         }
         var text = new FormattedText(TrFormat($"中心 ({area.CenterX:0}, {area.CenterY:0}) · 拖动画布平移 · Esc 退出"),
-            CultureInfo.CurrentCulture, FlowDirection.LeftToRight, new Typeface(FontFamily.Default), 12, Palette.Accent);
+            CultureInfo.CurrentCulture, FlowDirection.LeftToRight, new Typeface(FontFamily.Default), 12, Palette.AccentInk);
         context.DrawRectangle(Palette.Background, null, new Rect(8, 8, Math.Min(width - 16, text.Width + 16), 26));
         context.DrawText(text, new Point(16, 12));
     }

@@ -70,6 +70,7 @@ internal sealed class PluginDesktopObservation : IDisposable
             }),
             Window.WindowStateProperty.Changed.AddClassHandler<Window>((window, _) =>
             {
+                if (window.WindowState == WindowState.Minimized) Clear(window);
                 if (!_disposed && _windows.Contains(window))
                     _hub.RecordInteraction("window.state", window.Title ?? Tr("启动器"), window.WindowState.ToString());
             }),
@@ -100,6 +101,11 @@ internal sealed class PluginDesktopObservation : IDisposable
 
     private bool ObservePosition(TopLevel surface, Point point, Window window)
     {
+        if (!window.IsActive || !window.IsVisible || window.WindowState == WindowState.Minimized)
+        {
+            Clear(window);
+            return false;
+        }
         if (!new Rect(surface.Bounds.Size).Contains(point)) { Clear(surface); return false; }
         _lastSurface = surface;
         _hub.MovePointer(point.X, point.Y,

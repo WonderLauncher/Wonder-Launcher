@@ -33,7 +33,7 @@ internal sealed class InstanceBrowserCard : Border
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
         var content = new StackPanel { Spacing = 5 };
         content.Children.Add(new TextBlock { Text = title, FontSize = 14, FontWeight = FontWeight.SemiBold, Foreground = Palette.Text, TextWrapping = TextWrapping.Wrap });
-        content.Children.Add(new TextBlock { Text = version, FontSize = 11, LineHeight = 16, Foreground = Palette.Accent, TextWrapping = TextWrapping.Wrap });
+        content.Children.Add(new TextBlock { Text = version, FontSize = 11, LineHeight = 16, Foreground = Palette.AccentInk, TextWrapping = TextWrapping.Wrap });
         content.Children.Add(new TextBlock { Text = path, FontSize = 10, LineHeight = 15, Foreground = Palette.Muted, TextWrapping = TextWrapping.Wrap });
         Control selectionContent = content;
         if (instance is not null)
