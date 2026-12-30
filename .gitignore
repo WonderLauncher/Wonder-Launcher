@@ -30,6 +30,20 @@ Thumbs.db
 /tests/
 /tools/
 /src/Wonder.Plugin.*/
+# Independent tools, optional kernel, Fabric modules and their local distribution scripts.
+/src/Wonder.CampCheck/
+/src/Wonder.ControlRoom/
+/src/Wonder.EastGate/
+/src/Wonder.GameBridge/
+/src/Wonder.GameNote/
+/src/Wonder.PocketQuest/
+/src/Wonder.StarShelf/
+/src/Wonder.TravelBook/
+/packaging/Wonder.BundleToolPreview.ps1
+/packaging/Wonder.NewTool.ps1
+/packaging/Wonder.PackageControlRoom.ps1
+/packaging/Wonder.PackageTool.ps1
+/packaging/Wonder.PublishToolSdk.ps1
 /packaging/Wonder.PackagePleaseWait.ps1
 /packaging/Wonder.PackageWorkspaceTutorial.ps1
 /packaging/Wonder.BuildPleaseWaitAgent.ps1
@@ -67,3 +81,4 @@ Thumbs.db
 !/Guides/32-native-cross-platform.md
 !/Guides/33-download-center.md
 !/Guides/35-plugins.md
+!/Guides/38-source-and-editions.md

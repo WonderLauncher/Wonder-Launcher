@@ -276,26 +276,8 @@ public sealed partial class PluginManager
             throw new InvalidDataException(Tr("插件路径不能是链接：") + Path.GetFileName(path));
     }
 
-    private static string[] SplitRelativePath(string value)
-    {
-        if (!HasText(value, 512))
-            throw new InvalidDataException(Tr("插件文件路径无效。"));
-        var segments = value.Split('/');
-        if (!segments.All(IsPathSegment))
-            throw new InvalidDataException(Tr("插件文件路径无效：") + value);
-        return segments;
-    }
-
-    private static bool IsPathSegment(string segment)
-    {
-        if (segment.Length is 0 or > 255 || segment.EndsWith('.') || segment.EndsWith(' ') ||
-            segment.Any(character => char.IsControl(character) || "<>:\"/\\|?*".Contains(character)))
-            return false;
-        var stem = segment.Split('.', 2)[0].TrimEnd(' ').ToUpperInvariant();
-        return stem is not ("CON" or "PRN" or "AUX" or "NUL" or "CONIN$" or "CONOUT$") &&
-            !(stem.Length == 4 && (stem.StartsWith("COM", StringComparison.Ordinal) || stem.StartsWith("LPT", StringComparison.Ordinal)) &&
-                "123456789¹²³".Contains(stem[3]));
-    }
+    private static string[] SplitRelativePath(string value) => Packages.PackagePaths.SplitRelativePath(value);
+    private static bool IsPathSegment(string segment) => Packages.PackagePaths.IsPathSegment(segment);
 
     private static bool IsId(string? value) => value is { Length: > 0 and <= 80 } &&
         char.IsAsciiLetterOrDigit(value[0]) &&

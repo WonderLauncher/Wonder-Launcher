@@ -7,6 +7,7 @@ using Avalonia.Styling;
 using Avalonia.Themes.Fluent;
 using Avalonia.Threading;
 using Wonder.Core;
+using Wonder.Desktop.Hosting;
 
 namespace Wonder.Desktop;
 
@@ -29,9 +30,8 @@ public sealed class WonderApplication : Avalonia.Application
         {
             var preferences = new LauncherStartupPreferences(LauncherStartupPreferences.DetectLanguage(),
                 () => LauncherStartupPreferences.DetectTheme(PlatformSettings));
-            var window = new MainWindow(null, null, null, preferences);
-            window.PrepareDailyStartupLogo();
-            desktop.MainWindow = window;
+            var host = new LauncherHost(LauncherDataPaths.RootDirectory, preferences);
+            desktop.MainWindow = host.CreateWindow(desktop.Args?.Contains("--safe-mode", StringComparer.Ordinal) == true);
         }
         base.OnFrameworkInitializationCompleted();
     }

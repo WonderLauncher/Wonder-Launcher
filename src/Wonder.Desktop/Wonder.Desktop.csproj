@@ -2,6 +2,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
+    <!-- Editor documentation belongs to the author kit, not to the single-file launcher. -->
+    <PublishReferencesDocumentationFiles Condition="'$(PublishSingleFile)' == 'true'">false</PublishReferencesDocumentationFiles>
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>

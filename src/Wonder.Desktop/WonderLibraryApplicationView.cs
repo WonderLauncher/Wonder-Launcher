@@ -23,8 +23,12 @@ internal sealed class WonderLibraryApplicationView : Border
     internal ComponentView Operations { get; }
     internal ComponentRegistration? Registration { get; }
 
-    public WonderLibraryApplicationView(ComponentDefinition definition, ComponentRegistration? registration, ComponentView operations, bool expanded, Action<bool> expansionChanged)
+    internal string DisplayTitle { get; }
+
+    public WonderLibraryApplicationView(ComponentDefinition definition, ComponentRegistration? registration, ComponentView operations, bool expanded, Action<bool> expansionChanged,
+        Action? newApplication = null, Action? removeApplication = null)
     {
+        DisplayTitle = definition.Title;
         Registration = registration;
         Operations = operations;
         Width = 292;
@@ -49,12 +53,38 @@ internal sealed class WonderLibraryApplicationView : Border
         ToolTip.SetTip(DragHandle, Tr("拖到功能区创建快捷方式"));
 
         var toggle = new ToggleButton { IsChecked = expanded, VerticalAlignment = VerticalAlignment.Center };
-        Grid.SetColumn(toggle, 1);
-        var header = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 6 };
+        var hasAction = newApplication != null || removeApplication != null;
+        var header = new Grid { ColumnDefinitions = new ColumnDefinitions(hasAction ? "*,Auto,Auto" : "*,Auto"), ColumnSpacing = 6 };
         header.Children.Add(DragHandle);
+        if (newApplication is not null)
+        {
+            var add = PageStyles.Button(Tr("新建"), TrFormat($"新建独立应用 {definition.Title}"), newApplication, default(Thickness));
+            ToolTip.SetTip(add, Tr("新建一份空白应用，单独保存数据。"));
+            Grid.SetColumn(add, 1);
+            header.Children.Add(add);
+        }
+        var confirmation = new StackPanel { Spacing = 6, IsVisible = false };
+        if (removeApplication is not null)
+        {
+            var remove = PageStyles.Button(Tr("移除"), TrFormat($"移除独立应用 {definition.Title}"),
+                () => confirmation.IsVisible = true, default(Thickness));
+            Grid.SetColumn(remove, 1);
+            header.Children.Add(remove);
+            confirmation.Children.Add(PageStyles.Body(Tr("仅移除这一份应用及其数据，操作无法撤销。请先移除它在工作区的快捷方式。")));
+            var options = new WrapPanel();
+            options.Children.Add(PageStyles.Button(Tr("取消"), TrFormat($"取消移除 {definition.Title}"), () => confirmation.IsVisible = false));
+            options.Children.Add(PageStyles.Button(Tr("确认移除"), TrFormat($"确认移除 {definition.Title}"), () =>
+            {
+                confirmation.IsVisible = false;
+                removeApplication();
+            }));
+            confirmation.Children.Add(options);
+        }
+        Grid.SetColumn(toggle, hasAction ? 2 : 1);
         header.Children.Add(toggle);
         var layout = new StackPanel { Spacing = 8 };
         layout.Children.Add(header);
+        if (removeApplication is not null) layout.Children.Add(confirmation);
         layout.Children.Add(PageStyles.Hint(definition.Description));
         layout.Children.Add(Operations);
         Child = layout;

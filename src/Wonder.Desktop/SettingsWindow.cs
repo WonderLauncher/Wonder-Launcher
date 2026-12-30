@@ -336,6 +336,7 @@ internal sealed partial class SettingsWindow : ToolWindow
     }
 
     public void ShowLauncherSettings() => SelectCategory(2);
+    internal void ShowPersonalization() => SelectCategory(0);
 
     internal void ShowGameMemorySettings()
     {

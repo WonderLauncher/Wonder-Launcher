@@ -23,6 +23,7 @@ internal sealed partial class PluginManagerWindow : ToolWindow
     private const string LegacyMirrorRepositoryUrl = "https://cdn.jsdelivr.net/gh/TouristH/Wonder-Plugins@main/public/v1/index.json";
     private readonly PluginManager _manager;
     private readonly Action<string>? _openGuide;
+    private readonly Action? _openExtensions;
     private readonly StackPanel _installed = new() { Spacing = 12 };
     private readonly StackPanel _available = new() { Spacing = 12 };
     private readonly ComboBox _repository = new() { ItemsSource = new[] { Tr("原版源（GitHub）"), Tr("镜像源（jsDelivr）") }, SelectedIndex = 0, MinWidth = 160 };
@@ -38,10 +39,11 @@ internal sealed partial class PluginManagerWindow : ToolWindow
     private string? _catalogSource;
     private int _refreshPending;
 
-    public PluginManagerWindow(PluginManager manager, Action<string>? openGuide = null)
+    public PluginManagerWindow(PluginManager manager, Action<string>? openGuide = null, Action? openExtensions = null)
     {
         _manager = manager;
         _openGuide = openGuide;
+        _openExtensions = openExtensions;
         Title = Tr("插件 · Wonder Launcher");
         Width = 980;
         Height = 740;
@@ -98,6 +100,7 @@ internal sealed partial class PluginManagerWindow : ToolWindow
     {
         var page = new Grid { RowDefinitions = new RowDefinitions("Auto,Auto,*"), Margin = new Thickness(0, 16, 0, 0) };
         var tools = new WrapPanel { Orientation = Orientation.Horizontal };
+        if (_openExtensions is not null) tools.Children.Add(ActionButton(Tr("新版扩展与课程…"), _openExtensions));
         tools.Children.Add(ActionButton(Tr("打开本地插件目录"), () => OpenDirectory(_manager.RootDirectory)));
         tools.Children.Add(ActionButton(Tr("导入 ZIP"), () => UiOperation.Start(ImportAsync, () => _closed)));
         tools.Children.Add(ActionButton(Tr("刷新本地插件"), () => UiOperation.Start(() => RunAsync(Tr("正在读取本地插件…"), _ =>

@@ -8,6 +8,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
+using Avalonia.Threading;
 using Wonder.Desktop.Components;
 using Wonder.Extensibility.Contracts;
 using Wonder.Workspace;
@@ -159,19 +160,28 @@ internal sealed class ComponentLibraryView : Border
         var query = _search.Text?.Trim() ?? "";
         var previous = _entries.ToDictionary(entry => entry.Operations.Item);
         var matches = new List<WonderLibraryApplicationView>();
+        var numbers = new Dictionary<string, int>(StringComparer.Ordinal);
         foreach (var item in _items)
         {
             var registration = _workspace.Components.Registry.Find(item.DefinitionId);
             var definition = registration?.Definition ?? _workspace.Components.GetDefinition(item);
+            var primary = false;
+            if (registration?.AllowNewApplication == true)
+            {
+                var index = numbers[item.DefinitionId] = numbers.GetValueOrDefault(item.DefinitionId) + 1;
+                primary = index == 1;
+                if (!primary) definition = definition with { Title = definition.Title + " · " + index };
+            }
             if (!definition.Title.Contains(query, StringComparison.OrdinalIgnoreCase) &&
                 !definition.Description.Contains(query, StringComparison.OrdinalIgnoreCase) &&
                 !definition.Id.Contains(query, StringComparison.OrdinalIgnoreCase)) continue;
-            if (previous.TryGetValue(item, out var existing) && ReferenceEquals(existing.Registration, registration))
+            if (previous.TryGetValue(item, out var existing) && ReferenceEquals(existing.Registration, registration)
+                && existing.DisplayTitle == definition.Title)
             {
                 previous.Remove(item);
                 matches.Add(existing);
             }
-            else matches.Add(CreateEntry(item, definition, registration));
+            else matches.Add(CreateEntry(item, definition, registration, primary));
         }
         foreach (var removed in previous.Values)
         {
@@ -192,7 +202,41 @@ internal sealed class ComponentLibraryView : Border
         RefreshPlacement();
     }
 
-    private WonderLibraryApplicationView CreateEntry(ComponentItem item, ComponentDefinition definition, ComponentRegistration? registration)
+    private void NewApplication(ComponentItem source)
+    {
+        var document = _workspace.Document;
+        if (!document.Library.Contains(source) || _workspace.Components.Registry.Find(source.DefinitionId)?.AllowNewApplication != true) return;
+        if (document.Library.Count >= WorkspaceDocument.MaximumLibrarySize)
+        {
+            _status.Text = Tr("组件库中的应用数量已达上限。");
+            return;
+        }
+        var app = document.CreateApplication(source.DefinitionId);
+        RefreshItems(document.Library.ToArray());
+        _workspace.Components.NotifyLayoutChanged();
+        _status.Text = Tr("已新建独立应用。拖出它的快捷方式即可共享这份新数据。");
+        Dispatcher.UIThread.Post(() => _entries.FirstOrDefault(e => e.Operations.Item == app)?.BringIntoView(), DispatcherPriority.Loaded);
+    }
+
+    private void RemoveCopy(ComponentItem app)
+    {
+        var document = _workspace.Document;
+        if (!document.Library.Contains(app) || _workspace.Components.Registry.Find(app.DefinitionId)?.AllowNewApplication != true ||
+            document.Library.First(item => item.DefinitionId == app.DefinitionId) == app) return;
+        if (document.Areas.Any(area => area.Components.Any(shortcut => shortcut.ApplicationId == app.Id)))
+        {
+            _status.Text = Tr("请先移除这份应用在工作区中的快捷方式。");
+            return;
+        }
+        document.Library.Remove(app);
+        RefreshItems(document.Library.ToArray());
+        _workspace.Components.ReleaseApplication(app);
+        _workspace.Components.NotifyLayoutChanged();
+        _status.Text = Tr("已移除这份应用，其余应用的数据不变。");
+    }
+
+    private WonderLibraryApplicationView CreateEntry(ComponentItem item, ComponentDefinition definition,
+        ComponentRegistration? registration, bool primary)
     {
         var scale = Math.Min(1, 252 / definition.Width);
         var preview = new ComponentView(item, _workspace.Components)
@@ -207,7 +251,8 @@ internal sealed class ComponentLibraryView : Border
         {
             if (expanded) _collapsedApplications.Remove(item.Id);
             else _collapsedApplications.Add(item.Id);
-        });
+        }, primary ? () => NewApplication(item) : null,
+            !primary && registration?.AllowNewApplication == true ? () => RemoveCopy(item) : null);
         WireDrag(entry.DragHandle, item, definition.Title);
         return entry;
     }

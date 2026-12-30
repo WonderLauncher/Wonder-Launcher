@@ -26,7 +26,7 @@ $paths = @(
     'Guides/22-instance-selection-and-directory-actions.md','Guides/26-account-management.md','Guides/28-login-diagnostics-and-default-skins.md'
     'Guides/30-layered-skins-capes-and-avatars.md','Guides/31-linux-trial.md','Guides/32-native-cross-platform.md'
     'Guides/33-download-center.md','Guides/37-lightweight-distribution.md'
-    if ($plugins) { 'Guides/35-plugins.md' }
+    if ($plugins) { 'Guides/35-plugins.md'; 'Guides/38-source-and-editions.md' }
     foreach ($item in (Get-InputFiles (Join-Path $Root 'ThirdPartyLicenses'))) {
         if ($item.Name -notmatch '(?i)(license|copyright|notice|copying|GPL|apache|artistic|MIT\.|CC-BY|^SOURCE\.md$|^DEPENDENCIES\.json$)') { continue }
         if (!$plugins -and $item.Name -in @('Three.js-LICENSE.txt','WebView2-LICENSE.txt','WebView2-NOTICE.txt')) { continue }

@@ -18,6 +18,7 @@ public sealed class DownloadService : IDisposable
     private bool _draining, _disposed, _journalBlocked, _shutdownRequested;
     private Task _drainTask = Task.CompletedTask;
     public IDownloadCatalog Catalog { get; }
+    public IResourceSources? Sources { get; }
     public event EventHandler? Changed;
     public string? StorageError { get; private set; }
     public DownloadOptions Options { get { lock (_gate) return _options; } }
@@ -32,8 +33,9 @@ public sealed class DownloadService : IDisposable
     }
 
     public DownloadService(IDownloadCatalog catalog, string? journalPath = null, Func<string, Task>? import = null,
-        GameFileOperationCoordinator? fileCoordinator = null)
+        GameFileOperationCoordinator? fileCoordinator = null, IResourceSources? sources = null)
     {
+        Sources = sources;
         Catalog = catalog; _journalPath = journalPath; _import = import;
         _fileCoordinator = fileCoordinator ?? new();
         if (journalPath is null || !File.Exists(journalPath)) return;
@@ -71,6 +73,7 @@ public sealed class DownloadService : IDisposable
     public string QueueResource(ResourceInstallRequest request)
     {
         var title = request.Project.Title + " · " + request.Version.VersionNumber;
+        if (request.Project.Origin is { } source) title += " · " + source.Title;
         if (!request.DownloadOnly && request.DataPackWorld is { } world) title += " · " + world.DirectoryName;
         return Enqueue(title, null, request);
     }
@@ -162,7 +165,7 @@ public sealed class DownloadService : IDisposable
             // Installs own the entire new directory. Resource tasks are serialized and may share
             // an existing instance, but two pending versions of the same project are ambiguous.
             var sameProject = other.Resource?.Project is { } existing && resource?.Project is { } requested &&
-                existing.Provider == requested.Provider && existing.Id == requested.Id &&
+                existing.SourceId == requested.SourceId && existing.Id == requested.Id &&
                 WonderPath.Comparer.Equals(other.Resource.DataPackWorld?.DirectoryName, resource.DataPackWorld?.DirectoryName);
             if (createsInstance || CreatesInstance(other.Game, other.Resource) ||
                 sameProject)
@@ -210,7 +213,10 @@ public sealed class DownloadService : IDisposable
                 });
                 var path = job.Game is { } game
                     ? await Catalog.InstallGameAsync(game, job.Options, progress, cancel.Token).ConfigureAwait(false)
-                    : await Catalog.InstallResourceAsync(job.Resource!, job.Options, progress, cancel.Token).ConfigureAwait(false);
+                    : job.Resource!.Project.Origin is null
+                        ? await Catalog.InstallResourceAsync(job.Resource, job.Options, progress, cancel.Token).ConfigureAwait(false)
+                        : await (Sources ?? throw new InvalidOperationException(Tr("扩展资源来源未启用。")))
+                            .InstallAsync(job.Resource, progress, cancel.Token).ConfigureAwait(false);
                 // A final rename may finish after shutdown cancellation. Keep that job paused
                 // for recovery; shutdown also awaits this drain if an import already started.
                 bool stopping;

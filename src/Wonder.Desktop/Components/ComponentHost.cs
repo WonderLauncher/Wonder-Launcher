@@ -9,6 +9,12 @@ using static Wonder.Core.LauncherText;
 
 namespace Wonder.Desktop.Components;
 
+internal interface ILibraryState : IComponentState
+{
+    string ApplicationId { get; }
+    void Update(IReadOnlyDictionary<string, string?> changes);
+}
+
 internal enum ComponentRunStatus { Loading, Ready, Suspended, Faulted, Unavailable, Disposed }
 
 /// <summary>Owns application runtimes for a workspace, independently of transient views and shortcuts.</summary>
@@ -70,6 +76,11 @@ internal sealed class ComponentHost : IDisposable
     {
         foreach (var entry in _applications.Values.ToArray())
             if (definitionIds.Contains(entry.Application.DefinitionId)) entry.DefinitionChanged();
+    }
+
+    internal void ReleaseApplication(ComponentItem application)
+    {
+        if (_applications.Remove(application.Id, out var entry)) entry.Dispose();
     }
 
     internal void RemoveDefinitions(IReadOnlySet<string> definitionIds)
@@ -249,8 +260,9 @@ internal sealed class ComponentHost : IDisposable
             Changed = null;
         }
 
-        private sealed class StateAccess(Entry entry) : IComponentState
+        private sealed class StateAccess(Entry entry) : ILibraryState
         {
+            public string ApplicationId => entry.Application.Id;
             private bool _active = true;
             public IReadOnlyDictionary<string, string> Snapshot =>
                 new ReadOnlyDictionary<string, string>(new Dictionary<string, string>(entry.Application.State, StringComparer.Ordinal));
@@ -265,6 +277,29 @@ internal sealed class ComponentHost : IDisposable
                     throw new ArgumentException(Tr("组件数据超出了允许的大小。"));
                 if (entry.Application.State.TryGetValue(key, out var previous) && previous == value) return;
                 entry.Application.State[key] = value;
+                Saved();
+            }
+
+            // Publish one consistent change to all views and the workspace save queue.
+            public void Update(IReadOnlyDictionary<string, string?> changes)
+            {
+                ObjectDisposedException.ThrowIf(!_active, this);
+                Dispatcher.UIThread.VerifyAccess();
+                var data = new Dictionary<string, string>(entry.Application.State, StringComparer.Ordinal);
+                foreach (var (key, value) in changes)
+                {
+                    if (string.IsNullOrWhiteSpace(key) || key.Length > 80 || value?.Length > 65_536)
+                        throw new ArgumentException(Tr("组件数据超出了允许的大小。"));
+                    if (value == null) data.Remove(key);
+                    else data[key] = value;
+                }
+                if (data.Count > 64) throw new ArgumentException(Tr("组件数据超出了允许的大小。"));
+                entry.Application.State = data;
+                Saved();
+            }
+
+            private void Saved()
+            {
                 entry.RefreshValues();
                 // Saving does not rebuild the component view; focused editors retain caret and selection.
                 try { entry._host._stateChanged(); }

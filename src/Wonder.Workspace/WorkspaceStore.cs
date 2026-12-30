@@ -186,7 +186,7 @@ public sealed class WorkspaceStore
         var boardDefinitions = new HashSet<string>(StringComparer.Ordinal);
         var areaCount = 0;
         var componentCount = 0;
-        if (document.Library is null || document.Library.Count > 1024)
+        if (document.Library is null || document.Library.Count > WorkspaceDocument.MaximumLibrarySize)
             throw Invalid(Tr("组件库无效或应用数量超出限制。"));
         foreach (var application in document.Library)
         {

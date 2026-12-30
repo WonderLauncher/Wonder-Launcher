@@ -52,6 +52,8 @@ public sealed partial class InstanceService
     private InstanceDeletePlan PrepareDeleteInstance(InstanceCatalog catalog, string id)
     {
         var item = Require(catalog, id);
+        if (item.ImportBinding != null)
+            throw new InvalidOperationException(Tr("这是共用游戏版本的扩展档案。请用「取消登记」移除档案，保留游戏文件。"));
         if (item.NativeConfigurationDiagnostic is not null) throw new InvalidOperationException(Tr("Wonder 实例配置不可用，修复配置并重新读取后才能删除实例目录。"));
         var directory = item.Source == InstanceSource.Wonder ? item.RootDirectory : item.Source is InstanceSource.Prism or InstanceSource.MultiMc ? item.SourcePath : Path.Combine(item.VersionsDirectory, item.VersionId);
         directory = Full(directory);
@@ -217,7 +219,7 @@ public sealed partial class InstanceService
     }
     private static bool SameSource(GameInstance left, GameInstance right)
     {
-        if (!Same(left.SourcePath, right.SourcePath)) return false;
+        if ((left.ImportBinding == null) != (right.ImportBinding == null) || !Same(left.SourcePath, right.SourcePath)) return false;
         var profile = Profile(left);
         return profile == Profile(right) &&
             (profile is not null || left.Source is InstanceSource.Prism or InstanceSource.MultiMc || left.VersionId == right.VersionId);
@@ -257,6 +259,7 @@ public sealed partial class InstanceService
     {
         SourcePath = MapPath(item.SourcePath, from, to), RootDirectory = MapPath(item.RootDirectory, from, to),
         CollectionDirectory = item.CollectionDirectory is null ? null : MapPath(item.CollectionDirectory, from, to),
+        ImportBinding = item.ImportBinding is { } origin ? origin with { Directory = MapPath(origin.Directory, from, to) } : null,
         LibraryDirectory = MapPath(item.LibraryDirectory, from, to), AssetsDirectory = MapPath(item.AssetsDirectory, from, to),
         VersionsDirectory = MapPath(item.VersionsDirectory, from, to), LocalLibraryDirectory = item.LocalLibraryDirectory is { } local ? MapPath(local, from, to) : null,
         PresetIconPath = item.PresetIconPath is { } icon ? MapPath(icon, from, to) : null,

@@ -29,4 +29,9 @@ public interface IGameIntegrityVerifier
     Task VerifyAsync(LaunchRequest request, IProgress<string>? progress, CancellationToken ct);
 }
 
+/// <summary>A decision made against a particular saved instance configuration.</summary>
+public sealed record LaunchTarget(string InstanceId, long CatalogRevision, Guid OperationId);
+public enum LaunchDecision { Accepted, Busy, Stale, Conflict, Blocked }
+public sealed record LaunchTicket(LaunchTarget Target, LaunchDecision Decision, Task Completion);
+
 public enum LaunchPhase { Idle, Preparing, Running, Exited, Failed }

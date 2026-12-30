@@ -4,23 +4,27 @@
 
 Wonder 是一款面向 Minecraft Java 版的独立桌面启动器。你可以把常用实例、启动按钮、日志和便笺摆在同一个工作区，也可以单独打开组件库，临时使用其中的工具。
 
-右键桌面组件，选择「快捷方式形态」即可调整这一处入口。所有内置组件都可缩成图标或横条，便笺、实例管理、启动游戏、启动日志和下载可铺满功能区；折成侧栏时，每个组件显示带状态的紧凑入口。内置卡片使用统一尺寸。实例面板右下的快速实例选择器和管理按钮与同档卡片等宽，便于上下对齐。左上角菜单可切换目录、重新扫描，也可直接打开所选实例的启动设置或资源管理窗口。账户图标和下载图标一样大，点头像即可切换账户。即使账户读取失败，也能从头像菜单进入账户管理。面板可以各自设置一张本机背景图。组件库会标明每个应用在桌面上的快捷方式数量。搜索时，仍在结果中的便笺会保留编辑选区。同区多个面板会平铺，空间不足时通过区标题上的页码切换。小面板会优先保留便笺编辑区，或保留打开完整启动状态和下载中心的按钮。[组件形态与共享状态](Guides/16-component-system.md)
+**0.11 dev 预览版**把扩展接入了组件库、实例管理和下载中心。你可以给同一版本准备不同玩法档案，从诊断结果启动游戏，或者把桌面便笺发到自己的 Minecraft 单人世界。
 
-当前版本为 **0.10 预览版 · dev**，支持外部插件。小窗口里，默认主页会为启动按钮留出位置。四套浅色强调色同步更新顶栏星芒与窗口图标。切换面板、浏览实例和查看下载进度时，隐藏区域会暂停刷新。[下载及发行说明](https://github.com/WonderLauncher/Wonder-Launcher/releases/tag/v0.10.0) · [第一次启动游戏](Wonder.md) · [按主题查找帮助](Guides/README.md)
+[下载 0.11 dev](https://github.com/WonderLauncher/Wonder-Launcher/releases/tag/v0.11.0) · [第一次启动游戏](Wonder.md) · [八件可选扩展](Guides/35-plugins.md#新版扩展) · [选对版本和源码](Guides/38-source-and-editions.md) · [帮助目录](Guides/README.md)
+
+这个仓库的 `dev` 分支包含扩展宿主与普通工具接口。[main 分支](https://github.com/WonderLauncher/Wonder-Launcher/tree/main)面向只使用内置组件的玩家，发行与更新通道独立。
 
 可从「设置 → 启动器设置」发送意见或管理可选遥测。[反馈与遥测](PRIVACY.md#反馈与遥测)
 
 ## 下载哪个文件
 
-界面显示 **0.10**，发布文件和更新检查使用完整版本号 `0.10.0`。
+界面显示 **0.11**，发布文件和更新检查使用完整版本号 `0.11.0`。
 
 | 使用环境 | 便携版（自带 .NET） | 轻量版（按需下载 .NET） |
 | --- | --- | --- |
-| Windows x64 | 双击 `Wonder-0.10.0-win-x64.exe` | 双击 `Wonder-0.10.0-win-x64-lightweight.exe` |
-| Linux x64 | 为 `Wonder-0.10.0-linux-x64` 添加执行权限后运行 | 为 `Wonder-0.10.0-linux-x64-lightweight` 添加执行权限后运行 |
+| Windows x64 | 双击 `Wonder-0.11.0-win-x64.exe` | 双击 `Wonder-0.11.0-win-x64-lightweight.exe` |
+| Linux x64 | 为 `Wonder-0.11.0-linux-x64` 添加执行权限后运行 | 为 `Wonder-0.11.0-linux-x64-lightweight` 添加执行权限后运行 |
 | macOS Intel / Apple Silicon | 从源码构建对应架构的 `.app`，在 Mac 上完成本地签名后试用 | — |
 
 便携版在打包时封入 .NET，适合首次离线使用。标准轻量版先查找兼容的 .NET 10 x64，缺少时从微软下载，校验 SHA-512 后安装到当前用户目录，再打开 Wonder。Linux 需要图形桌面，保存账户还需要已解锁的系统密钥环。[原生发行说明](Guides/32-native-cross-platform.md) · [Linux 帮助](Guides/31-linux-trial.md) · [轻量版帮助](Guides/37-lightweight-distribution.md)
+
+想试扩展时，另下 [Wonder-0.11.0-extensions.zip](https://github.com/WonderLauncher/Wonder-Launcher/releases/download/v0.11.0/Wonder-0.11.0-extensions.zip)。把里面的 `Extensions/` 解压到程序旁，打开 **WONDER → 扩展管理… → 随包扩展**。第一件可以试「口袋奇想」，不用安装游戏。请仅启用可信代码，逐个核对风险说明。单独下载启动器也可以直接使用内置功能。
 
 首次打开 Wonder，点击左上角 **WONDER → 组件库**。从「下载」安装游戏，或从「实例管理」添加已有游戏目录。接着在「账户管理」选择身份，点击「启动游戏」。[完整启动步骤与常见问题](Wonder.md)
 
@@ -30,15 +34,31 @@ Wonder 是一款面向 Minecraft Java 版的独立桌面启动器。你可以把
 
 ## 在工作区里做什么
 
+右键快捷方式可以在图标、横条、卡片等形态间切换。适合常驻的启动、管理或下载面板可以铺满功能区，收成侧栏后只显示紧凑入口。同一应用的多个入口共享数据。想同时保留两份不同的纸飞机草稿，在组件库点「新建」。[组件形态与共享状态](Guides/16-component-system.md)
+
 - **布置自己的桌面。** 拆分功能区、收成侧栏，或右键编辑面板内各个控件的位置。个性化设置可选择按中心点距离或按边框比例布局。组件背景的不透明度可全局统一调整，也可从快捷方式右键菜单单独调整。两套界面风格都可搭配明暗主题和强调色。[工作区操作](Guides/13-wonder-ui-foundation.md) · [外观设置](Guides/14-settings-component.md)
 - **管理实例和资源。** 登记已有目录、安装游戏和加载器，为实例单独指定 Java、内存和游戏目录。在实例详情中管理模组、资源包、光影、存档和截图。Wonder 默认在每次启动前校验本地游戏文件。遇到缺失或损坏时，点「修复并继续启动」，Wonder 会修复当前实例，重新校验通过后继续启动。[实例与启动](Guides/18-instance-management-and-launch.md) · [下载中心](Guides/33-download-center.md)
 - **按分类找资源。** 下载中心可按内容分类、关键词和 Minecraft 版本筛选模组、整合包、资源包、光影包和数据包。下载数据包时可以直接安装到选中的世界，也可以只保存发布文件。[资源筛选与数据包安装](Guides/33-download-center.md#按内容分类查找资源)
 - **选择游戏身份。** 账户中心支持微软、离线和第三方 Yggdrasil 账户。把认证网站的「拖动导入」入口拖进 Wonder，核对地址后即可保存服务器。登录后，Wonder 自动加载该服务提供的第三方皮肤和披风。微软登录检查玩家的游戏权限。维护者已在 0.5 用真实账户验证正版登录及 Minecraft Services AppID 访问。离线身份用于本地启动，不能证明微软游戏所有权。[账户与认证](Guides/26-account-management.md) · [0.7.2 README 勘误](Guides/26-account-management.md#版本记录) · [隐私说明](PRIVACY.md)
-- **安装和使用插件。** 在「插件」中浏览仓库或导入 ZIP，查看代码分析结果后决定是否启用。插件可以向组件库加入工具或交互教程。若提示停用失败，退出并重启 Wonder 后再更新或卸载该插件。[插件使用](Guides/35-plugins.md)
+- **代码插件。** 在「插件」中浏览仓库或导入原有格式的 ZIP，查看代码分析结果后决定是否启用。插件可以向组件库加入工具或交互教程。若提示停用失败，退出并重启 Wonder 后再更新或卸载该插件。[插件使用](Guides/35-plugins.md)
+- 在 dev 构建选 **WONDER → 扩展管理…**。放好可选扩展目录后可点「随包扩展」浏览八件作品，也可打开本地或 HTTPS 目录，或直接导入单个 ZIP。先试「口袋奇想」抽一个建造小目标。装「纸飞机」可以把便笺送到游戏，装「东闸开关」可以在桌面开门、回到世界踩板点灯。这三件工具启用后即可打开。独立进程仍有当前用户的系统权限，请先核对来源。
+- 「旅行手册」可为同一游戏导入不同玩法档案。「行前检查」在实例详情给出配置建议。「星图小铺」通过下载中心安装原创菜单和标题文字。这些工具从对应功能页按需运行。普通工具升级后首次运行失败时可尝试恢复原版，手动切换版本也能取回相应草稿。[扩展使用指南](Guides/35-plugins.md#新版扩展)
+- 「东闸控制室」是可选的内核扩展，能接管主窗、包装启动服务并改变内部交互。信任匹配当前构建的包并重启后生效。遇到问题用 `--safe-mode` 启动。[安装、联动与恢复](Guides/35-plugins.md#新版扩展)
+- **边看边练。** 从「扩展管理」安装「启动器使用教程」3.0 课程包，点「使用教程」，或在组件库打开同名卡片。可搜索步骤、逐步跟练、回看讲义并续学。[安装与书签](Guides/35-plugins.md#启动器使用教程-30)
 
 在「实例管理」可克隆实例、创建或还原备份，以及导入本地整合包。导出 `.mrpack` 时，可以分组或逐项勾选游戏设置、模组、资源包、光影及个人内容。要保留游戏文件并整理列表，可在实例卡片点「取消登记」，或在目录卡片点「停止跟踪」。下载中心支持预览已安装模组和整合包的版本变更及还原。新安装的游戏会按当前启动器界面语言初始化。[实例管理](Guides/18-instance-management-and-launch.md) · [下载与整合包](Guides/33-download-center.md)
 
 在 **设置 → 启动器设置 → 启动器更新** 检查新版。标准轻量版可以开启自动更新，后台下载并校验后于正常退出时安装。便携版可以从同一页面打开下载链接，退出后手动替换程序。更新后继续使用原来的 `WonderData/` 和游戏目录。[启动器更新](Guides/14-settings-component.md#更新启动器) · [便携数据与迁移](Guides/15-portable-data-and-motion.md)
+
+## 获取对应源码
+
+| 要做的事 | 发行附件 |
+| --- | --- |
+| 构建启动器和宿主接口 | [启动器源码](https://github.com/WonderLauncher/Wonder-Launcher/releases/download/v0.11.0/Wonder-0.11.0-source.tar.gz) |
+| 写自己的扩展 | [工具 SDK 1.1](https://github.com/WonderLauncher/Wonder-Launcher/releases/download/v0.11.0/Wonder-0.11.0-tool-sdk-1.1.zip) · [SDK 源码](https://github.com/WonderLauncher/Wonder-Launcher/releases/download/v0.11.0/Wonder-0.11.0-tool-sdk-1.1-source.zip) |
+| 修改示例工具、控制室、游戏桥接或课程 | [扩展源码和课件](https://github.com/WonderLauncher/Wonder-Launcher/releases/download/v0.11.0/Wonder-0.11.0-extensions-source.zip) |
+
+GitHub 自动生成的两个 Source code 归档对应启动器标签。完整的作者开发包和可选作品单独提供。各包的目录结构、依赖和校验方法见[源码说明](Guides/38-source-and-editions.md)。
 
 ## 从源码构建
 
@@ -67,7 +87,7 @@ pwsh -File packaging/Wonder.Publish.ps1 -Runtime win-x64
 & ./packaging/Wonder.Publish.ps1 -Runtime @('win-x64','linux-x64') -IncludeLightweight
 ```
 
-对应的源码包为 `Wonder-0.10.0-source.tar.gz`，校验清单为 `Wonder-0.10.0-SHA256SUMS`。已有源码包时，也可以用 `packaging/Wonder.PublishLightweight.ps1` 单独重建轻量版。[轻量版构建与校验](Guides/37-lightweight-distribution.md)
+对应的源码包为 `Wonder-0.11.0-source.tar.gz`，校验清单为 `Wonder-0.11.0-SHA256SUMS`。已有源码包时，也可以用 `packaging/Wonder.PublishLightweight.ps1` 单独重建轻量版。[轻量版构建与校验](Guides/37-lightweight-distribution.md)
 
 ## 许可与联系
 

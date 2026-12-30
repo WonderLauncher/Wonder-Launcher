@@ -36,7 +36,8 @@ public sealed partial class InstanceService
     private static bool InTrackingRoot(GameInstance item, string root) =>
         Within(item.GameDirectoryGroup, root) || Within(item.SourcePath, root);
 
-    private static string TrackingKey(GameInstance item) => Profile(item) is { } profile ? "profile:" + profile
+    private static string TrackingKey(GameInstance item) => item.ImportBinding != null ? "extension:" + item.SourceProfileId
+        : Profile(item) is { } profile ? "profile:" + profile
         : item.Source == InstanceSource.Wonder ? "wonder:" + item.Id
         : item.Source is InstanceSource.Prism or InstanceSource.MultiMc ? "prism"
         : "version:" + item.VersionId;

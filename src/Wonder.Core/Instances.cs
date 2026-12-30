@@ -67,6 +67,8 @@ public sealed record InstanceSettings
 
 public sealed record InstalledModLoader(string Name, string Version);
 
+public sealed record InstanceImportBinding(string Directory, string FileName, string ToolId, string ImporterId);
+
 public sealed record GameInstance
 {
     public string Id { get; init; } = Guid.NewGuid().ToString("N");
@@ -96,6 +98,8 @@ public sealed record GameInstance
     public string? NativeConfigurationDiagnostic { get; init; }
     public string ConfigSource { get; init; } = "";
     public string? SourceProfileId { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public InstanceImportBinding? ImportBinding { get; init; }
     public List<string> PreviousRootDirectories { get; init; } = [];
     [System.Text.Json.Serialization.JsonIgnore]
     public InstanceSettings GlobalSettings { get; init; } = new();
@@ -131,6 +135,17 @@ public sealed record GameInstance
         foreach (var warning in Warnings) InstanceSettings.ValidateText(warning, 4096, Tr("实例诊断"));
         InstanceSettings.ValidateText(ConfigSource, 32_768, Tr("配置来源"));
         InstanceSettings.ValidateText(SourceProfileId, 1024, Tr("来源配置标识"));
+        if (ImportBinding is { } binding)
+        {
+            InstanceSettings.ValidatePath(binding.Directory, Tr("清单目录"));
+            if (string.IsNullOrWhiteSpace(binding.ToolId) || string.IsNullOrWhiteSpace(binding.ImporterId) ||
+                string.IsNullOrWhiteSpace(binding.FileName) || binding.FileName.Length > 128 ||
+                binding.FileName.IndexOfAny(['/', '\\', ':']) >= 0 || binding.FileName is "." or ".." ||
+                SourceProfileId?.StartsWith("tool:", StringComparison.Ordinal) != true)
+                throw new ArgumentException(Tr("扩展档案的来源标识无效。"));
+            InstanceSettings.ValidateText(binding.ToolId, 100, Tr("工具标识"));
+            InstanceSettings.ValidateText(binding.ImporterId, 100, Tr("识别器标识"));
+        }
         if (PreviousRootDirectories is null || PreviousRootDirectories.Count > 64) throw new ArgumentException(Tr("目录移动记录无效。"));
         foreach (var path in PreviousRootDirectories) InstanceSettings.ValidatePath(path, Tr("原目录"));
         ArgumentNullException.ThrowIfNull(ImportedSettings);
@@ -205,6 +220,8 @@ public sealed record LaunchRequest(GameInstance Instance, string OfflineUsername
 
 public sealed class LaunchPlan
 {
+    /// <summary>Correlates process creation and the game link without using selection or process names.</summary>
+    public string RunId { get; } = Guid.NewGuid().ToString("N");
     public string JavaPath { get; }
     public int? JavaMajorVersion { get; init; }
     public string? JavaArchitecture { get; init; }

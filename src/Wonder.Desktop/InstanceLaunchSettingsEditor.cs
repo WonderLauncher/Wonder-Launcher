@@ -98,7 +98,7 @@ internal sealed class InstanceLaunchSettingsEditor : Grid
         bool dirty = _drafts.ContainsKey(instance.Id);
         bool conflict = _baseline.Name != instance.Name || _baseline.Overrides != instance.Overrides;
         if (!dirty && conflict) { LoadFields(instance); conflict = false; }
-        _details.Text = SourceName(instance.Source) + "  ·  " + instance.SourcePath;
+        _details.Text = SourceName(instance) + "  ·  " + (instance.ImportBinding == null ? instance.SourcePath : instance.ConfigSource);
         var s = instance.EffectiveSettings;
         var warnings = instance.NativeConfigurationDiagnostic is { } diagnostic ? instance.Warnings.Prepend(diagnostic) : instance.Warnings;
         _effective.Text = TrFormat($"Java：{s.JavaPath ?? Tr("自动查找")}\n内存：{s.MinimumMemoryMb}–{s.MaximumMemoryMb} MiB\n窗口：{s.WindowWidth} × {s.WindowHeight} · {(s.FullScreen == true ? Tr("全屏") : Tr("窗口"))}\n游戏目录：{s.GameDirectory}\n配置来源：{instance.ConfigSource}\n\n") + string.Join("\n", warnings);
@@ -340,6 +340,8 @@ internal sealed class InstanceLaunchSettingsEditor : Grid
     }
     private static StackPanel SettingSection(string title, string description) =>
         PageStyles.FormSection(title, description, accentTitle: true);
+    internal static string SourceName(GameInstance instance) => instance.ImportBinding is { } binding
+        ? Tr("扩展档案") + " · " + binding.ToolId : SourceName(instance.Source);
     internal static string SourceName(InstanceSource source) => source switch { InstanceSource.Wonder => "Wonder", InstanceSource.Hmcl => "HMCL", InstanceSource.Pcl => "PCL", InstanceSource.Prism => "Prism", InstanceSource.MultiMc => "MultiMC", _ => Tr("官方目录") };
 
 }

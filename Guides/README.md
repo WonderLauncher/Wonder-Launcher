@@ -1,11 +1,12 @@
 # Wonder Launcher 帮助目录
 
-第一次使用 0.10，可以先看[从空桌面到第一次启动](../Wonder.md)。查具体操作时，按要完成的事情选一篇。项目入口见 [WonderLauncher 组织主页](https://github.com/WonderLauncher)。
+第一次使用 0.11，可以先看[从空桌面到第一次启动](../Wonder.md)。查具体操作时，按要完成的事情选一篇。项目入口见 [WonderLauncher 组织主页](https://github.com/WonderLauncher)。
 
 ## 安装或更新
 
 | 想做什么 | 读哪篇 |
 | --- | --- |
+| 区分 dev 和 main、启动器与扩展源码、独立开发包和安装包 | [选对版本和源码](38-source-and-editions.md) |
 | 选择 Windows、Linux 或 macOS 构建，核对架构与文件名 | [各平台发行说明](32-native-cross-platform.md) |
 | 在 Linux 配置图形环境、密钥环并运行启动器 | [Linux x64 安装与运行](31-linux-trial.md) |
 | 选择便携版或轻量版，处理首次启动和运行库下载 | [便携版与轻量版](37-lightweight-distribution.md) |
@@ -39,7 +40,9 @@
 
 ## 使用插件
 
-从在线仓库或本地 ZIP 安装插件后，可以在组件库使用它提供的卡片，也可以在「插件」窗口打开它的交互教程。[安装、启用与管理插件](35-plugins.md)
+安装普通工具、教程 3.0 或控制室主窗口时，打开 **WONDER → 扩展管理…**。有配套目录时可浏览「随包扩展」，也可自行选择目录或导入单个 ZIP。[旅行手册与行前检查](18-instance-management-and-launch.md#用旅行手册导入玩法档案) · [星图小铺](33-download-center.md#使用扩展资源来源) · [新版扩展、游戏联动和安全启动](35-plugins.md#新版扩展)
+
+使用原有代码插件时，从在线仓库或本地 ZIP 安装插件后，可以在组件库使用它提供的卡片，也可以在「插件」窗口打开它的交互教程。[安装、启用与管理插件](35-plugins.md)
 
 ## 了解数据和分发条款
 

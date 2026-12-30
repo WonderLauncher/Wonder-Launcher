@@ -504,20 +504,26 @@ internal sealed class ComponentView : Viewbox, IDisposable, ICustomHitTest
             _detailsWindow.Activate();
             return;
         }
-        var component = new ComponentView(Item, _host, useDefault: true);
+        _detailsWindow = ShowDetails(Item, _host, TopLevel.GetTopLevel(this) as Window);
+        _detailsWindow.Closed += (_, _) => _detailsWindow = null;
+    }
+
+    internal static Window ShowDetails(ComponentItem item, ComponentHost host, Window? owner)
+    {
+        var definition = host.GetDefinition(item);
+        var component = new ComponentView(item, host, useDefault: true);
         component.SetScale(1);
-        var owner = TopLevel.GetTopLevel(this) as Window;
         var details = new Window
         {
-            Title = _definition.Title, Width = _definition.Width + 32, Height = _definition.Height + 32,
-            MinWidth = _definition.Width + 32, MinHeight = _definition.Height + 32,
+            Title = definition.Title, Width = definition.Width + 32, Height = definition.Height + 32,
+            MinWidth = definition.Width + 32, MinHeight = definition.Height + 32,
             Background = Palette.Background, Content = new Border { Padding = new Thickness(16), Child = component }
         };
         WonderMark.ApplyIcon(details);
         if (owner is not null) details.FontFamily = owner.FontFamily;
-        details.Closed += (_, _) => { component.Dispose(); _detailsWindow = null; };
-        _detailsWindow = details;
+        details.Closed += (_, _) => component.Dispose();
         if (owner is null) details.Show(); else details.Show(owner);
+        return details;
     }
 
     private void FailPresentation(Exception exception)

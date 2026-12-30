@@ -25,9 +25,15 @@ public sealed partial class MainWindow
         var manager = new PluginManager(dataDirectory,
             reservedComponentIds: registry.Definitions.Select(definition => definition.Id).Append(ComponentIds.Plugins),
             observationProvider: ReadPluginObservation,
-            reviewInstance: ReviewPluginInstance, openInstanceSettings: OpenPluginInstanceSettings);
+            reviewInstance: ReviewPluginInstance, openInstanceSettings: OpenPluginInstanceSettings,
+            openGuide: id =>
+            {
+                if (!Dispatcher.UIThread.CheckAccess()) return false;
+                OpenPluginGuide(id);
+                return _pluginGuide?.PluginId == id;
+            });
         PluginComponents.Register(registry, manager, OpenPluginManager);
-        Opened += (_, _) => LoadStartupPlugins(manager);
+        if (!Runtime.SafeMode) Opened += (_, _) => LoadStartupPlugins(manager);
         return manager;
     }
 
@@ -118,6 +124,11 @@ public sealed partial class MainWindow
     private void OpenPluginManager()
     {
         _workspace.CancelGesture();
+        if (Runtime.SafeMode)
+        {
+            Runtime.ManageExtensions(this);
+            return;
+        }
         if (_pluginManagerWindow is not null)
         {
             if (_pluginManagerWindow.WindowState == WindowState.Minimized)
@@ -125,7 +136,11 @@ public sealed partial class MainWindow
             _pluginManagerWindow.Activate();
             return;
         }
-        _pluginManagerWindow = new PluginManagerWindow(_plugins, OpenPluginGuide) { FontFamily = FontFamily };
+        _pluginManagerWindow = new PluginManagerWindow(_plugins, OpenPluginGuide, () =>
+        {
+            _pluginManagerWindow?.Close();
+            Runtime.ManageExtensions(this);
+        }) { FontFamily = FontFamily };
         _pluginManagerWindow.Closed += (_, _) => _pluginManagerWindow = null;
         _pluginManagerWindow.Show(this);
     }

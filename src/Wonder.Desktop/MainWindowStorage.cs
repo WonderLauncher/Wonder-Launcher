@@ -101,7 +101,7 @@ public sealed partial class MainWindow
             if (!_waitingToClose)
             {
                 _restartForUpdate = false;
-                _downloads.CancelShutdown();
+                CancelRuntimeShutdown();
             }
             return;
         }
@@ -109,11 +109,15 @@ public sealed partial class MainWindow
         {
             _restartForUpdate = false;
             args.Cancel = true;
-            _downloads.CancelShutdown();
+            CancelRuntimeShutdown();
             return;
         }
-        _instances.CancelPreparation();
-        if (_forceClose) { _restartForUpdate = false; return; }
+        if (_forceClose)
+        {
+            if (!_secondary) _instances.CancelPreparation();
+            _restartForUpdate = false;
+            return;
+        }
         if (_waitingToClose) { args.Cancel = true; return; }
 
         _closeError = null;
@@ -125,27 +129,25 @@ public sealed partial class MainWindow
             if (!_settingsLoadFailed && pendingSettings && !SaveSettings())
             {
                 args.Cancel = true;
-                _downloads.CancelShutdown();
+                CancelRuntimeShutdown();
                 SetCloseError(_settingsError!);
                 return;
             }
-            var accounts = _accounts.WaitForIdleAsync();
-            var instances = WaitForDownloadsAndInstancesAsync(_downloads.PrepareForShutdownAsync());
-            if (!accounts.IsCompletedSuccessfully || !instances.IsCompletedSuccessfully)
+            var pending = _secondary ? Task.CompletedTask : Runtime.PrepareShutdownAsync();
+            if (!pending.IsCompletedSuccessfully)
             {
                 args.Cancel = true;
-                _accounts.Cancel();
                 _waitingToClose = true;
                 UpdateStorageStatus();
                 var skipExit = _skipDesktopExit || _completingDesktopExit || args.CloseReason != WindowCloseReason.WindowClosing;
-                UiOperation.Start(() => CloseAfterStorageAsync(accounts, instances, skipExit), () => _workspaceStorageClosed);
+                UiOperation.Start(() => CloseAfterStorageAsync(pending, skipExit), () => _workspaceStorageClosed);
                 return;
             }
             // A background update during the exit still gets a final flush.
             if (_exitSavedRevision != _workspaceRevision) CloseWorkspace(args);
             if (args.Cancel)
             {
-                _downloads.CancelShutdown();
+                CancelRuntimeShutdown();
                 SetCloseError(Tr("布局保存未完成。"));
             }
             else PlayDesktopExit(args);
@@ -154,22 +156,26 @@ public sealed partial class MainWindow
         {
             _waitingToClose = false;
             args.Cancel = true;
-            _downloads.CancelShutdown();
+            CancelRuntimeShutdown();
             LauncherDiagnostics.Warn("CloseLauncher", error);
             SetCloseError(Tr("本地存储操作异常。"));
         }
     }
 
-    private async Task WaitForDownloadsAndInstancesAsync(Task downloads)
+    private void CancelRuntimeShutdown()
     {
-        // An in-flight download can begin instance registration after an earlier storage snapshot.
-        await downloads.ConfigureAwait(false);
-        await _instances.WaitForPersistenceAsync().ConfigureAwait(false);
+        if (!_secondary) Runtime.CancelShutdown();
     }
 
-    internal async Task CloseAfterStorageAsync(Task accounts, Task instances, bool skipExit = false)
+    internal void CloseWithHost()
     {
-        var pending = Task.WhenAll(accounts, instances);
+        _skipDesktopExit = true;
+        try { Close(); }
+        finally { _skipDesktopExit = false; }
+    }
+
+    internal async Task CloseAfterStorageAsync(Task pending, bool skipExit = false)
+    {
         try
         {
             await pending;
@@ -179,7 +185,7 @@ public sealed partial class MainWindow
         catch (Exception error)
         {
             LauncherDiagnostics.Warn("WaitForStorageOnClose", pending.Exception ?? error);
-            _downloads.CancelShutdown();
+            CancelRuntimeShutdown();
             if (!_workspaceStorageClosed) SetCloseError(Tr("等待下载、账户或实例存储操作时失败。"));
             return;
         }
@@ -204,7 +210,7 @@ public sealed partial class MainWindow
             if (!_workspaceStorageClosed && !_waitingToClose && (!_exitSavedRevision.HasValue || _completingDesktopExit))
             {
                 _restartForUpdate = false;
-                _downloads.CancelShutdown();
+                CancelRuntimeShutdown();
             }
         }
     }

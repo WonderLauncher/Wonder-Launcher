@@ -12,6 +12,7 @@ using Wonder.Workspace;
 using Wonder.Application;
 using Wonder.Core;
 using Wonder.Infrastructure;
+using Wonder.Desktop.Hosting;
 using Wonder.Desktop.Components;
 using Wonder.UI.Avalonia;
 using static Wonder.Core.LauncherText;
@@ -20,6 +21,8 @@ namespace Wonder.Desktop;
 
 public sealed partial class MainWindow : Window
 {
+    internal LauncherRuntime Runtime { get; }
+    private readonly bool _secondary;
     private readonly WorkspaceView _workspace;
     private readonly WorkspaceStore _store;
     private readonly string _workspacePath;
@@ -35,7 +38,7 @@ public sealed partial class MainWindow : Window
     public MainWindow(string? workspacePath = null, string? settingsPath = null) : this(workspacePath, settingsPath, null) { }
 
     internal MainWindow(string? workspacePath, string? settingsPath, Action<WorkspaceDocument>? saveWorkspace,
-        LauncherStartupPreferences? startup = null)
+        LauncherStartupPreferences? startup = null, LauncherRuntime? runtime = null, bool secondary = false)
     {
         _workspacePath = workspacePath ?? LauncherDataPaths.WorkspacePath;
         var dataDirectory = System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(_workspacePath))!;
@@ -80,31 +83,21 @@ public sealed partial class MainWindow : Window
             _loadFailed = true;
         }
         document.EnsureLibrary();
-        var accountStore = AccountStoreFactory.Create(dataDirectory);
-        _accounts = new AccountService(accountStore, new MicrosoftAuthenticator(), new YggdrasilAuthenticator(),
-            new AuthenticationServerDirectory(), new AuthenticationAdapterProvider(System.IO.Path.Combine(dataDirectory, "cache", "authentication")), loadImmediately: false);
-        Opened += (_, _) => UiOperation.Start(_accounts.ReloadAsync, () => _workspaceStorageClosed);
-        var gameFileOperations = new GameFileOperationCoordinator();
-        _downloadEngine = new DownloadEngine();
-        var catalog = new MinecraftDownloadCatalog(_downloadEngine, GetCurseForgeApiKey);
-        _downloads = new DownloadService(catalog, System.IO.Path.Combine(dataDirectory, "downloads.json"),
-            ImportDownloadedInstanceAsync, gameFileOperations);
-        _instances = new InstanceService(new InstanceStore(System.IO.Path.Combine(dataDirectory, "instances.json")), new InstanceDiscovery(),
-            new LocalGameLauncher(launcherVersion: LauncherBuildInfo.Version), System.IO.Path.Combine(dataDirectory, "cache"),
-            new InstanceFileOperations(), _accounts, offerCrashReport: report => LaunchCrashWindow.OfferAsync(this, report), loadImmediately: false,
-            fileCoordinator: gameFileOperations, repair: catalog, repairOptions: () => _downloads.Options,
-            confirmLaunchRepair: (instance, reason, ct) => LaunchRepairConfirmationWindow.ConfirmAsync(this, instance, reason, ct));
-        Opened += (_, _) => UiOperation.Start(async () =>
-        {
-            await _instances.ReloadAsync();
-            if (IsVisible && !_waitingToClose && !_workspaceStorageClosed) await _instances.ReadRegisteredDirectoriesAsync();
-        }, () => _workspaceStorageClosed);
-        InitializeTelemetry(dataDirectory, workspacePath is null);
-        InitializeLauncherUpdates(dataDirectory, workspacePath is null);
+        Runtime = runtime ?? new LauncherRuntime(dataDirectory);
+        _secondary = secondary;
+        _accounts = Runtime.Accounts;
+        _instances = Runtime.Instances;
+        _downloads = Runtime.Downloads;
+        Runtime.Attach(this, secondary);
+        var normalProfile = workspacePath is null && !secondary && !Runtime.SafeMode;
+        InitializeTelemetry(dataDirectory, normalProfile);
+        InitializeLauncherUpdates(dataDirectory, normalProfile);
         var registry = BuiltInComponents.CreateRegistry(() => _workspace!.OpenSettings(), dataDirectory);
         GameComponents.Register(registry, _instances, OpenInstanceManager, _accounts, BrowseInstanceResources);
         AccountComponents.Register(registry, _accounts, OpenAccountManager, _instances);
         DownloadComponents.Register(registry, _downloads, OpenDownloadCenter);
+        if (!Runtime.SafeMode) RegisterCourses(registry);
+        RegisterTools(registry);
         _plugins = RegisterPluginComponents(registry, dataDirectory);
         _workspace = new WorkspaceView(document, dataDirectory, registry) { Margin = new Thickness(22, 20, 22, 22) };
         InitializeWorkspaceStorage(saveWorkspace ?? _store.Save);
@@ -119,8 +112,9 @@ public sealed partial class MainWindow : Window
         DragDrop.AddDragOverHandler(this, HandleYggdrasilDrag);
         DragDrop.AddDropHandler(this, HandleYggdrasilDrag);
         Deactivated += (_, _) => _workspace.CancelGesture();
-        Closed += (_, _) => { DisposeWorkspaceStorage(); _accounts.Cancel(); _downloadCenter?.Close(); _downloads.Dispose(); _downloadEngine.Dispose(); _workspace.DisposeComponents(); };
+        Closed += (_, _) => { DisposeWorkspaceStorage(); CloseCourses(); _downloadCenter?.Close(); _workspace.DisposeComponents(); };
         RegisterPluginShutdown();
+        if (!secondary) Closed += (_, _) => Runtime.Dispose();
         PropertyChanged += (_, e) =>
         {
             if (e.Property == WindowStateProperty || e.Property == IsVisibleProperty)
@@ -144,6 +138,7 @@ public sealed partial class MainWindow : Window
         brandContent.Children.Add(brandText);
         brand.Content = brandContent;
         ToolTip.SetTip(brand, Tr("工作区菜单 · 添加功能区与组件"));
+        Avalonia.Automation.AutomationProperties.SetName(brand, Tr("工作区菜单"));
         brand.Click += (_, _) => { brand.ContextMenu = _workspace.CreateWorkspaceMenu(); brand.ContextMenu.Open(brand); };
         top.Children.Add(brand);
         var dragSpace = new Border { Background = Brushes.Transparent };
@@ -269,6 +264,13 @@ public sealed partial class MainWindow : Window
         _library.Position = position;
     }
 
+    internal void OpenToolInstances(bool diagnose)
+    {
+        OpenInstanceManager();
+        if (diagnose && _instances.SelectedInstance is { } selected) _instanceManager?.ShowChecks(selected.Id);
+        else _instanceManager?.ShowInstanceList();
+    }
+
     private void OpenInstanceManager()
     {
         _workspace.CancelGesture();
@@ -279,7 +281,7 @@ public sealed partial class MainWindow : Window
         }
         _instanceManager = new InstanceManagerWindow(_instances, initialLayout: _settings.InstanceLayout,
             layoutChanged: layout => ChangeSettings(_settings with { InstanceLayout = layout }),
-            browseResources: BrowseInstanceResources, downloadService: _downloads) { FontFamily = FontFamily };
+            browseResources: BrowseInstanceResources, downloadService: _downloads, tools: Runtime.Tools) { FontFamily = FontFamily };
         _instanceManager.Closed += (_, _) => _instanceManager = null;
         _instanceManager.Show(this);
     }

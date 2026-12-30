@@ -1,6 +1,6 @@
 # 隐私说明 / Privacy statement
 
-适用于 Wonder Launcher 0.10，更新于 2026-12-12。维护者为 TouristH。关于个人数据或凭据的问题，请通过邮件联系。[维护者](https://github.com/TouristH) · [radiafidw@gmail.com](mailto:radiafidw@gmail.com)
+适用于 Wonder Launcher 0.11 dev 预览版，更新于 2026-12-30。维护者为 TouristH。关于个人数据或凭据的问题，请通过邮件联系。[维护者](https://github.com/TouristH) · [radiafidw@gmail.com](mailto:radiafidw@gmail.com)
 
 Wonder 将设置、工作区与账户库保存在本机。登录、下载、查看外观及使用在线插件仓库会访问相应服务。手动反馈和经你同意的遥测由 Sentry 接收。
 
@@ -16,6 +16,7 @@ Windows 和 Linux 的 `WonderData/` 位于可执行文件旁，macOS 的位于 `
 | `instances.json` | 用户登记的游戏路径、启动参数、所选实例及离线用户名。 |
 | 实例内的 `.minecraft/wonder.instance.json` | Wonder 创建署名、实例身份和启动参数。实例内部路径使用相对位置，文件不含账户令牌。 |
 | `downloads.json` | 下载任务、资源元数据、安装目标和恢复状态，不含账户凭据。Java、游戏文件、资源及未完成的下载片段保存在所选安装或下载目录附近。 |
+| `extensions/` | 新版扩展 ZIP、工具启停和前一版本引用、启用组合、启动恢复记录、课程内容和书签、媒体及游戏端模组缓存。 |
 | `plugins/`、`plugin-settings.json`、`plugin-data/` | 插件安装文件、启用状态、对指定文件指纹的同意记录、配置，以及各插件自行保存的数据。 |
 | `accounts.dat`（Windows）、`accounts.linux.dat`（Linux）、`accounts.macos.dat`（macOS） | 加密账户库，包括账户资料、所选身份、刷新令牌与游戏令牌、公开 Client ID、皮肤 URL 和模型、自有披风、最近验证时间、认证服务器及第三方适配器路径与哈希。 |
 | 缓存、运行日志与 `logs/` | 启动临时内容和本地诊断。游戏输出可能包含用户名、路径等信息。启动器自己的轮转异常日志记录异常类型、错误码及调用方法，省略异常原文和源文件路径。 |
@@ -74,7 +75,21 @@ CurseForge 入口暂时隐藏。继续旧任务时，API 密钥只随 API 请求
 
 **插件仓库**。刷新时，Wonder 请求所选 HTTPS 索引，默认索引托管于 GitHub。安装时连接索引指定的 HTTPS 文件地址。这些服务可见来源 IP 与文件路径，请求不携带 Wonder 账户凭据。
 
-**插件权限**。首次启用前，Wonder 在本地读取插件及附带程序集的元数据，列出检测到的敏感 API 引用和无法完整分析的部分。扫描既不执行插件，也不上传文件。你同意后，插件在启动器进程内以当前系统用户权限运行。文件变更需要再次确认。扫描结果、作者说明和人工验证供你判断，实际运行权限仍为当前用户权限。插件配置写入本地 JSON，各插件可自行联网并保存数据。
+**新版内容包。** 课程读取本地章节、讲义和媒体。书签仅保存在 `extensions/bookmarks/`。停用和移除保留书签、桌面位置及本地包缓存。内嵌播放器使用宿主自带的本地播放页面，Windows WebView2 的运行数据在当前系统用户的本机应用数据目录中。Wonder 不执行内容包附带的独立 HTML 播放器。
+
+**独立工具**在单独的进程里以当前用户权限执行，可以自行读写文件、联网和启动其他程序。只启用信任的工具。Wonder 通过本机匿名管道发送核对过的包、应用标识、语言、工具自己的状态，以及点击按钮时的输入值。声明游戏通道的工具还能收到所选实例的标识、名称、游戏版本和运行摘要。启用联动并连接后，工具可收到该通道的状态、当前运行标识和世界代次。普通工具接口不传递账户令牌、游戏连接凭据或完整启动参数。进程分开主要用于停用和故障恢复，不能限制恶意代码的系统权限。
+
+**扩展目录与业务工具**按用户操作读取数据。本机目录使用所选索引和相邻 ZIP。打开 HTTPS 索引会连接提供目录的网站。核对具体版本还会请求对应安装包，可能经过其他 HTTPS 站点。站点能看到 IP、请求路径和客户端标识。目录与安装包的读取不发送游戏账号或启动参数。请勿在地址中填写私密信息。目录上的验证标记由其提供者声明。
+
+在选择游戏目录时，已启用的导入器会收到该目录里与声明相符的文件名和 UTF-8 文本，每个文件最多 32 KiB。确认后实例索引保存清单位置、识别器身份与游玩目录。「扩展诊断」只在点击检查时通过接口传递版本、加载器、内存、是否指定 Java、缺失配置数量、模组统计与 Fabric API 检查结果。扩展来源会收到本次搜索关键词、游戏版本和查询的项目，任务记录保存来源、包摘要、文件名和安装目标。作者的独立代码仍可使用当前用户的系统权限。
+
+工具的小型状态和文本草稿保存在本机工作区，可为当前程序与上一版分别保存。即使未点击发送，编辑过的草稿也会保存。停用、移除或恢复旧版程序时保留应用数据。已导入的包可能仍留在本地缓存。分享工作区原始文件前请检查是否含私人文字。
+
+**内核和游戏联动。** 内核扩展在启动器进程内执行，拥有与启动器相同的访问能力，包括更换内部实现及接触敏感信息。确认前请检查来源、整包哈希和声明。启用时只记录本机选择，启动前核对版本与内容。安全启动会跳过外部扩展，不能撤销已执行代码对文件的改动。
+
+游戏联动按工具和实例单独勾选，重启 Wonder 后需重新选择。本次 Java 进程会加载已选工具的配套模组，通过本机回环连接和本次运行的凭据交换世界代次、通道状态、动作及结果。东闸只交换机关状态和操作，不发送存档名和方块坐标。「纸飞机」只在点击「送进游戏」后将那一行文字交给本机单人世界，显示在快捷栏上方。它不替你发聊天消息。其他作者的工具或游戏模组可能自行联网或保存数据。已加载的模组会随本次游戏退出而卸载。
+
+**原有代码插件权限**。首次启用前，Wonder 在本地读取插件及附带程序集的元数据，列出检测到的敏感 API 引用和无法完整分析的部分。扫描既不执行插件，也不上传文件。你同意后，插件在启动器进程内以当前系统用户权限运行。文件变更需要再次确认。扫描结果、作者说明和人工验证供你判断，实际运行权限仍为当前用户权限。插件配置写入本地 JSON，各插件可自行联网并保存数据。
 
 **启动器交互观察**。启用的插件可读取主窗口、组件库、所属窗口和弹出层的内存快照。可见信息包括光标坐标与停留时长、最近五次点击、最近 64 条近期交互、所选实例 ID 与名称、UTC 和单调时钟。交互摘要可包括滚动、拖放、窗口菜单、组件动作及发生过文字输入的标记。快照排除其他程序活动、键盘正文、密码、令牌及组件动作参数正文。指针离开可观测区域或窗口失活后，宿主停止提供位置。
 
@@ -104,7 +119,11 @@ CurseForge 入口暂时隐藏。继续旧任务时，API 密钥只随 API 请求
 
 ## English summary
 
-Wonder 0.10 stores settings, workspace data and encrypted accounts in `WonderData/` beside the executable or the macOS app bundle. Windows uses CurrentUser DPAPI. Linux and macOS use AES-GCM with keys held by Secret Service and Keychain, respectively. An unavailable key store blocks account access. Copying the directory leaves system keys behind. Removing it also leaves the system key entry in place.
+Reading a remote catalog contacts its HTTPS host. Checking a release fetches its archive. Importers can receive a declared text file in the selected directory. On-demand diagnostics receive a configuration summary, and resource sources receive searches, project IDs and game version filters. The workspace can retain separate drafts and state for two tool versions.
+
+Tools use a separate process with your system permissions. They can access files, the network and other programs. Only install trusted tools. The desktop saves app state and drafts locally. The SDK provides the current app snapshot, a summary of the selected instance for tools with a declared game channel, and that channel’s state after you opt in. A linked game loads the selected companion mods for that run. Paper Plane sends the submitted line to the local single-player HUD. Disabling a tool preserves its local data. Kernel extensions can change the launcher itself and run with full access to its process.
+
+Wonder 0.11 dev stores settings, workspace data and encrypted accounts in `WonderData/` beside the executable or the macOS app bundle. Windows uses CurrentUser DPAPI. Linux and macOS use AES-GCM with keys held by Secret Service and Keychain, respectively. An unavailable key store blocks account access. Copying the directory leaves system keys behind. Removing it also leaves the system key entry in place.
 
 Sentry receives optional telemetry after you enable it in Launcher Settings. Events contain the launcher version, OS family, timestamp and whether Wonder opened, started a Minecraft process or saw a game failure. The feedback form sends the text you choose to submit along with the launcher version and timestamp. The service also receives ordinary request metadata such as the source IP. The feedback prompt appears once after about 30 minutes of foreground use, measured locally.
 

@@ -20,7 +20,7 @@ internal sealed class ComponentRegistry
 
     public void Register(ComponentDefinition definition, Func<IComponentState, IComponentRuntime> runtime,
         Func<ComponentPresentationContext, ComponentContent> presentation, ComponentSidebarEntry? sidebarEntry = null,
-        PluginBoardRegistration? board = null, WonderShape? shape = null)
+        PluginBoardRegistration? board = null, WonderShape? shape = null, bool allowNewApplication = false)
     {
         ArgumentNullException.ThrowIfNull(definition);
         ArgumentNullException.ThrowIfNull(runtime);
@@ -38,7 +38,7 @@ internal sealed class ComponentRegistry
         var outline = shape is not null ? new ComponentOutline(shape) :
             definition.Outline.Count == 0 ? null : new ComponentOutline(new WonderShape.Polygon(
                 definition.Outline.Select(point => new ShapePoint(point.X, point.Y))), clipContent: false);
-        if (!_registrations.TryAdd(definition.Id, new(definition, runtime, presentation, sidebarEntry, board, outline)))
+        if (!_registrations.TryAdd(definition.Id, new(definition, runtime, presentation, sidebarEntry, board, outline, allowNewApplication)))
             throw new ArgumentException(Tr("组件定义已经注册。"), nameof(definition));
     }
 
@@ -83,7 +83,7 @@ internal sealed class ComponentRegistry
 internal sealed record ComponentRegistration(ComponentDefinition Definition,
     Func<IComponentState, IComponentRuntime> CreateRuntime,
     Func<ComponentPresentationContext, ComponentContent> CreatePresentation,
-    ComponentSidebarEntry? SidebarEntry, PluginBoardRegistration? Board, ComponentOutline? Outline)
+    ComponentSidebarEntry? SidebarEntry, PluginBoardRegistration? Board, ComponentOutline? Outline, bool AllowNewApplication = false)
 {
     private static readonly ComponentSidebarEntry DefaultDetailsEntry = new();
     internal Dictionary<ComponentVariant, ComponentVariantPresentation> Variants { get; } = [];

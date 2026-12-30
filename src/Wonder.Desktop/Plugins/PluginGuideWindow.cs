@@ -14,7 +14,7 @@ using static Wonder.Core.LauncherText;
 namespace Wonder.Desktop;
 
 /// <summary>A host-owned, non-modal guide. Targets navigate; only the player confirms a target step.</summary>
-internal sealed class PluginGuideWindow : Window
+internal sealed partial class PluginGuideWindow : Window
 {
     private readonly PluginGuideRegistration _guide;
     private readonly Func<PluginGuideTarget, string> _navigate;
@@ -32,7 +32,7 @@ internal sealed class PluginGuideWindow : Window
     internal int StepIndex { get; private set; }
 
     internal PluginGuideWindow(PluginGuideRegistration guide, Func<PluginGuideTarget, string> navigate,
-        Action<PluginGuideResult> complete)
+        Action<PluginGuideResult> complete, Func<System.IO.FileStream>? openVideo = null)
     {
         _guide = guide; _navigate = navigate; _complete = complete;
         StepIndex = guide.StartStep;
@@ -46,6 +46,18 @@ internal sealed class PluginGuideWindow : Window
         AutomationProperties.SetName(_status, Tr("教程操作说明"));
         AutomationProperties.SetName(_open, Tr("打开教程目标"));
         AutomationProperties.SetName(_next, Tr("继续教程"));
+        Closing += (_, args) =>
+        {
+            if (args.CloseReason is WindowCloseReason.OwnerWindowClosing or WindowCloseReason.ApplicationShutdown or WindowCloseReason.OSShutdown)
+                _withdrawn = true;
+            if (!_finished && !_withdrawn) args.Cancel = !TryComplete(_completionFailed ?? PluginGuideResult.Skipped);
+        };
+        KeyDown += (_, args) => { if (args.Key == Key.Escape) { args.Handled = true; Finish(PluginGuideResult.Skipped); } };
+        if (guide.Course is { } course)
+        {
+            BuildCourse(course, openVideo);
+            return;
+        }
         var body = new StackPanel { Margin = new Thickness(24), Spacing = 16 };
         body.Children.Add(_progress);
         body.Children.Add(_message);
@@ -61,24 +73,17 @@ internal sealed class PluginGuideWindow : Window
         body.Children.Add(actions); Content = body;
         _timer.Tick += Tick;
         Opened += (_, _) => { _clock.Restart(); ShowStep(0); if (!_finished) _timer.Start(); };
-        Closing += (_, args) =>
-        {
-            if (args.CloseReason is WindowCloseReason.OwnerWindowClosing or WindowCloseReason.ApplicationShutdown or WindowCloseReason.OSShutdown)
-                _withdrawn = true;
-            if (!_finished && !_withdrawn) args.Cancel = !TryComplete(PluginGuideResult.Skipped);
-        };
         Closed += (_, _) =>
         {
             _timer.Stop(); _timer.Tick -= Tick; _clock.Stop();
         };
-        KeyDown += (_, args) => { if (args.Key == Key.Escape) { args.Handled = true; Finish(PluginGuideResult.Skipped); } };
     }
 
     private void Tick(object? sender, EventArgs args) => Advance(_clock.Elapsed.TotalMilliseconds);
 
     internal void Advance(double elapsedMilliseconds)
     {
-        if (_finished || _withdrawn || _stepSaveFailed || _completionFailed is not null || !IsVisible) return;
+        if (_guide.Course is not null || _finished || _withdrawn || _stepSaveFailed || _completionFailed is not null || !IsVisible) return;
         _elapsed = Math.Max(_elapsed, elapsedMilliseconds);
         var step = _guide.Steps[StepIndex];
         if (_elapsed - _stepAt < step.HoldMilliseconds) return;

@@ -15,7 +15,10 @@ internal sealed class PluginComponentBridge(WorkspaceView workspace)
         IReadOnlyList<InstalledPlugin>? installedPlugins = null)
     {
         Dispatcher.UIThread.VerifyAccess();
-        var next = contributions.ToDictionary(item => item.Definition.Id, StringComparer.Ordinal);
+        // A dynamically added native application can already own a definition. Never replace it.
+        var next = contributions.Where(item => _current.ContainsKey(item.Definition.Id) ||
+                workspace.Components.Registry.Find(item.Definition.Id) is null)
+            .ToDictionary(item => item.Definition.Id, StringComparer.Ordinal);
         var changed = _current.Keys.Union(next.Keys).Where(id =>
             !_current.TryGetValue(id, out var previous) || !next.TryGetValue(id, out var replacement) ||
             !ReferenceEquals(previous, replacement)).ToHashSet(StringComparer.Ordinal);

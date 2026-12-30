@@ -135,6 +135,24 @@ public sealed partial class InstanceService
     }
 
     public Task ImportAsync(string path) => DiscoverDirectories([path], null, false, false, explicitImport: true);
+    public sealed record ReviewedImport(DiscoveryResult Selected, IReadOnlyList<GameInstance> SkippedNative);
+
+    // Review outside the writer lock. The later commit checks that the decision still belongs to this catalog.
+    public async Task<bool> ImportReviewedAsync(string path,
+        Func<IInstanceDiscovery, CancellationToken, Task<ReviewedImport?>> review, CancellationToken ct)
+    {
+        var revision = CatalogRevision;
+        var decision = await review(_discovery, ct).ConfigureAwait(false);
+        if (decision is null || decision.Selected.Instances.Count == 0 || ct.IsCancellationRequested) return false;
+        var operation = new ImportDecision(decision, revision, ct);
+        await DiscoverDirectories([path], null, false, false, true, operation).ConfigureAwait(false);
+        return operation.Committed;
+    }
+    private sealed record ImportDecision(ReviewedImport Result, long Revision, CancellationToken Stop)
+    {
+        internal bool Committed { get; set; }
+    }
+
     public Task ImportInstalledAsync(string path) => Discover(path, null, allowRunning: true);
     public Task ReadRegisteredDirectoriesAsync() => DiscoverDirectories(Catalog.GameDirectories, null, allowRunning: true, automatic: true);
     public Task ReadGameDirectoryAsync(string path) => DiscoverDirectories([path], null, allowRunning: true, automatic: true);
@@ -147,7 +165,7 @@ public sealed partial class InstanceService
     private Task Discover(string path, string? onlyId, bool allowRunning = false) =>
         DiscoverDirectories([path], onlyId, allowRunning, automatic: false);
 
-    private async Task DiscoverDirectories(IReadOnlyList<string> paths, string? onlyId, bool allowRunning, bool automatic, bool explicitImport = false)
+    private async Task DiscoverDirectories(IReadOnlyList<string> paths, string? onlyId, bool allowRunning, bool automatic, bool explicitImport = false, ImportDecision? decision = null)
     {
         if (paths.Count == 0) return;
         await _discoveryGate.WaitAsync().ConfigureAwait(false);
@@ -180,7 +198,7 @@ public sealed partial class InstanceService
             Notify();
             await _catalogWriter.WaitAsync().ConfigureAwait(false);
             writerHeld = true;
-            await Task.Run(() => ReadAndMergeInstancesAsync(paths, onlyId, automatic, showDiscoveryStatus, explicitImport)).ConfigureAwait(false);
+            await Task.Run(() => ReadAndMergeInstancesAsync(paths, onlyId, automatic, showDiscoveryStatus, explicitImport, decision)).ConfigureAwait(false);
         }
         catch (Exception ex) { Error = Tr("实例读取失败：") + ex.Message; }
         finally
@@ -192,7 +210,7 @@ public sealed partial class InstanceService
         }
     }
 
-    private async Task ReadAndMergeInstancesAsync(IReadOnlyList<string> paths, string? onlyId, bool automatic, bool showDiscoveryStatus, bool explicitImport = false)
+    private async Task ReadAndMergeInstancesAsync(IReadOnlyList<string> paths, string? onlyId, bool automatic, bool showDiscoveryStatus, bool explicitImport = false, ImportDecision? decision = null)
     {
         var discovered = new List<GameInstance>();
         var diagnostics = new List<string>();
@@ -210,7 +228,10 @@ public sealed partial class InstanceService
             if (automatic && !Directory.Exists(path)) continue;
             try
             {
-                var found = await _discovery.DiscoverAsync(path);
+                if (decision != null && decision.Revision != CatalogRevision)
+                    throw new InvalidOperationException(Tr("实例列表已变化，请重新选择要登记的实例。"));
+                if (decision?.Stop.IsCancellationRequested == true) return;
+                var found = decision?.Result.Selected ?? await _discovery.DiscoverAsync(path);
                 discovered.AddRange(found.Instances); diagnostics.AddRange(found.Diagnostics);
             }
             catch (Exception ex) when (automatic && ex is IOException or UnauthorizedAccessException or ArgumentException or InvalidDataException)
@@ -238,6 +259,16 @@ public sealed partial class InstanceService
         {
             catalog.UntrackedDirectories.RemoveAll(root => readdedRoots.Contains(root, WonderPath.Comparer));
             if (explicitImport) catalog.UntrackedInstances.RemoveAll(entry => candidates.Any(item => MatchesUntracked(entry, item)));
+            // Unchecked native versions would otherwise return on the next directory scan.
+            // An existing registration is never removed by declining a refresh.
+            if (decision != null)
+                foreach (var skipped in decision.Result.SkippedNative)
+                {
+                    if (catalog.Instances.Any(item => SameSource(item, skipped) || item.Id == skipped.Id) ||
+                        candidates.Any(item => SameSource(item, skipped)) ||
+                        catalog.UntrackedInstances.Any(entry => MatchesUntracked(entry, skipped))) continue;
+                    catalog.UntrackedInstances.Add(new(Full(skipped.SourcePath), TrackingKey(skipped)));
+                }
             foreach (var candidate in candidates)
             {
                 if (!catalog.GameDirectories.Any(path => Same(path, candidate.GameDirectoryGroup))) catalog.GameDirectories.Add(Full(candidate.GameDirectoryGroup));
@@ -262,6 +293,7 @@ public sealed partial class InstanceService
             }
             catalog.SelectedInstanceId ??= catalog.Instances.First(x => x.Id == candidates[0].Id || SameSource(x, candidates[0])).Id;
         }, onlySaveChanges: automatic);
+        if (decision != null) decision.Committed = Error is null;
         if (Error is null && showDiscoveryStatus) StatusMessage = TrFormat($"已读取 {candidates.Length} 个实例。") + (diagnostics.Count > 0 ? "\n" + string.Join("\n", diagnostics.Take(8)) : "");
     }
 
@@ -383,27 +415,75 @@ public sealed partial class InstanceService
         left.ModLoaders.SequenceEqual(right.ModLoaders) && left.Warnings.SequenceEqual(right.Warnings) &&
         left.PreviousRootDirectories.SequenceEqual(right.PreviousRootDirectories, WonderPath.Comparer);
 
-    public async Task LaunchSelectedAsync()
+    private readonly Dictionary<Guid, LaunchTicket> _launches = [];
+    private readonly Queue<Guid> _launchOrder = [];
+
+    public Task LaunchSelectedAsync()
     {
-        LaunchRequest request;
-        CancellationTokenSource preparation;
-        IGameIntegrityVerifier? verifier;
+        LaunchTarget target;
         lock (_gate)
         {
-            if (_loadFailed || IsBusy) return;
-            var instance = SelectedInstance;
-            if (instance is null) { Error = Tr("请先选择一个实例。"); Notify(); return; }
+            if (_loadFailed || IsBusy) return Task.CompletedTask;
+            if (_catalog.SelectedInstanceId is not { } id)
+            {
+                Error = Tr("请先选择一个实例。");
+                Notify();
+                return Task.CompletedTask;
+            }
+            target = new(id, _catalogRevision, Guid.NewGuid());
+        }
+        return RequestLaunch(target).Completion;
+    }
+
+    /// <summary>All UI entry points reserve the same single launch slot. The last 128 accepted requests
+    /// remain replayable for this launcher session, without retaining game credentials or command lines.</summary>
+    public LaunchTicket RequestLaunch(LaunchTarget target)
+    {
+        LaunchTicket Refuse(LaunchDecision reason) => new(target, reason, Task.CompletedTask);
+        LaunchRequest request;
+        LaunchTicket ticket;
+        CancellationTokenSource preparation;
+        IGameIntegrityVerifier? verifier;
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        lock (_gate)
+        {
+            if (target.OperationId == Guid.Empty) return Refuse(LaunchDecision.Conflict);
+            if (_launches.TryGetValue(target.OperationId, out var saved))
+                return saved.Target == target ? saved : Refuse(LaunchDecision.Conflict);
+            if (_loadFailed) return Refuse(LaunchDecision.Blocked);
+            if (IsBusy) return Refuse(LaunchDecision.Busy);
+            if (target.CatalogRevision != _catalogRevision ||
+                _catalog.Instances.FirstOrDefault(x => x.Id == target.InstanceId) is not { } source)
+                return Refuse(LaunchDecision.Stale);
+            var instance = Copy(source) with { GlobalSettings = _catalog.GlobalSettings };
             verifier = _catalog.VerifyGameFilesBeforeLaunch ? _integrityVerifier : null;
             if (instance.NativeConfigurationDiagnostic is { } diagnostic && verifier is null)
             {
                 Error = diagnostic + Tr("\n请在实例详情中运行「检查并修复」，按提示处理后重试。");
-                Notify(); return;
+                Notify();
+                return Refuse(LaunchDecision.Blocked);
             }
             request = new(instance, _catalog.OfflineUsername, _cacheDirectory);
             preparation = _preparation = new(); _launchId = instance.Id;
             _logs.Clear(); _logText = null; Error = null; LaunchPhase = LaunchPhase.Preparing;
             StatusMessage = verifier is null ? Tr("正在准备 ") + instance.Name + "…" : Tr("正在校验游戏完整性 · ") + instance.Name;
+            ticket = new(target, LaunchDecision.Accepted, completion.Task);
+            _launches.Add(target.OperationId, ticket);
+            _launchOrder.Enqueue(target.OperationId);
+            if (_launchOrder.Count > 128) _launches.Remove(_launchOrder.Dequeue());
         }
+        _ = ExecuteAsync();
+        return ticket;
+
+        async Task ExecuteAsync()
+        {
+            try { await RunLaunchAsync(request, preparation, verifier); completion.TrySetResult(); }
+            catch (Exception error) { completion.TrySetException(error); }
+        }
+    }
+
+    private async Task RunLaunchAsync(LaunchRequest request, CancellationTokenSource preparation, IGameIntegrityVerifier? verifier)
+    {
         var startedAt = DateTimeOffset.UtcNow;
         var endedAt = startedAt;
         var processStartingAt = startedAt;
@@ -477,7 +557,7 @@ public sealed partial class InstanceService
                 {
                     processStarted = true;
                     lock (_gate)
-                        _gameRun = (Guid.NewGuid().ToString("N"), request.Instance.Id, request.Instance.Name,
+                        _gameRun = (plan.RunId, request.Instance.Id, request.Instance.Name,
                             DateTimeOffset.UtcNow, Stopwatch.GetTimestamp(), null);
                     var kind = request.Session?.Kind switch { AccountKind.Microsoft => Tr("正版"), AccountKind.Yggdrasil => Tr("第三方"), _ => Tr("离线") };
                     LaunchPhase = LaunchPhase.Running;

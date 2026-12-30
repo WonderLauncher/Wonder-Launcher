@@ -10,6 +10,7 @@ using Avalonia.Media;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Wonder.Application;
+using Wonder.Desktop.Hosting;
 using Wonder.Core;
 using Wonder.Workspace;
 using static Wonder.Core.LauncherText;
@@ -19,6 +20,9 @@ namespace Wonder.Desktop;
 internal sealed class InstanceManagerWindow : ToolWindow
 {
     private readonly InstanceService _service;
+    private readonly WorkerTools? _tools;
+    private readonly InstanceChecks? _checks;
+    private readonly CancellationTokenSource _lifetime = new();
     private readonly Func<Task<string?>>? _pickDirectory;
     private readonly StackPanel _roots = new() { Spacing = 12 };
     private readonly WrapPanel _list = new();
@@ -42,8 +46,9 @@ internal sealed class InstanceManagerWindow : ToolWindow
     private string? _currentId, _rootPath, _localError;
 
     public InstanceManagerWindow(InstanceService service, Func<Task<string?>>? pickDirectory = null, InstanceLayout initialLayout = InstanceLayout.Grid,
-        Action<InstanceLayout>? layoutChanged = null, Action<string, InstanceContentKind>? browseResources = null, DownloadService? downloadService = null)
+        Action<InstanceLayout>? layoutChanged = null, Action<string, InstanceContentKind>? browseResources = null, DownloadService? downloadService = null, WorkerTools? tools = null)
     {
+        _tools = tools;
         _service = service; _pickDirectory = pickDirectory; _layoutChanged = layoutChanged;
         _contentPage = new InstanceContentPage(service, this, browseResources) { Margin = new Thickness(0, 12, 0, 0) };
         Title = Tr("实例管理 · Wonder Launcher"); Width = 1050; Height = 820; MinWidth = 800; MinHeight = 580;
@@ -109,7 +114,7 @@ internal sealed class InstanceManagerWindow : ToolWindow
         detailIdentity.Children.Add(_detailIcon); Grid.SetColumn(identity, 2); detailIdentity.Children.Add(identity);
         Grid.SetColumn(detailIdentity, 2); detailHeader.Children.Add(detailIdentity);
         var sideActions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        _refresh = Button(Tr("刷新实例来源"), Tr("重新读取来源"), async () => { if (_currentId is { } id) { _localError = null; await _service.RefreshAsync(id); _localError = _service.Error; Refresh(); } });
+        _refresh = Button(Tr("刷新实例来源"), Tr("重新读取来源"), RefreshSourceAsync);
         sideActions.Children.Add(_refresh);
         _repair = Button(Tr("检查并修复实例"), Tr("检查并修复"), async () =>
         {
@@ -142,6 +147,7 @@ internal sealed class InstanceManagerWindow : ToolWindow
             }));
             _detailTabs.Items.Add(new TabItem { Header = Tr("整合包"), Content = pack });
         }
+        if (tools is not null) _checks = new InstanceChecks(tools, _detailTabs, service);
         _detailTabs.SelectedIndex = 0;
         Grid.SetRow(_detailTabs, 1); _detailPage.Children.Add(_detailTabs);
         body.Children.Add(_detailPage); Grid.SetRow(body, 1); layout.Children.Add(body);
@@ -158,12 +164,46 @@ internal sealed class InstanceManagerWindow : ToolWindow
         Closing += (_, args) => _closeWithOwner = args.CloseReason is WindowCloseReason.OwnerWindowClosing or WindowCloseReason.ApplicationShutdown or WindowCloseReason.OSShutdown;
         Closed += (_, _) =>
         {
-            _closed = true; _service.Changed -= Changed;
+            _closed = true; _lifetime.Cancel(); _lifetime.Dispose(); _service.Changed -= Changed;
+            _checks?.Dispose();
             _contentPage.Dispose();
             if (_showDetails && !_closeWithOwner) ReadDetailDirectory();
         };
         SetLayout(initialLayout); Refresh();
     }
+
+    private async Task RefreshSourceAsync()
+    {
+        if (_service.Catalog.Instances.FirstOrDefault(i => i.Id == _currentId) is not { } item) return;
+        try
+        {
+            _localError = null;
+            if (item.ImportBinding is { } binding)
+            {
+                if (_tools == null) throw new InvalidOperationException(Tr("请先启用此档案的导入器。"));
+                await ReviewAsync(binding.Directory, item);
+            }
+            else await _service.RefreshAsync(item.Id);
+            _localError = _service.Error;
+        }
+        catch (Exception error) { _localError = error.Message; }
+        if (!_closed) Refresh();
+    }
+
+    private Task<bool> ReviewAsync(string path, GameInstance? refresh = null) =>
+        _service.ImportReviewedAsync(path, async (discovery, ct) =>
+        {
+            var preview = await ToolImports.ReadAsync(_tools!, discovery, path, ct, refresh);
+            if (_closed || ct.IsCancellationRequested) return null;
+            var review = new InstanceImportReviewWindow(preview, _service.Catalog) { FontFamily = FontFamily };
+            var choices = await review.ShowDialog<ImportChoice[]?>(this);
+            if (choices is null) return null;
+            var selected = await ToolImports.ConfirmAsync(choices, ct);
+            var roots = selected.Instances.Select(item => item.GameDirectoryGroup).ToHashSet(WonderPath.Comparer);
+            var skipped = preview.Native.Where(x => roots.Contains(x.GameDirectoryGroup) &&
+                !selected.Instances.Any(item => item.Id == x.Id)).DistinctBy(item => item.Id).ToArray();
+            return new InstanceService.ReviewedImport(selected, skipped);
+        }, _lifetime.Token);
 
     private async Task Import()
     {
@@ -173,7 +213,13 @@ internal sealed class InstanceManagerWindow : ToolWindow
             var path = _pickDirectory is not null ? await _pickDirectory() : (await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = Tr("选择已有游戏或实例目录"), AllowMultiple = false })).FirstOrDefault()?.TryGetLocalPath();
             if (path is not null)
             {
-                await _service.ImportAsync(path);
+                if (_closed) return;
+                if (_tools is not null && ToolImports.Matches(_tools, path))
+                {
+                    var accepted = await ReviewAsync(path);
+                    if (!accepted || _closed) { _localError = _service.Error; Refresh(); return; }
+                }
+                else await _service.ImportAsync(path);
                 _localError = _service.Error;
                 var fullPath = CanonicalRoot(path);
                 var imported = _service.Catalog.Instances.FirstOrDefault(x =>
@@ -216,7 +262,7 @@ internal sealed class InstanceManagerWindow : ToolWindow
         }
         foreach (var card in _roots.Children.OfType<InstanceBrowserCard>()) card.Selected = SameRoot((string)card.Tag!, _rootPath);
         var rows = catalog.Instances.Where(x => SameRoot(x.GameDirectoryGroup, _rootPath))
-            .Select(x => new InstanceRow(x.Id, x.Name, x.VersionLabel, InstanceLaunchSettingsEditor.SourceName(x.Source), x.SourcePath, x.PresetIconPath)).ToArray();
+            .Select(x => new InstanceRow(x.Id, x.Name, x.VersionLabel, InstanceLaunchSettingsEditor.SourceName(x), x.SourcePath, x.PresetIconPath)).ToArray();
         if (!_instanceRows.SequenceEqual(rows))
         {
             _instanceRows = rows; _list.Children.Clear();
@@ -245,6 +291,7 @@ internal sealed class InstanceManagerWindow : ToolWindow
         _empty.IsVisible = rows.Length == 0;
         if (instance is null) { _showDetails = false; _currentId = null; }
         _browser.IsVisible = !_showDetails; _detailPage.IsVisible = _showDetails;
+        _checks?.Show(_showDetails ? instance : null, _service.CatalogRevision);
         _contentPage.SetInstance(_showDetails && _detailTabs.SelectedIndex == 1 ? instance : null);
         _detailTitle.Text = instance?.Name; ToolTip.SetTip(_detailTitle, instance?.Name);
         _detailVersion.Text = instance?.VersionLabel;
@@ -289,9 +336,22 @@ internal sealed class InstanceManagerWindow : ToolWindow
         _showDetails = false; Refresh(); ReadDetailDirectory();
     }
 
-    internal void ShowMemorySettings(string id)
+    internal void ShowResources(string id)
+    {
+        if (!_showDetails || _currentId != id) OpenInstance(id);
+        if (_showDetails && _currentId == id) _detailTabs.SelectedIndex = 1;
+    }
+
+    internal void ShowChecks(string id)
     {
         OpenInstance(id);
+        if (_currentId == id) _checks?.Select();
+    }
+
+    internal void ShowMemorySettings(string id)
+    {
+        if (!_showDetails || _currentId != id) OpenInstance(id);
+        _detailTabs.SelectedIndex = 0;
         UpdateLayout();
         _settingsEditor.FocusMemory();
     }

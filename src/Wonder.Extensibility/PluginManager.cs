@@ -31,6 +31,7 @@ public sealed partial class PluginManager : IDisposable
     private readonly Func<PluginObservationSnapshot?>? _observationProvider;
     private readonly Func<PluginInstanceReview?>? _reviewInstance;
     private readonly Func<string, bool>? _openInstanceSettings;
+    private readonly Func<string, bool>? _openGuide;
     private readonly Dictionary<string, LocalPlugin> _installed = new(StringComparer.Ordinal);
     private readonly Dictionary<string, RunningPlugin> _running = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> _failures = new(StringComparer.Ordinal);
@@ -45,7 +46,8 @@ public sealed partial class PluginManager : IDisposable
 
     public PluginManager(string dataDirectory, HttpClient? httpClient = null, IEnumerable<string>? reservedComponentIds = null,
         Func<PluginObservationSnapshot?>? observationProvider = null,
-        Func<PluginInstanceReview?>? reviewInstance = null, Func<string, bool>? openInstanceSettings = null)
+        Func<PluginInstanceReview?>? reviewInstance = null, Func<string, bool>? openInstanceSettings = null,
+        Func<string, bool>? openGuide = null)
     {
         _dataDirectory = Path.GetFullPath(dataDirectory);
         RootDirectory = Path.Combine(_dataDirectory, "plugins");
@@ -54,6 +56,7 @@ public sealed partial class PluginManager : IDisposable
         _observationProvider = observationProvider;
         _reviewInstance = reviewInstance;
         _openInstanceSettings = openInstanceSettings;
+        _openGuide = openGuide;
         _httpClient = httpClient ?? new HttpClient();
         _ownsHttpClient = httpClient is null;
     }
@@ -309,7 +312,7 @@ public sealed partial class PluginManager : IDisposable
                 throw new InvalidDataException(Tr("无法创建插件入口。"));
             if (!_logs.TryGetValue(id, out var log))
                 _logs.Add(id, log = new ActivityLog());
-            context = new PluginContext(configuration, data, log, id, _observationProvider, _reviewInstance, _openInstanceSettings);
+            context = new PluginContext(configuration, data, log, id, _observationProvider, _reviewInstance, _openInstanceSettings, _openGuide);
             PluginComponentRegistration[] components;
             try { plugin.Activate(context); }
             finally { components = context.CompleteActivation(); }
@@ -352,9 +355,10 @@ public sealed partial class PluginManager : IDisposable
 
     private static Exception? Release(IWonderPlugin? plugin, PluginLoadContext? loader, PluginContext? context)
     {
+        context?.Close();
         try { plugin?.Dispose(); }
         catch (Exception error) { return error; }
-        finally { context?.Close(); loader?.Unload(); }
+        finally { loader?.Unload(); }
         return null;
     }
 
@@ -477,7 +481,7 @@ public sealed partial class PluginManager : IDisposable
 
     private sealed class PluginContext(string configurationJson, string dataDirectory, ActivityLog activity, string pluginId,
         Func<PluginObservationSnapshot?>? observationProvider, Func<PluginInstanceReview?>? reviewInstance,
-        Func<string, bool>? openInstanceSettings) : IPluginContext
+        Func<string, bool>? openInstanceSettings, Func<string, bool>? openGuide) : IPluginContext
     {
         private readonly int _activationThread = Environment.CurrentManagedThreadId;
         private readonly List<PluginComponentRegistration> _components = [];
@@ -485,6 +489,15 @@ public sealed partial class PluginManager : IDisposable
         private Func<PluginObservationSnapshot?>? _observe = observationProvider;
         private Func<PluginInstanceReview?>? _reviewInstance = reviewInstance;
         private Func<string, bool>? _openInstanceSettings = openInstanceSettings;
+        private Func<string, bool>? _openGuide = openGuide;
+        private volatile bool _closed;
+        public PluginHostFeatures Features => _closed ? PluginHostFeatures.None :
+            PluginHostFeatures.Components | PluginHostFeatures.StartupSequences |
+            PluginHostFeatures.Guides | PluginHostFeatures.GuideCourses |
+            (_openGuide is null ? 0 : PluginHostFeatures.OpenGuide) |
+            (_observe is null ? 0 : PluginHostFeatures.Observation) |
+            (_reviewInstance is null ? 0 : PluginHostFeatures.InstanceReview) |
+            (_openInstanceSettings is null ? 0 : PluginHostFeatures.OpenInstanceSettings);
         public string ConfigurationJson { get; set; } = configurationJson;
         public string DataDirectory { get; } = dataDirectory;
         public PluginStartupSequence? StartupSequence { get; private set; }
@@ -493,11 +506,14 @@ public sealed partial class PluginManager : IDisposable
         public PluginObservationSnapshot? GetObservation() => Volatile.Read(ref _observe)?.Invoke();
         public PluginInstanceReview? ReviewSelectedInstance() => Volatile.Read(ref _reviewInstance)?.Invoke();
         public bool OpenInstanceSettings(string instanceId) => Volatile.Read(ref _openInstanceSettings)?.Invoke(instanceId) == true;
+        public bool OpenGuide() => !_accepting && Guide is not null && Volatile.Read(ref _openGuide)?.Invoke(pluginId) == true;
         public void Close()
         {
+            _closed = true;
             Interlocked.Exchange(ref _observe, null);
             Interlocked.Exchange(ref _reviewInstance, null);
             Interlocked.Exchange(ref _openInstanceSettings, null);
+            Interlocked.Exchange(ref _openGuide, null);
         }
 
         public void RegisterComponent(PluginComponentRegistration registration)

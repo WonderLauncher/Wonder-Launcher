@@ -8,6 +8,21 @@ using static Wonder.Core.LauncherText;
 
 namespace Wonder.Desktop;
 
+internal sealed partial class DownloadCenterWindow
+{
+    internal void ShowGuidePage(PluginGuideTarget target) => SelectPage(target switch
+    {
+        PluginGuideTarget.Downloads => 0,
+        PluginGuideTarget.Mods => 1,
+        PluginGuideTarget.Modpacks => 2,
+        PluginGuideTarget.ResourcePacks => 3,
+        PluginGuideTarget.Shaders => 4,
+        PluginGuideTarget.DataPacks => DataPackPage,
+        PluginGuideTarget.DownloadTasks => TasksPage,
+        _ => throw new ArgumentOutOfRangeException(nameof(target))
+    });
+}
+
 public sealed partial class MainWindow
 {
     private PluginGuideWindow? _pluginGuideWindow;
@@ -35,17 +50,23 @@ public sealed partial class MainWindow
         {
             if (ReferenceEquals(_pluginGuide?.Guide, contribution.Guide))
             {
+                if (_pluginGuideWindow.WindowState == WindowState.Minimized) _pluginGuideWindow.WindowState = WindowState.Normal;
                 _pluginGuideWindow.Activate();
                 return;
             }
             WithdrawPluginGuide();
         }
         _pluginGuide = contribution;
-        var guide = _finishedGuides.Contains(contribution.Guide)
-            ? contribution.Guide with { StartStep = 0 }
-            : contribution.Guide;
+        var guide = contribution.Guide;
+        if (guide.Course is not null && guide.ResumeStep is { } bookmark)
+        {
+            try { guide = guide with { StartStep = Math.Clamp(bookmark(), 0, guide.Steps.Count - 1) }; }
+            catch (Exception error) { LauncherDiagnostics.Warn("PluginGuideResume", error); }
+        }
+        else if (_finishedGuides.Contains(guide)) guide = guide with { StartStep = 0 };
         var window = new PluginGuideWindow(guide,
-            target => NavigatePluginGuide(contribution.PluginId, target), result => CompletePluginGuide(contribution, result))
+            target => NavigatePluginGuide(contribution.PluginId, target), result => CompletePluginGuide(contribution, result),
+            () => _plugins.OpenGuideVideo(contribution))
         { FontFamily = FontFamily };
         _pluginGuideWindow = window;
         window.Show(this);
@@ -73,6 +94,50 @@ public sealed partial class MainWindow
     {
         switch (target)
         {
+            case PluginGuideTarget.Downloads:
+            case PluginGuideTarget.DownloadTasks:
+            case PluginGuideTarget.Mods:
+            case PluginGuideTarget.Modpacks:
+            case PluginGuideTarget.ResourcePacks:
+            case PluginGuideTarget.Shaders:
+            case PluginGuideTarget.DataPacks:
+                OpenDownloadCenter();
+                _downloadCenter!.ShowGuidePage(target);
+                return Tr("已打开下载中心。请核对版本和目标实例后再操作。");
+            case PluginGuideTarget.Accounts:
+                OpenAccountManager();
+                return Tr("已打开账户管理。教程不会读取登录信息。");
+            case PluginGuideTarget.InstanceResources:
+                OpenInstanceManager();
+                if (_instances.SelectedInstance is not { } selected)
+                {
+                    _instanceManager!.ShowInstanceList();
+                    return Tr("请先选择实例，再打开资源管理。");
+                }
+                _instanceManager!.ShowResources(selected.Id);
+                return Tr("已打开所选实例的资源管理。");
+            case PluginGuideTarget.ComponentLibrary:
+                OpenComponentLibrary();
+                return Tr("已打开组件库。");
+            case PluginGuideTarget.Workspace:
+                Activate();
+                return Tr("已回到工作区。");
+            case PluginGuideTarget.GameSettings:
+                OpenSettings();
+                _settingsWindow!.ShowGameMemorySettings();
+                return Tr("已打开全局游戏设置。");
+            case PluginGuideTarget.Personalization:
+            case PluginGuideTarget.LauncherSettings:
+                OpenSettings();
+                if (target == PluginGuideTarget.Personalization) _settingsWindow!.ShowPersonalization();
+                else _settingsWindow!.ShowLauncherSettings();
+                return Tr("已打开设置。更改由你确认。");
+            case PluginGuideTarget.Extensions:
+                Runtime.ManageExtensions(this);
+                return Tr("已打开新版扩展管理。");
+            case PluginGuideTarget.Plugins:
+                OpenPluginManager();
+                return Tr("已打开插件管理。");
             case PluginGuideTarget.Instances:
                 OpenInstanceManager();
                 _instanceManager!.ShowInstanceList();

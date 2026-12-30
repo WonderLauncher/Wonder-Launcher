@@ -7,6 +7,7 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Security;
 using Wonder.Core;
+using Wonder.Extensibility.Workers;
 using static Wonder.Core.LauncherText;
 
 namespace Wonder.Desktop;
@@ -16,6 +17,8 @@ internal static class Program
     [STAThread]
     public static int Main(string[] args)
     {
+        if (args.FirstOrDefault() == WorkerEntryPoint.Switch) return WorkerEntryPoint.Run(args);
+
         AppDomain.CurrentDomain.UnhandledException += (_, eventArgs) =>
         {
             if (eventArgs.ExceptionObject is Exception error) LauncherDiagnostics.Error("AppDomain", error);

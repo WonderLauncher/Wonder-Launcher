@@ -13,7 +13,9 @@ using static Wonder.Core.LauncherText;
 
 namespace Wonder.Infrastructure;
 
-public sealed partial class LocalGameLauncher(Func<string, CancellationToken, Task<JavaRuntime>>? javaProbe = null, string? launcherVersion = null) : IGameLauncher, IGameIntegrityVerifier
+public sealed partial class LocalGameLauncher(Func<string, CancellationToken, Task<JavaRuntime>>? javaProbe = null,
+    string? launcherVersion = null, Func<string, string, IDictionary<string, string?>, IDisposable?>? linkGame = null,
+    Func<GameInstance, IReadOnlyList<string>>? fabricMods = null) : IGameLauncher, IGameIntegrityVerifier
 {
     public async Task<LaunchPlan> BuildPlanAsync(LaunchRequest request, CancellationToken ct = default)
     {
@@ -24,7 +26,8 @@ public sealed partial class LocalGameLauncher(Func<string, CancellationToken, Ta
         var instance = request.Instance;
         var documents = await Task.Run(() => ReadVersionDocuments(instance, ct), ct).ConfigureAwait(false);
         var java = await SelectJavaAsync(instance, documents, ct).ConfigureAwait(false);
-        return await Task.Run(() => BuildAsync(request, documents, java, launcherVersion ?? LauncherBuildInfo.Version, ct), ct).ConfigureAwait(false);
+        return await Task.Run(() => BuildAsync(request, documents, java, launcherVersion ?? LauncherBuildInfo.Version,
+            fabricMods?.Invoke(instance) ?? [], ct), ct).ConfigureAwait(false);
     }
 
     private async Task<JavaRuntime> SelectJavaAsync(GameInstance instance, IReadOnlyList<JsonElement> documents, CancellationToken ct)
@@ -121,7 +124,8 @@ public sealed partial class LocalGameLauncher(Func<string, CancellationToken, Ta
         return documents;
     }
 
-    private static async Task<LaunchPlan> BuildAsync(LaunchRequest request, IReadOnlyList<JsonElement> documents, JavaRuntime java, string launcherVersion, CancellationToken ct)
+    private static async Task<LaunchPlan> BuildAsync(LaunchRequest request, IReadOnlyList<JsonElement> documents, JavaRuntime java,
+        string launcherVersion, IReadOnlyList<string> fabricMods, CancellationToken ct)
     {
         var instance = request.Instance; var settings = instance.EffectiveSettings;
         var session = request.Session!;
@@ -202,6 +206,15 @@ public sealed partial class LocalGameLauncher(Func<string, CancellationToken, Ta
         jvm.RemoveAll(x => outputEncodings.Any(key => x.StartsWith("-D" + key + "=", StringComparison.Ordinal)));
         jvm.AddRange(outputEncodings.Select(key => "-D" + key + "=UTF-8"));
         if (LoggingConfiguration.Argument(logging, instance.AssetsDirectory, request.CacheDirectory, notices) is { } logArgument) jvm.Add(logArgument);
+        if (fabricMods.Count != 0)
+        {
+            if (jvm.Any(value => value.Equals("-Dfabric.addMods", StringComparison.Ordinal) ||
+                    value.StartsWith("-Dfabric.addMods=", StringComparison.Ordinal)) ||
+                fabricMods.Any(path => !Path.IsPathFullyQualified(path) || path.Contains(Path.PathSeparator) ||
+                    !File.Exists(path)))
+                throw new InvalidDataException(Tr("Fabric 附加模组路径不可用或与现有参数冲突。"));
+            jvm.Add("-Dfabric.addMods=" + string.Join(Path.PathSeparator, fabricMods));
+        }
         // Validate every metadata/user-controlled JVM argument, including the optional logging descriptor.
         AccountLaunchSecurity.ValidateJvmArguments(jvm, session.Kind);
         if (session.Kind == AccountKind.Yggdrasil)
@@ -346,6 +359,8 @@ public sealed partial class LocalGameLauncher(Func<string, CancellationToken, Ta
         using var process = new Process { StartInfo = JavaRuntime.StartInfo(plan.JavaPath, plan.WorkingDirectory, plan.Arguments) };
         if (plan.HasAuthenticatedAccount)
             foreach (var key in new[] { "JAVA_TOOL_OPTIONS", "JDK_JAVA_OPTIONS", "_JAVA_OPTIONS", "CLASSPATH" }) process.StartInfo.Environment.Remove(key);
+        using var link = linkGame?.Invoke(plan.InstanceId, plan.RunId, process.StartInfo.Environment);
+        ct.ThrowIfCancellationRequested();
         process.Start(); started();
         // Once running, view cancellation must not terminate the game or stop draining its pipes.
         var stdout = Pump(process.StandardOutput, line => output(plan.RedactOutput(line)));

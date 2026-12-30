@@ -33,11 +33,12 @@ internal sealed partial class DownloadCenterWindow : ToolWindow
     private readonly ScrollViewer _scroll;
     private int _page, _refreshPending, _instancesPending;
     private bool _deferredDownloads;
+    private bool _deferredGameList;
     private long _catalogRevision = -1;
     private bool _closed;
 
     public DownloadCenterWindow(DownloadService downloads, InstanceService instances, Action openSettings,
-        ResourceProvider resourceProvider = ResourceProvider.Modrinth, bool showCurseForge = ShowCurseForgeByDefault)
+        ResourceProvider resourceProvider = ResourceProvider.Modrinth, bool showCurseForge = ShowCurseForgeByDefault, ResourceOrigin? initialSource = null)
     {
         _downloads = downloads; _instances = instances;
         _showCurseForge = showCurseForge;
@@ -71,8 +72,18 @@ internal sealed partial class DownloadCenterWindow : ToolWindow
         _status = new StatusTextBlock { Text = Tr("关闭此窗口后，下载任务继续运行。") };
         _status.Margin = new Thickness(0, 15, 0, 0); AutomationProperties.SetName(_status, Tr("下载中心状态"));
         Grid.SetRow(_status, 2); layout.Children.Add(_status); Content = layout;
+        if (downloads.Sources != null) downloads.Sources.Changed += SourcesChanged;
         downloads.Changed += OnDownloadsChanged; instances.Changed += OnInstancesChanged;
-        Opened += (_, _) => UiOperation.Start(() => { RefreshCatalog(); return LoadGameVersionsAsync(); }, () => _closed);
+        Opened += (_, _) =>
+        {
+            RefreshCatalog();
+            if (initialSource == null) UiOperation.Start(LoadGameVersionsAsync, () => _closed);
+            else
+            {
+                _deferredGameList = true;
+                BrowseSource(initialSource);
+            }
+        };
         PropertyChanged += (_, args) =>
         {
             if (args.Property != WindowStateProperty && args.Property != IsVisibleProperty || !CanRefresh) return;
@@ -81,6 +92,7 @@ internal sealed partial class DownloadCenterWindow : ToolWindow
         };
         Closed += (_, _) =>
         {
+            if (downloads.Sources != null) downloads.Sources.Changed -= SourcesChanged;
             _closed = true; downloads.Changed -= OnDownloadsChanged; instances.Changed -= OnInstancesChanged;
             _lifetime.Cancel(); _lifetime.Dispose();
         };
@@ -88,7 +100,13 @@ internal sealed partial class DownloadCenterWindow : ToolWindow
         SelectPage(0); RefreshDownloads();
     }
 
-    private void SelectPage(int page, GameInstance? resourceTarget = null)
+    internal void BrowseSource(ResourceOrigin origin)
+    {
+        _resourceQuery.Text = "";
+        SelectPage(origin.Kind == DownloadResourceKind.ResourcePack ? 3 : 4, source: origin);
+    }
+
+    private void SelectPage(int page, GameInstance? resourceTarget = null, ResourceOrigin? source = null)
     {
         var changed = page != _page; _page = page;
         for (var i = 0; i < _navigation.Count; i++) _navigation[i].Selected = i == page;
@@ -104,11 +122,17 @@ internal sealed partial class DownloadCenterWindow : ToolWindow
             _ => Tr("按内容分类、Minecraft 版本与加载器筛选资源，可安装到实例或单独下载。")
         };
         _scroll.Offset = default;
-        if (changed || resourceTarget is not null)
+        if (page == 0 && _deferredGameList)
+        {
+            _deferredGameList = false;
+            UiOperation.Start(LoadGameVersionsAsync, () => _closed);
+        }
+        if (changed || resourceTarget is not null || source is not null)
         {
             _resourceRequest?.Cancel(); _versionRequest?.Cancel();
             if (IsResourcePage)
             {
+                RefreshSources(source);
                 _targetInstanceRow.IsVisible = true;
                 _managedResources.IsVisible = page is 1 or 2 && _downloads.Catalog is IResourceUpdates;
                 if (resourceTarget is not null)

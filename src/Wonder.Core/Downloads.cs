@@ -32,10 +32,17 @@ public sealed record MinecraftVersion(string Id, string Type, string Url, DateTi
 }
 public sealed record LoaderVersion(string Loader, string Version, string MinecraftVersion, bool Stable = true);
 public sealed record GameAddonVersion(string Id, string Name, GameAddonKind Kind, bool Stable = true);
+/// <summary>Stable source ID plus the exact content that the user approved.</summary>
+public sealed record ResourceOrigin(string Id, string Title, DownloadResourceKind Kind, string PackageHash);
+
 public sealed record ResourceProject(string Id, string Title, string Description, DownloadResourceKind Kind, string? IconUrl = null, long Downloads = 0)
 {
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
     public ResourceProvider Provider { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public ResourceOrigin? Origin { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string SourceId => Origin?.Id ?? Provider.ToString();
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public string? Author { get; init; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]

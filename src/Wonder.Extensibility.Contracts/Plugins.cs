@@ -25,8 +25,29 @@ public interface IPluginConfigurationHandler
 /// </summary>
 public sealed record PluginConfigurationUpdate(IReadOnlyList<PluginComponentRegistration> Components, Action Apply);
 
+/// <summary>
+/// Optional host services for this activation. Flags describe support, not permission,
+/// UI availability, a selected instance, or the availability of a video decoder.
+/// </summary>
+[Flags]
+public enum PluginHostFeatures
+{
+    None = 0,
+    Components = 1 << 0,
+    StartupSequences = 1 << 1,
+    Guides = 1 << 2,
+    GuideCourses = 1 << 3,
+    OpenGuide = 1 << 4,
+    Observation = 1 << 5,
+    InstanceReview = 1 << 6,
+    OpenInstanceSettings = 1 << 7
+}
+
 public interface IPluginContext
 {
+    /// <summary>Check only the flags a feature requires. Hosts without capability reporting return None.</summary>
+    PluginHostFeatures Features => PluginHostFeatures.None;
+
     /// <summary>The current configuration JSON. Saving restarts plugins without IPluginConfigurationHandler.</summary>
     string ConfigurationJson { get; }
 
@@ -69,4 +90,7 @@ public interface IPluginContext
     /// Returns false on hosts without this feature. Navigation is limited to PluginGuideTarget values.
     /// </summary>
     bool RegisterGuide(PluginGuideRegistration guide) => false;
+
+    /// <summary>Reopen this activation's own guide from a user action on the UI thread. No automatic launch.</summary>
+    bool OpenGuide() => false;
 }

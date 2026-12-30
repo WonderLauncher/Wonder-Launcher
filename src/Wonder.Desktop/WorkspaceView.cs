@@ -278,6 +278,8 @@ public sealed partial class WorkspaceView : Panel
             items.Add(Menu(Tr("恢复默认布局"), RestoreDefaultLayout));
         items.Add(Menu(Tr("清空框架"), () => ReplaceDocument(WorkspaceDocument.CreateEmpty())));
         items.Add(new Separator());
+        if (areaId is null && TopLevel.GetTopLevel(this) is MainWindow window)
+            items.Add(Menu(Tr("扩展管理…"), () => window.Runtime.ManageExtensions(window)));
         items.Add(Menu(Tr("操作说明"), () => HelpRequested?.Invoke(this, EventArgs.Empty)));
         menu.ItemsSource = items;
         return menu;

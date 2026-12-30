@@ -98,6 +98,7 @@ public sealed class LayoutNode
 
 public sealed class WorkspaceDocument
 {
+    public const int MaximumLibrarySize = 1024;
     internal const int MaximumAreas = 128;
     internal const int MaximumDepth = 24;
     internal const int MaximumAreaTitleLength = 120;

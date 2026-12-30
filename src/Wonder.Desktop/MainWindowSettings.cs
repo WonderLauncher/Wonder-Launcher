@@ -91,7 +91,7 @@ public sealed partial class MainWindow
             return;
         }
         _settingsWindow = new SettingsWindow(_settings, _settingsPath, ChangeSettings, ResetSettings, RetrySettings, _instances,
-            SetCurseForgeSessionKey, !string.IsNullOrWhiteSpace(GetCurseForgeApiKey()), telemetry: _telemetry,
+            Runtime.SetCurseForgeSessionKey, !string.IsNullOrWhiteSpace(Runtime.GetCurseForgeApiKey()), telemetry: _telemetry,
             launcherUpdates: _launcherUpdates, restartToInstall: RestartToInstallLauncherUpdate)
         {
             FontFamily = FontFamily
@@ -174,11 +174,7 @@ public sealed partial class MainWindow
             previous.DownloadConnections != _settings.DownloadConnections ||
             previous.DownloadRetries != _settings.DownloadRetries)
         {
-            _downloads.SetOptions(new DownloadOptions
-            {
-                Source = _settings.DownloadSource, ConcurrentFiles = _settings.ConcurrentDownloads,
-                ConnectionsPerFile = _settings.DownloadConnections, RetryCount = _settings.DownloadRetries
-            });
+            Runtime.ApplyDownloadSettings(_settings);
         }
         if (previous?.DefaultResourceProvider != _settings.DefaultResourceProvider)
             _downloadCenter?.SetResourceProvider(_settings.DefaultResourceProvider);

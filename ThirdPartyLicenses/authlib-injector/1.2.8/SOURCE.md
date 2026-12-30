@@ -9,4 +9,4 @@
 - `COPYING.md` 原文：https://github.com/yushijinhun/authlib-injector/blob/v1.2.8/COPYING.md
 - `AGPLv3-with-authlib-injector-exception.txt` 原文：https://github.com/yushijinhun/authlib-injector/blob/v1.2.8/AGPLv3-with-authlib-injector-exception.txt
 
-2026-10-26 核对。上面两个许可文件从固定 v1.2.8 原文保存；Wonder 的品牌和许可附加条款不适用于它们。本目录不含该组件二进制；程序在用户使用第三方账户启动时从上述官方地址下载并验证。
+2026-10-26 核对上述文件。2026-12-30 补齐上游 `COPYING.md` 引用的 [CC BY-SA 4.0 原文](CC-BY-SA-4.0.txt)，对应[上游 v1.2.8 的同名文件](https://github.com/yushijinhun/authlib-injector/blob/v1.2.8/CC-BY-SA-4.0.txt)，用于说明其 wiki 的许可范围。此目录没有打包 wiki 或组件二进制。上述许可文件均保留上游原文，Wonder 品牌和许可附加条款不适用于这些文件。程序在用户使用第三方账户启动时从上述官方地址下载并验证。
